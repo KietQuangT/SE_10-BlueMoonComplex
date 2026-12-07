@@ -144,6 +144,18 @@ Khi ADMIN vừa tạo tài khoản và cần lấy mật khẩu đăng nhập l�
 
 Ví dụ: `./scripts/mock-email.sh accountant`. Script chỉ đọc thư cấp tài khoản mới nhất của username đó. Sau khi người dùng đổi mật khẩu, mật khẩu tạm bị xóa khỏi thư và script không còn trả thư này. `--all` hiển thị username và thư mới nhất của mỗi tài khoản còn mật khẩu tạm. Đầu ra có mật khẩu: chỉ chạy trong terminal riêng, không lưu hoặc chia sẻ log. Script dùng tài khoản MySQL được cấu hình trong container Compose.
 
+## Tạo dữ liệu demo
+
+Sau khi đăng nhập giao diện và tạo sẵn tài khoản `ADMIN` cùng `ACCOUNTANT`, chạy từ thư mục gốc:
+
+```bash
+node scripts/seed-demo.mjs
+# Hoặc chỉ định API local khác:
+node scripts/seed-demo.mjs http://127.0.0.1:8080
+```
+
+Script chỉ gọi API tại `localhost` hoặc `127.0.0.1`, hỏi mật khẩu không hiển thị và tạo hộ/nhân khẩu `DEMO-` giả. Đổi mật khẩu tạm trên giao diện trước khi chạy; tài khoản còn `mustChangePassword` sẽ bị từ chối. Nếu đã có hộ `DEMO-`, hộ `ACTIVE` khác hoặc kỳ thu tháng này chưa hủy, script dừng mà không ghi dữ liệu. Khi tạo kỳ mới, ngày đến hạn là ngày cuối tháng; các phiếu thu dùng số tiền nguyên đồng.
+
 ## Kiểm thử
 
 ```bash
