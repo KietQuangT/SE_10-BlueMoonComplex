@@ -101,6 +101,7 @@ java -jar target/bluemoon-backend-0.1.0-SNAPSHOT.jar --spring.profiles.active=bo
 
 > [!IMPORTANT]
 > Lệnh này **bắt buộc** phải chạy trong terminal tương tác (interactive console) vì runner sử dụng `System.console()`. Nếu chạy qua pipe, redirect hoặc môi trường không có console thực tế (`System.console() == null`), tiến trình sẽ dừng ngay với ngoại lệ `IllegalStateException: Cần terminal tương tác.`
+> Profile `bootstrap` sẽ tự thoát sau khi tạo ADMIN hoặc thông báo bỏ qua. Nếu dùng bản cũ và tiến trình vẫn đứng sau thông báo `Đã tạo ADMIN.`, nhấn Ctrl+C; tài khoản đã được lưu.
 
 #### 5. Nhập thông tin quản trị viên
 Console sẽ lần lượt nhắc bạn nhập các trường:
