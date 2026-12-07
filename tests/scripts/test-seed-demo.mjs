@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApiClient, seed, validateBaseUrl } from '../../scripts/seed-demo.mjs';
+import { EventEmitter } from 'node:events';
+import { createApiClient, pages, partialAmount, readSecret, seed, validateBaseUrl, wholeAmount } from '../../scripts/seed-demo.mjs';
 
 function mockFetch(handler) {
   const calls = [];
@@ -59,14 +60,38 @@ test('stops before writes when issuing would include a non-demo active household
   assert.equal(mock.calls.filter((call) => call.method === 'POST' && !call.path.endsWith('/auth/login')).length, 0);
 });
 
+test('stops without writes when a non-cancelled current-month period exists', async () => {
+  const mock = mockFetch(({ path, body }) => {
+    if (path.endsWith('/auth/csrf')) return { data: { headerName: 'X-CSRF-TOKEN', token: 'csrf' } };
+    if (path.endsWith('/auth/login')) return { data: { role: body.username === 'admin' ? 'ADMIN' : 'ACCOUNTANT', mustChangePassword: false } };
+    if (path.startsWith('/api/v1/households?')) return { data: page([]) };
+    if (path.startsWith('/api/v1/billing-periods?')) return { data: page([{ id: 4, status: 'DRAFT' }]) };
+    return { status: 500, data: {} };
+  });
+  const result = await seed({ baseUrl: 'http://localhost:8080', adminUsername: 'admin', adminPassword: 'secret', accountantUsername: 'acct', accountantPassword: 'secret', fetchImpl: mock.fetchImpl, now: new Date('2026-12-07T08:00:00Z') });
+  assert.deepEqual(result, { stopped: true, reason: 'Đã có kỳ thu 2026-12; không thay đổi dữ liệu.' });
+  assert.equal(mock.calls.filter((call) => call.method === 'POST' && !call.path.endsWith('/auth/login')).length, 0);
+});
+
+test('refuses accounts that must change their password before seeding', async () => {
+  const mock = mockFetch(({ path }) => {
+    if (path.endsWith('/auth/csrf')) return { data: { headerName: 'X-CSRF-TOKEN', token: 'csrf' } };
+    if (path.endsWith('/auth/login')) return { data: { role: 'ADMIN', mustChangePassword: true } };
+    return { status: 500, data: {} };
+  });
+  await assert.rejects(seed({ baseUrl: 'http://localhost:8080', adminUsername: 'admin', adminPassword: 'secret', accountantUsername: 'acct', accountantPassword: 'secret', fetchImpl: mock.fetchImpl }), /đổi mật khẩu ADMIN/);
+  assert.equal(mock.calls.filter((call) => call.method !== 'GET').length, 1);
+});
+
 test('uses the documented session, CSRF, billing, issue, and receipt order', async () => {
   const events = [];
   let nextId = 1;
   const householdIds = [];
+  const receipts = [];
   const mock = mockFetch(({ method, path, body }) => {
     events.push(`${method} ${path}`);
     if (path.endsWith('/auth/csrf')) return { data: { headerName: 'X-CSRF-TOKEN', token: 'csrf' } };
-    if (path.endsWith('/auth/login')) return { data: { role: events.filter((item) => item.endsWith('/auth/login')).length === 1 ? 'ADMIN' : 'ACCOUNTANT' } };
+    if (path.endsWith('/auth/login')) return { data: { role: events.filter((item) => item.endsWith('/auth/login')).length === 1 ? 'ADMIN' : 'ACCOUNTANT', mustChangePassword: false } };
     if (path === '/api/v1/households?page=0&size=100') return { data: page([]) };
     if (path.startsWith('/api/v1/billing-periods?')) return { data: page([]) };
     if (path === '/api/v1/fee-types') return { data: [{ id: 1, code: 'MANAGEMENT_FEE', calculationMethod: 'AREA' }, { id: 2, code: 'WASTE_FEE', calculationMethod: 'PER_HOUSEHOLD' }] };
@@ -82,7 +107,11 @@ test('uses the documented session, CSRF, billing, issue, and receipt order', asy
     if (path === '/api/v1/billing-periods/77/submit') return { data: { version: 1, latestRevision: 1 } };
     if (path === '/api/v1/billing-periods/77/issue') return { data: { status: 'ISSUED' } };
     if (path.startsWith('/api/v1/billing-periods/77/invoices?')) return { data: page(householdIds.map((householdId, index) => ({ id: 100 + index, householdId, total: `${(index + 1) * 100}.00` }))) };
-    if (/\/invoices\/\d+\/receipts$/.test(path)) return { data: { receiptId: nextId++ } };
+    if (/\/invoices\/\d+\/receipts$/.test(path)) {
+      if (!/^\d+$/.test(String(body.amount)) || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.idempotencyKey)) return { status: 400, data: { detail: 'invalid receipt request' } };
+      receipts.push(body);
+      return { data: { receiptId: nextId++ } };
+    }
     return { status: 500, data: {} };
   });
   const result = await seed({ baseUrl: 'http://localhost:8080', adminUsername: 'admin', adminPassword: 'secret', accountantUsername: 'acct', accountantPassword: 'secret', fetchImpl: mock.fetchImpl, now: new Date('2026-12-07T08:00:00Z') });
@@ -93,7 +122,43 @@ test('uses the documented session, CSRF, billing, issue, and receipt order', asy
   assert.ok(index('/invoices?') < index('/invoices/100/receipts'));
   assert.ok(index('/invoices/100/receipts') < index('/invoices/101/receipts'));
   assert.equal(result.invoiceCount, 5);
+  assert.deepEqual(receipts.map((receipt) => receipt.amount), ['100', '100']);
+  assert.notEqual(receipts[0].idempotencyKey, receipts[1].idempotencyKey);
+  assert.equal(events.findIndex((event) => event === 'POST /api/v1/billing-periods') >= 0, true);
+  assert.equal(mock.calls.find((call) => call.path === '/api/v1/billing-periods').body.dueDate, '2026-12-31');
   assert.ok(mock.calls.every((call) => call.redirect === 'manual'));
+});
+
+test('rewrites page query instead of appending a duplicate', async () => {
+  const requested = [];
+  const values = await pages({ request: async (_method, path) => {
+    requested.push(path);
+    return { ...page([{ page: requested.length - 1 }]), totalPages: 2 };
+  } }, '/billing-periods?period=2026-12&page=0&size=100', 'pages');
+  assert.deepEqual(requested, ['/billing-periods?period=2026-12&page=0&size=100', '/billing-periods?period=2026-12&page=1&size=100']);
+  assert.equal(values.length, 2);
+});
+
+test('password entry accepts pasted text followed by Enter and restores stream mode', async () => {
+  const input = new EventEmitter();
+  input.isTTY = true;
+  const modes = [];
+  input.setRawMode = (value) => modes.push(value);
+  input.resume = () => { input.resumed = true; };
+  input.pause = () => { input.paused = true; };
+  const output = { text: '', write(value) { this.text += value; } };
+  const pending = readSecret(input, output, 'secret: ');
+  input.emit('data', Buffer.from('private-password\r'));
+  assert.equal(await pending, 'private-password');
+  assert.deepEqual(modes, [true, false]);
+  assert.equal(input.resumed, true);
+  assert.equal(input.paused, true);
+  assert.equal(output.text, 'secret: \n');
+});
+
+test('partial receipt amount uses integer VND', () => {
+  assert.equal(wholeAmount('1234.99'), '1234');
+  assert.equal(partialAmount('1235.99'), '617');
 });
 
 test('does not follow redirects', async () => {

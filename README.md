@@ -154,7 +154,7 @@ node scripts/seed-demo.mjs
 node scripts/seed-demo.mjs http://127.0.0.1:8080
 ```
 
-Script chỉ gọi API tại `localhost` hoặc `127.0.0.1`, hỏi mật khẩu không hiển thị và tạo hộ/nhân khẩu `DEMO-` giả. Nếu đã có hộ `DEMO-`, script dừng; nếu tháng hiện tại đã có kỳ thu, script chỉ tạo hộ và đơn giá còn thiếu, không lập kỳ hoặc ghi phiếu thu. Khi lập kỳ mới, script dừng trước mọi thay đổi nếu có hộ `ACTIVE` ngoài nhóm demo.
+Script chỉ gọi API tại `localhost` hoặc `127.0.0.1`, hỏi mật khẩu không hiển thị và tạo hộ/nhân khẩu `DEMO-` giả. Đổi mật khẩu tạm trên giao diện trước khi chạy; tài khoản còn `mustChangePassword` sẽ bị từ chối. Nếu đã có hộ `DEMO-`, hộ `ACTIVE` khác hoặc kỳ thu tháng này chưa hủy, script dừng mà không ghi dữ liệu. Khi tạo kỳ mới, ngày đến hạn là ngày cuối tháng; các phiếu thu dùng số tiền nguyên đồng.
 
 ## Kiểm thử
 

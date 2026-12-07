@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
 
 const API = '/api/v1';
 const ZONE = 'Asia/Ho_Chi_Minh';
@@ -21,16 +22,22 @@ function monthDates(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   const period = `${values.year}-${values.month}`;
-  return { period, firstDay: `${period}-01`, today: `${values.year}-${values.month}-${values.day}` };
+  const lastDay = new Date(Date.UTC(Number(values.year), Number(values.month), 0)).getUTCDate();
+  return { period, firstDay: `${period}-01`, today: `${values.year}-${values.month}-${values.day}`, dueDate: `${period}-${String(lastDay).padStart(2, '0')}` };
 }
 
-function halfAmount(value) {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));
+export function wholeAmount(value) {
+  const match = /^(\d+)(?:\.\d{1,2})?$/.exec(String(value));
   if (!match) throw new Error('Tính phiếu thu một phần: tổng hóa đơn không hợp lệ; đã dừng.');
-  const cents = BigInt(match[1]) * 100n + BigInt((match[2] ?? '').padEnd(2, '0'));
-  const half = cents / 2n;
+  const amount = BigInt(match[1]);
+  if (amount < 1n) throw new Error('Tính phiếu thu: tổng hóa đơn quá nhỏ; đã dừng.');
+  return String(amount);
+}
+
+export function partialAmount(value) {
+  const half = BigInt(wholeAmount(value)) / 2n;
   if (half < 1n) throw new Error('Tính phiếu thu một phần: tổng hóa đơn quá nhỏ; đã dừng.');
-  return `${half / 100n}.${String(half % 100n).padStart(2, '0')}`;
+  return String(half);
 }
 
 function cookiesFrom(headers) {
@@ -77,6 +84,7 @@ export function createApiClient(baseUrl, fetchImpl = fetch) {
     async login(username, password, role) {
       await refreshCsrf();
       const result = await request('POST', '/auth/login', { username, password }, `Đăng nhập ${role}`);
+      if (result.mustChangePassword === true) throw new Error(`Hãy đổi mật khẩu ${role} trước khi chạy dữ liệu demo.`);
       if (result.role !== role) throw new Error(`Tài khoản đăng nhập không có vai trò ${role}.`);
       await refreshCsrf();
     },
@@ -88,33 +96,44 @@ async function promptLine(question) {
   try { return (await terminal.question(question)).trim(); } finally { terminal.close(); }
 }
 
-async function promptSecret(question) {
-  if (!stdin.isTTY || typeof stdin.setRawMode !== 'function') throw new Error('Cần chạy trong terminal tương tác để nhập mật khẩu an toàn.');
-  stdout.write(question);
-  stdin.setRawMode(true);
-  stdin.resume();
+export async function readSecret(input = stdin, output = stdout, question = 'Mật khẩu (không hiển thị): ') {
+  if (!input.isTTY || typeof input.setRawMode !== 'function') throw new Error('Cần chạy trong terminal tương tác để nhập mật khẩu an toàn.');
+  output.write(question);
+  input.setRawMode(true);
+  input.resume();
   let value = '';
   try {
     return await new Promise((resolve, reject) => {
       const onData = (chunk) => {
-        const key = chunk.toString('utf8');
-        if (key === '\u0003') { cleanup(); reject(new Error('Đã hủy.')); }
-        else if (key === '\r' || key === '\n') { cleanup(); stdout.write('\n'); resolve(value); }
-        else if (key === '\u007f' || key === '\b') value = value.slice(0, -1);
-        else if (!key.startsWith('\u001b')) value += key;
+        for (const key of chunk.toString('utf8')) {
+          if (key === '\u0003') { cleanup(); reject(new Error('Đã hủy.')); return; }
+          if (key === '\r' || key === '\n') { cleanup(); output.write('\n'); resolve(value); return; }
+          if (key === '\u007f' || key === '\b') value = Array.from(value).slice(0, -1).join('');
+          else if (key !== '\u001b') value += key;
+        }
       };
-      const cleanup = () => stdin.removeListener('data', onData);
-      stdin.on('data', onData);
+      const cleanup = () => input.removeListener('data', onData);
+      input.on('data', onData);
     });
-  } finally { stdin.setRawMode(false); }
+  } finally {
+    input.setRawMode(false);
+    input.pause();
+  }
 }
 
-async function pages(client, path, step) {
-  const result = await client.request('GET', path, undefined, step);
+function pagePath(path, page) {
+  const url = new URL(path, 'http://localhost');
+  url.searchParams.set('page', String(page));
+  url.searchParams.set('size', '100');
+  return `${url.pathname}${url.search}`;
+}
+
+export async function pages(client, path, step) {
+  const result = await client.request('GET', pagePath(path, 0), undefined, step);
   if (!Array.isArray(result.content)) throw new Error(`${step}: thiếu danh sách; đã dừng.`);
   const all = [...result.content];
   for (let page = 1; page < result.totalPages; page += 1) {
-    const next = await client.request('GET', `${path}${path.includes('?') ? '&' : '?'}page=${page}&size=100`, undefined, step);
+    const next = await client.request('GET', pagePath(path, page), undefined, step);
     all.push(...next.content);
   }
   return all;
@@ -125,13 +144,13 @@ async function preflight(admin, accountant, period) {
   if (households.some((household) => household.householdCode?.startsWith('DEMO-'))) {
     return { stop: 'Đã có hộ DEMO-; không thay đổi dữ liệu.' };
   }
+  if (households.some((household) => household.status === 'ACTIVE')) {
+    return { stop: 'Có hộ ACTIVE ngoài DEMO-; không thay đổi dữ liệu.' };
+  }
   const existingPeriods = await pages(accountant, `/billing-periods?period=${period}&page=0&size=100`, 'Kiểm tra kỳ thu');
   const currentPeriod = existingPeriods.find((entry) => entry.status !== 'CANCELLED');
-  if (currentPeriod) return { households, currentPeriod };
-  if (households.some((household) => household.status === 'ACTIVE')) {
-    return { stop: 'Có hộ ACTIVE ngoài DEMO-; không thay đổi dữ liệu vì phát hành kỳ sẽ lập hóa đơn cho mọi hộ ACTIVE.' };
-  }
-  return { households, currentPeriod: null };
+  if (currentPeriod) return { stop: `Đã có kỳ thu ${period}; không thay đổi dữ liệu.` };
+  return { households };
 }
 
 export async function seed({ baseUrl, adminUsername, adminPassword, accountantUsername, accountantPassword, fetchImpl = fetch, now = new Date(), log = () => {} }) {
@@ -170,12 +189,7 @@ export async function seed({ baseUrl, adminUsername, adminPassword, accountantUs
     }
   }
 
-  if (check.currentPeriod) {
-    log(`Đã có kỳ thu ${dates.period}; đã tạo hộ và đơn giá demo, không tạo kỳ hoặc ghi phiếu thu.`);
-    return { stopped: true, reason: 'period-exists' };
-  }
-  const dueDate = dates.today;
-  const created = await accountant.request('POST', '/billing-periods', { period: dates.period, dueDate }, 'Lập kỳ thu');
+  const created = await accountant.request('POST', '/billing-periods', { period: dates.period, dueDate: dates.dueDate }, 'Lập kỳ thu');
   const submitted = await accountant.request('POST', `/billing-periods/${created.id}/submit`, { version: created.version }, 'Trình kỳ thu');
   const issued = await admin.request('POST', `/billing-periods/${created.id}/issue`, {
     version: submitted.version, revision: submitted.latestRevision,
@@ -188,11 +202,10 @@ export async function seed({ baseUrl, adminUsername, adminPassword, accountantUs
   const partialInvoice = demoInvoices[1];
   if (!fullInvoice || !partialInvoice) throw new Error('Kiểm tra hóa đơn DEMO: thiếu hóa đơn; đã dừng trước khi ghi phiếu thu.');
   await accountant.request('POST', `/invoices/${fullInvoice.id}/receipts`, {
-    amount: fullInvoice.total, paidOn: dates.today, lateReason: null, idempotencyKey: `demo-full-${dates.period}`,
+    amount: wholeAmount(fullInvoice.total), paidOn: dates.today, lateReason: null, idempotencyKey: randomUUID(),
   }, 'Ghi phiếu thu đủ');
-  const partialAmount = halfAmount(partialInvoice.total);
   await accountant.request('POST', `/invoices/${partialInvoice.id}/receipts`, {
-    amount: partialAmount, paidOn: dates.today, lateReason: null, idempotencyKey: `demo-partial-${dates.period}`,
+    amount: partialAmount(partialInvoice.total), paidOn: dates.today, lateReason: null, idempotencyKey: randomUUID(),
   }, 'Ghi phiếu thu một phần');
   log(`Đã tạo 5 hộ DEMO-, ${dates.period}, đơn giá cần thiết và 2 phiếu thu.`);
   return { stopped: false, periodId: created.id, issuedStatus: issued.status, invoiceCount: demoInvoices.length };
@@ -204,9 +217,9 @@ async function main() {
   catch (error) { stdout.write(`${error.message}\n`); process.exitCode = 1; return; }
   try {
     const adminUsername = await promptLine('Tên đăng nhập ADMIN: ');
-    const adminPassword = await promptSecret('Mật khẩu ADMIN (không hiển thị): ');
+    const adminPassword = await readSecret(stdin, stdout, 'Mật khẩu ADMIN (không hiển thị): ');
     const accountantUsername = await promptLine('Tên đăng nhập ACCOUNTANT: ');
-    const accountantPassword = await promptSecret('Mật khẩu ACCOUNTANT (không hiển thị): ');
+    const accountantPassword = await readSecret(stdin, stdout, 'Mật khẩu ACCOUNTANT (không hiển thị): ');
     await seed({ baseUrl: base, adminUsername, adminPassword, accountantUsername, accountantPassword, log: (message) => stdout.write(`${message}\n`) });
   } catch (error) {
     stdout.write(`${error.message}\n`);
