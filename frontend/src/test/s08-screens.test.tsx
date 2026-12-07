@@ -11,11 +11,13 @@ vi.mock('../state/AppStateContext', () => ({ useAppState: () => ({ user: { role:
 vi.mock('../api/billing', () => ({ listBillingPeriods: vi.fn(), periodPreview: vi.fn(), periodInvoices: vi.fn(), periodSubmission: vi.fn(), createPeriod: vi.fn(), updatePeriod: vi.fn(), periodAction: vi.fn() }));
 vi.mock('../api/voluntary', () => ({ listCampaigns: vi.fn(), listContributions: vi.fn(), listDonors: vi.fn(), recordContribution: vi.fn(), saveCampaign: vi.fn(), campaignAction: vi.fn(), voidContribution: vi.fn() }));
 const page = <T,>(content: T[]) => ({ content, page: 0, size: 10, totalElements: content.length, totalPages: 1 });
+const campaignOpensOn = '2000-01-01';
+const campaignClosesOn = '2099-12-31';
 beforeEach(() => {
   state.role = 'ADMIN'; state.username = 'user';
   vi.mocked(billing.listBillingPeriods).mockResolvedValue(page([{ id: 1, period: '2026-11', dueDate: '2026-11-30', status: 'PENDING_APPROVAL', version: 2, latestRevision: 1, expired: false, editable: false, allowedActions: ['ISSUE', 'RETURN'], householdCount: 1, total: '999999999999999999', returnReason: null, cancelReason: null }]));
   vi.mocked(billing.periodPreview).mockResolvedValue({ revision: 1, householdCount: 1, total: '999999999999999999', version: 2, households: page([]) });
-  vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ id: 3, name: 'Quỹ học tập', description: '', opensOn: '2026-11-01', closesOn: '2026-11-30', status: 'PUBLISHED', version: 1, totalCollected: '999999999999999999', postedCount: 1 }]));
+  vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ id: 3, name: 'Quỹ học tập', description: '', opensOn: campaignOpensOn, closesOn: campaignClosesOn, status: 'PUBLISHED', version: 1, totalCollected: '999999999999999999', postedCount: 1 }]));
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([]));
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -87,7 +89,7 @@ it('reports forbidden access without displaying demo data', async () => {
   expect(screen.queryByText('Quỹ học tập')).not.toBeInTheDocument();
 });
 it('clears the previous ledger while a different campaign loads', async () => {
-  const first = { id: 3, name: 'Quỹ thứ nhất', description: '', opensOn: '2026-11-01', closesOn: '2026-11-30', status: 'PUBLISHED', version: 1, totalCollected: '100', postedCount: 1 };
+  const first = { id: 3, name: 'Quỹ thứ nhất', description: '', opensOn: campaignOpensOn, closesOn: campaignClosesOn, status: 'PUBLISHED', version: 1, totalCollected: '100', postedCount: 1 };
   vi.mocked(voluntary.listCampaigns).mockResolvedValueOnce(page([first, { ...first, id: 4, name: 'Quỹ thứ hai' }]));
   vi.mocked(voluntary.listContributions).mockResolvedValueOnce(page([{ id: 7, donorNameSnapshot: 'Người cũ', householdCodeSnapshot: 'H1', amount: '100', paidOn: '2026-11-08', status: 'POSTED', version: 0, voidReason: null }])).mockReturnValueOnce(new Promise(() => {}));
   render(<ApiVoluntaryPage />);
