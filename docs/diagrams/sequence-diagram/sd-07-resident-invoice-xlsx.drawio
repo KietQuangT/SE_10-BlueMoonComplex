@@ -20,7 +20,7 @@
         <mxCell id="e2" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 4;strokeColor=#888888;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="head_Resident" target="foot_Resident">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="head_Staff" value="Kế toán / Tổ trưởng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="head_Staff" value="Kế toán / ADMIN" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="226.0" y="18.0" width="36" height="52" as="geometry" />
         </mxCell>
         <mxCell id="foot_Staff" value="Staff" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EEEEEE;strokeColor=#888888;fontSize=10;" vertex="1" parent="1">
@@ -206,7 +206,7 @@
         <mxCell id="v48" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="1406.5" y="744.0" width="8" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="e49" value="record(REPORT_EXPORTED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v47" target="v48">
+        <mxCell id="e49" value="Không ghi audit khi tải (D29)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v47" target="v48">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="v50" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">

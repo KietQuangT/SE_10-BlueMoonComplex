@@ -23,7 +23,7 @@
         <mxCell id="e2" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 4;strokeColor=#888888;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="head_Resident" target="foot_Resident">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="head_Leader" value="Tổ trưởng (LEADER)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="head_Leader" value="Ban quản trị (ADMIN)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="223.5" y="18.0" width="36" height="52" as="geometry" />
         </mxCell>
         <mxCell id="foot_Leader" value="Leader" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EEEEEE;strokeColor=#888888;fontSize=10;" vertex="1" parent="1">
@@ -110,7 +110,7 @@
         <mxCell id="v21" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="782.0" y="292.0" width="8" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="e22" value="record(DECLARATION_SUBMITTED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v20" target="v21">
+        <mxCell id="e22" value="record(ABSENCE_REQUESTED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v20" target="v21">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="v23" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
@@ -164,7 +164,7 @@
         <mxCell id="v39" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="782.0" y="614.0" width="8" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="e40" value="record(DECLARATION_CANCELLED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v38" target="v39">
+        <mxCell id="e40" value="record(ABSENCE_CANCELLED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v38" target="v39">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="v41" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
@@ -236,7 +236,7 @@
         <mxCell id="v63" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="782.0" y="1056.0" width="8" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="e64" value="record(DECLARATION_APPROVED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v62" target="v63">
+        <mxCell id="e64" value="record(ABSENCE_APPROVED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v62" target="v63">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="v65" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
@@ -281,7 +281,7 @@
         <mxCell id="v78" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
           <mxGeometry x="782.0" y="1324.0" width="8" height="8" as="geometry" />
         </mxCell>
-        <mxCell id="e79" value="record(DECLARATION_REJECTED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v77" target="v78">
+        <mxCell id="e79" value="record(ABSENCE_REJECTED)" style="edgeStyle=none;html=1;endArrow=block;endFill=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;verticalAlign=bottom;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="v77" target="v78">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="v80" value="" style="ellipse;whiteSpace=wrap;html=1;fillColor=#3D5A80;strokeColor=none;" vertex="1" parent="1">
