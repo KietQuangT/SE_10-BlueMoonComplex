@@ -11,7 +11,7 @@
         <mxCell id="lane_sys" value="DeclarationService &amp; MySQL + AuditService" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="340" y="20" width="380" height="1100" as="geometry" />
         </mxCell>
-        <mxCell id="lane_lead" value="Tổ trưởng / Tổ phó (LEADER)" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="lane_lead" value="Ban quản trị (ADMIN)" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="720" y="20" width="320" height="1100" as="geometry" />
         </mxCell>
         <mxCell id="C1" value="Bắt đầu khai báo tạm vắng" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#E2F0D9;strokeColor=#548235;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="lane_res">
