@@ -10,10 +10,10 @@ Tài liệu đặc tả tương tác theo thời gian giữa Client, Spring Secu
 | **SD-02** | Quản lý tài khoản, Cấp mật khẩu tạm & Mở khóa bởi Admin | `AccountController`, `AccountProvisioningService`, `AccountManagementService`, `MockEmailService` |
 | **SD-03** | Khai báo tạm vắng, Phê duyệt / Từ chối & Xác nhận trở về | `DeclarationController`, `DeclarationService`, `AuditService` |
 | **SD-04** | Thiết lập đơn giá, Dự tính phí & Vòng đời kỳ thu | `FeeRateController`, `FeeCalculationService`, `BillingPeriodController`, `BillingPeriodService`, `BillingSnapshotStore` |
-| **SD-05** | Đóng góp tự nguyện & Thu tiền mặt tại quầy (Idempotency + FIFO) | `VoluntaryController`, `PaymentController`, `PaymentService`, `PaymentInvoiceQuery`, `BillingReceiptGuard` |
+| **SD-05** | Đóng góp tự nguyện & Thu tiền mặt tại quầy (Idempotency) | `VoluntaryController`, `PaymentController`, `PaymentService`, `PaymentInvoiceQuery`, `BillingReceiptGuard` |
 | **SD-06** | Phân bổ số dư có, Hủy biên lai & Đảo phân bổ công nợ | `PaymentController`, `PaymentService`, `PaymentInvoiceAccess`, `ReceiptAmounts`, `CreditAllocationAmounts` |
 | **SD-07** | Cư dân tra cứu hóa đơn & Xuất 3 báo cáo XLSX (50.000 dòng) | `ResidentInvoiceController`, `ReportExportController`, `XlsxReportWriter`, `*ReadStore` |
-| **SD-08** | Gói dữ liệu cơ quan S12 (Phê duyệt 2 Admin, Tải ZIP & Retention 60s) | `AgencyDataPackageController`, `AgencyDataPackageService`, `AgencyDataPackageWriter`, `AgencyPackageRetentionScheduler` |
+| **SD-08** | Gói dữ liệu cơ quan S12 (ADMIN tạo, ADMIN khác duyệt, tải XLSX) | `AgencyDataPackageController`, `AgencyDataPackageService`, `AgencyDataPackageWriter`, `AgencyPackageRetentionScheduler` |
 
 ---
 
@@ -37,7 +37,7 @@ sequenceDiagram
     Attempt->>DB: Đọc locked_until và failed_attempts
     alt Đang bị khóa tạm
         Attempt-->>Auth: LockedException (còn thời gian khóa)
-        Auth-->>User: 423 Locked / 401 Unauthorized
+        Auth-->>User: 401 Unauthorized
     else Cho phép xác thực
         Auth->>DB: Nạp user và kiểm tra BCryptPasswordEncoder
         alt Sai mật khẩu
@@ -99,14 +99,14 @@ sequenceDiagram
     Mgmt->>DB: Reset failed_attempts = 0 và xóa locked_until
     Mgmt->>Audit: record(ACCOUNT_UNLOCKED)
     Mgmt-->>AccCtrl: Status
-    AccCtrl-->>Admin: 200 OK
+    AccCtrl-->>Admin: 204 No Content
 
     Admin->>AccCtrl: POST /api/v1/accounts/{id}/disable (hoặc /enable)
     AccCtrl->>Mgmt: updateStatus(accountId)
     Mgmt->>DB: Cập nhật active = false và thu hồi SPRING_SESSION nếu vô hiệu hóa
     Mgmt->>Audit: record(ACCOUNT_DISABLED)
     Mgmt-->>AccCtrl: Status
-    AccCtrl-->>Admin: 200 OK
+    AccCtrl-->>Admin: 204 No Content
 ```
 
 ---
@@ -116,17 +116,17 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Resident as Cư dân (RESIDENT)
-    actor Leader as Tổ trưởng (LEADER)
+    actor Leader as Ban quản trị (ADMIN)
     participant DeclCtrl as DeclarationController
     participant DeclSvc as DeclarationService
     participant Audit as AuditService
     participant DB as MySQL (residents / residency_changes)
 
     Resident->>DeclCtrl: POST /api/v1/residency-declarations
-    DeclCtrl->>DeclSvc: submitDeclaration(actor, payload)
+    DeclCtrl->>DeclSvc: create(payload, household, actor)
     DeclSvc->>DB: Kiểm tra nhân khẩu thuộc hộ và đang cư trú
     DeclSvc->>DB: Lưu đơn trạng thái PENDING
-    DeclSvc->>Audit: record(DECLARATION_SUBMITTED)
+    DeclSvc->>Audit: record(ABSENCE_REQUESTED)
     DeclSvc-->>DeclCtrl: DeclarationDto
     DeclCtrl-->>Resident: 201 Created
 
@@ -134,7 +134,7 @@ sequenceDiagram
         Resident->>DeclCtrl: POST /api/v1/residency-declarations/{id}/cancel
         DeclCtrl->>DeclSvc: cancel(actor, id)
         DeclSvc->>DB: Kiểm tra quyền sở hữu & trạng thái PENDING -> CANCELLED
-        DeclSvc->>Audit: record(DECLARATION_CANCELLED)
+        DeclSvc->>Audit: record(ABSENCE_CANCELLED)
         DeclSvc-->>Resident: 200 OK
     end
 
@@ -146,18 +146,18 @@ sequenceDiagram
         Leader->>DeclCtrl: POST /api/v1/residency-declarations/{id}/approve
         DeclCtrl->>DeclSvc: approve(leader, id)
         DeclSvc->>DB: Cập nhật trạng thái APPROVED & thông tin tạm vắng nhân khẩu
-        DeclSvc->>Audit: record(DECLARATION_APPROVED)
+        DeclSvc->>Audit: record(ABSENCE_APPROVED)
         DeclSvc-->>Leader: 200 OK
     else Từ chối đơn
         Leader->>DeclCtrl: POST /api/v1/residency-declarations/{id}/reject
         DeclCtrl->>DeclSvc: reject(leader, id, reason)
         DeclSvc->>DB: Cập nhật trạng thái REJECTED kèm lý do
-        DeclSvc->>Audit: record(DECLARATION_REJECTED)
+        DeclSvc->>Audit: record(ABSENCE_REJECTED)
         DeclSvc-->>Leader: 200 OK
     end
 
     Leader->>DeclCtrl: POST /api/v1/residents/{id}/return
-    DeclCtrl->>DeclSvc: markReturned(leader, residentId)
+    DeclCtrl->>DeclSvc: returnResident(residentId, actor)
     DeclSvc->>DB: Đóng đợt tạm vắng & khôi phục trạng thái cư trú
     DeclSvc->>Audit: record(RESIDENT_RETURNED)
     DeclSvc-->>Leader: 200 OK
@@ -170,7 +170,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Accountant as Kế toán (ACCOUNTANT)
-    actor Leader as Tổ trưởng (LEADER)
+    actor Leader as Ban quản trị (ADMIN)
     participant FeeCtrl as FeeRateController & FeePreviewController
     participant FeeCalc as FeeCalculationService & FeeCalculator
     participant BilCtrl as BillingPeriodController
@@ -179,11 +179,11 @@ sequenceDiagram
     participant Audit as AuditService
     participant DB as MySQL (billing_* / invoices)
 
-    Accountant->>FeeCtrl: POST /api/v1/fee-rates (hoặc PUT kỳ tương lai)
+    Accountant->>FeeCtrl: POST /api/v1/fee-rates (hoặc PATCH /api/v1/fee-rates/{id})
     FeeCtrl->>DB: Lưu đơn giá (AREA hoặc PER_HOUSEHOLD)
     FeeCtrl-->>Accountant: 200 OK
 
-    Accountant->>BilCtrl: POST /api/v1/billing-periods/{id}/preview
+    Accountant->>BilCtrl: GET /api/v1/billing-periods/{id}/preview
     BilCtrl->>BilSvc: preview(periodId)
     BilSvc->>FeeCalc: Tính phí từng hộ qua FeeCalculator (HALF_UP)
     FeeCalc-->>BilSvc: Danh sách khoản thu dự kiến
@@ -192,29 +192,29 @@ sequenceDiagram
     Accountant->>BilCtrl: POST /api/v1/billing-periods/{id}/submit
     BilCtrl->>BilSvc: submit(periodId)
     BilSvc->>Snap: Chụp snapshot hộ khẩu vào billing_submission_items
-    BilSvc->>DB: Chuyển kỳ thu sang SUBMITTED
-    BilSvc->>Audit: record(BILLING_SUBMITTED)
+    BilSvc->>DB: Chuyển kỳ thu sang PENDING_APPROVAL
+    BilSvc->>Audit: record(BILLING_PERIOD_SUBMITTED)
     BilSvc-->>Accountant: 200 OK
 
-    alt Tổ trưởng trả lại nháp
+    alt ADMIN trả lại nháp
         Leader->>BilCtrl: POST /api/v1/billing-periods/{id}/return
         BilCtrl->>BilSvc: returnToDraft(periodId, reason)
         BilSvc->>DB: Trả trạng thái kỳ thu về DRAFT
-        BilSvc->>Audit: record(BILLING_RETURNED)
+        BilSvc->>Audit: record(BILLING_PERIOD_RETURNED)
         BilSvc-->>Leader: 200 OK
-    else Kế toán phát hành chính thức (sau duyệt)
-        Accountant->>BilCtrl: POST /api/v1/billing-periods/{id}/issue
+    else ADMIN phát hành chính thức
+        Leader->>BilCtrl: POST /api/v1/billing-periods/{id}/issue
         BilCtrl->>BilSvc: issue(periodId)
         BilSvc->>BilSvc: Kiểm tra quy tắc qua BillingPeriodRules
         BilSvc->>DB: Chuyển ISSUED, sinh bản ghi invoices & invoice_lines
-        BilSvc->>Audit: record(BILLING_ISSUED)
-        BilSvc-->>Accountant: 200 OK
+        BilSvc->>Audit: record(BILLING_PERIOD_ISSUED)
+        BilSvc-->>Leader: 200 OK
     end
 ```
 
 ---
 
-## SD-05: Đóng góp tự nguyện & Thu tiền mặt tại quầy (Idempotency + FIFO)
+## SD-05: Đóng góp tự nguyện & Thu tiền mặt tại quầy (Idempotency)
 
 ```mermaid
 sequenceDiagram
@@ -222,38 +222,32 @@ sequenceDiagram
     participant VolCtrl as VoluntaryController & VoluntaryContributionService
     participant PayCtrl as PaymentController
     participant PaySvc as PaymentService (READ_COMMITTED)
-    participant Query as PaymentInvoiceQuery
-    participant Guard as BillingReceiptGuard
+    participant Billing as Billing (khóa kỳ, receipt_count)
     participant Audit as AuditService
     participant DB as MySQL (payment_* / invoices)
 
-    opt Ghi nhận đóng góp tự nguyện
+    opt Ghi nhận đóng góp tự nguyện (đợt do ADMIN mở)
         Accountant->>VolCtrl: POST /api/v1/voluntary-campaigns/{id}/contributions
         VolCtrl->>DB: Lưu voluntary_contributions
         VolCtrl->>Audit: record(VOLUNTARY_CONTRIBUTION_RECORDED)
         VolCtrl-->>Accountant: 201 Created
     end
 
-    Accountant->>PayCtrl: POST /api/v1/payments/receipt (header: Idempotency-Key)
-    PayCtrl->>PaySvc: recordReceipt(actor, idempotencyKey, request)
-    PaySvc->>DB: command(): kiểm tra payment_commands theo (actor, key)
-    alt Đã tồn tại Idempotency-Key và khớp payload hash
-        PaySvc-->>PayCtrl: Trả về biên lai đã lưu (replay)
-        PayCtrl-->>Accountant: 200 OK
-    else Khác payload hash
-        PaySvc-->>PayCtrl: IdempotencyConflictException
+    Accountant->>PayCtrl: POST /api/v1/invoices/{invoiceId}/receipts (header Idempotency-Key)
+    PayCtrl->>PaySvc: receipt(invoiceId, amount, paidOn, lateReason, key, actor)
+    PaySvc->>DB: Kiểm tra payment_commands theo key
+    alt Key đã dùng với cùng nội dung
+        PaySvc-->>PayCtrl: Kết quả đã lưu
+        PayCtrl-->>Accountant: Biên lai đã tạo trước đó
+    else Key đã dùng với nội dung khác
         PayCtrl-->>Accountant: 409 Conflict
     else Giao dịch mới
-        PaySvc->>DB: lockHousehold(): khóa hàng trong payment_household_locks
-        PaySvc->>Query: Tìm hóa đơn UNPAID/PARTIAL theo thứ tự FIFO
-        PaySvc->>PaySvc: Phân bổ tiền mặt vào các hóa đơn từ cũ đến mới
-        opt Tiền thu lớn hơn tổng nợ hiện tại
-            PaySvc->>PaySvc: Ghi phần dư vào credit balance của hộ khẩu
-        end
-        PaySvc->>Guard: incrementReceiptCount(affectedBillingPeriods)
-        PaySvc->>DB: Lưu payment_receipts, cập nhật invoices & payment_commands
-        PaySvc->>Audit: record(PAYMENT_RECEIPT_CREATED)
-        PaySvc-->>PayCtrl: ReceiptResponse
+        PaySvc->>Billing: lockIssued(invoiceId)
+        PaySvc->>DB: lockHousehold()
+        PaySvc->>PaySvc: Tách số tiền thành phần áp dụng và số dư có của hộ
+        PaySvc->>DB: Lưu một payment_receipts cho đúng hóa đơn này
+        PaySvc->>Billing: incrementReceiptCount(periodId)
+        PaySvc->>Audit: record(RECEIPT_RECORDED)
         PayCtrl-->>Accountant: 201 Created
     end
 ```
@@ -273,7 +267,7 @@ sequenceDiagram
     participant DB as MySQL (payment_* / invoices)
 
     alt Phân bổ số dư có vào hóa đơn còn nợ
-        Accountant->>PayCtrl: POST /api/v1/payments/credit-allocations (Idempotency-Key)
+        Accountant->>PayCtrl: POST /api/v1/households/{householdId}/credit-allocations (Idempotency-Key)
         PayCtrl->>PaySvc: allocateCredit(actor, key, request)
         PaySvc->>DB: lockHousehold() & đọc credit balance khả dụng
         PaySvc->>Access: Kiểm tra hóa đơn mở và tính phần phân bổ
@@ -281,15 +275,15 @@ sequenceDiagram
         PaySvc->>Audit: record(CREDIT_ALLOCATED)
         PaySvc-->>Accountant: 201 Created
     else Hủy biên lai thu tiền mặt
-        Accountant->>PayCtrl: POST /api/v1/payments/receipts/{id}/void
+        Accountant->>PayCtrl: POST /api/v1/receipts/{receiptId}/void (Idempotency-Key)
         PayCtrl->>PaySvc: voidReceipt(actor, receiptId, reason)
         PaySvc->>DB: lockHousehold() & kiểm tra biên lai chưa bị void hoặc dùng hết
         PaySvc->>DB: Đánh dấu biên lai VOIDED, khôi phục dư nợ invoices & credit balance
-        PaySvc->>Guard: Giảm bộ đếm biên lai hợp lệ của kỳ thu liên quan
-        PaySvc->>Audit: record(PAYMENT_RECEIPT_VOIDED)
+        Note over PaySvc,Guard: receipt_count không giảm: kỳ đã từng thu thì không hủy được
+        PaySvc->>Audit: record(RECEIPT_VOIDED)
         PaySvc-->>Accountant: 200 OK
     else Đảo giao dịch phân bổ số dư có
-        Accountant->>PayCtrl: POST /api/v1/payments/credit-allocations/{id}/reverse
+        Accountant->>PayCtrl: POST /api/v1/credit-allocations/{allocationId}/reverse
         PayCtrl->>PaySvc: reverseAllocation(actor, allocationId)
         PaySvc->>DB: lockHousehold() & hoàn lại credit balance cho hộ khẩu
         PaySvc->>DB: Cập nhật trạng thái allocation REVERSED & dư nợ invoice
@@ -305,7 +299,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor Resident as Cư dân (RESIDENT)
-    actor Staff as Kế toán / Tổ trưởng
+    actor Staff as Kế toán / ADMIN (báo cáo cư trú chỉ ADMIN)
     participant ResCtrl as ResidentInvoiceController
     participant ResSvc as ResidentInvoiceService & ResidentInvoiceReadStore
     participant RepCtrl as ReportExportController
@@ -329,57 +323,53 @@ sequenceDiagram
     else Trong giới hạn <= 50.000 dòng
         RepSvc->>Writer: streamWorkbook(rows) (cửa sổ 100 dòng SXSSFWorkbook)
         Writer-->>RepCtrl: Luồng byte Excel .xlsx
-        RepCtrl->>Audit: record(REPORT_EXPORTED)
+        Note over RepCtrl,Audit: Không ghi audit khi tải export (D29)
         RepCtrl-->>Staff: 200 OK (Content-Disposition: attachment .xlsx)
     end
 ```
 
 ---
 
-## SD-08: Gói dữ liệu cơ quan S12 (Phê duyệt 2 Admin, Tải ZIP & Retention 60s)
+## SD-08: Gói dữ liệu cơ quan S12 (ADMIN tạo, ADMIN khác duyệt, tải XLSX)
 
 ```mermaid
 sequenceDiagram
-    actor Staff as Kế toán / Tổ trưởng
-    actor Admin1 as Admin 1 (ADMIN)
-    actor Admin2 as Admin 2 (ADMIN khác Admin 1)
+    actor Creator as ADMIN tạo gói
+    actor Approver as ADMIN khác người tạo
     participant PkgCtrl as AgencyDataPackageController
     participant PkgSvc as AgencyDataPackageService
     participant Writer as AgencyDataPackageWriter
     participant Store as AgencyDataPackageStore
     participant Sched as AgencyPackageRetentionScheduler
     participant Audit as AuditService
-    participant DB as MySQL (agency_data_packages*)
 
-    Staff->>PkgCtrl: POST /api/v1/agency-data-packages
-    PkgCtrl->>PkgSvc: requestPackage(staff, criteria)
-    PkgSvc->>Store: Lưu yêu cầu trạng thái PENDING_APPROVAL
-    PkgSvc->>Audit: record(AGENCY_PACKAGE_REQUESTED)
-    PkgSvc-->>Staff: 201 Created
+    Creator->>PkgCtrl: POST /api/v1/agency-data-packages
+    PkgCtrl->>PkgSvc: createPackage(request, actorId)
+    PkgSvc->>Writer: Sinh file XLSX và SHA-256
+    PkgSvc->>Store: Lưu gói DRAFT, xóa nội dung sau 30 ngày
+    PkgSvc->>Audit: record(AGENCY_PACKAGE_CREATED)
 
-    Admin1->>PkgCtrl: POST /api/v1/agency-data-packages/{id}/approve
-    PkgCtrl->>PkgSvc: approve(admin1, id)
-    PkgSvc->>Store: Ghi nhận phê duyệt lần 1 (approver1 = admin1)
-    PkgSvc->>Audit: record(AGENCY_PACKAGE_FIRST_APPROVED)
-    PkgSvc-->>Admin1: 200 OK
+    Approver->>PkgCtrl: GET /api/v1/agency-data-packages/{id}/preview
+    alt Duyệt
+        Approver->>PkgCtrl: POST /api/v1/agency-data-packages/{id}/approve
+        PkgSvc->>Store: APPROVED, hạn tải tối đa 7 ngày
+        PkgSvc->>Audit: record(AGENCY_PACKAGE_APPROVED)
+    else Từ chối
+        Approver->>PkgCtrl: POST /api/v1/agency-data-packages/{id}/reject
+        PkgSvc->>Audit: record(AGENCY_PACKAGE_REJECTED)
+    end
 
-    Admin2->>PkgCtrl: POST /api/v1/agency-data-packages/{id}/approve
-    PkgCtrl->>PkgSvc: approve(admin2, id)
-    PkgSvc->>PkgSvc: Xác minh admin2 != admin1 (dual-admin separation)
-    PkgSvc->>DB: Truy vấn danh sách hộ khẩu & nhân khẩu theo phạm vi gói
-    PkgSvc->>Writer: Đóng gói ZIP & tính SHA-256 checksum
-    PkgSvc->>Store: Lưu nội dung vào agency_data_package_contents (hạn tải 7 ngày, lưu 30 ngày)
-    PkgSvc->>Audit: record(AGENCY_PACKAGE_READY)
-    PkgSvc-->>Admin2: 200 OK
+    opt Gói APPROVED còn hạn
+        Creator->>PkgCtrl: GET /api/v1/agency-data-packages/{id}/content.xlsx
+        PkgSvc->>Audit: record(AGENCY_PACKAGE_DOWNLOAD_AUTHORIZED)
+        PkgCtrl-->>Creator: 200 OK (XLSX, no-store)
+        Creator->>PkgCtrl: POST /api/v1/agency-data-packages/{id}/handoff
+        PkgSvc->>Audit: record(AGENCY_PACKAGE_HANDED_OFF)
+    end
 
-    Admin2->>PkgCtrl: GET /api/v1/agency-data-packages/{id}/download
-    PkgCtrl->>Store: Kiểm tra trong cửa sổ tải 7 ngày
-    PkgCtrl->>Audit: record(AGENCY_PACKAGE_DOWNLOADED)
-    PkgCtrl-->>Admin2: 200 OK (ZIP + X-Checksum-Sha256)
-
-    loop Mỗi 60.000 ms (fixedDelay)
-        Sched->>Store: Tìm gói đã quá 30 ngày giữ nội dung
-        Sched->>DB: Xóa binary trong agency_data_package_contents
-        Sched->>Audit: recordPackageRetentionCleanup() (giữ metadata & audit 5 năm)
+    loop Mỗi 60.000 ms
+        Sched->>PkgSvc: executeRetentionCleanup()
+        PkgSvc->>Store: Xóa nội dung quá hạn
+        PkgSvc->>Audit: recordPackageRetentionCleanup()
     end
 ```
