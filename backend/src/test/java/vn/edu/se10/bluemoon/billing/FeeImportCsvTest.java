@@ -23,7 +23,7 @@ class FeeImportCsvTest {
         StringBuilder many = new StringBuilder("household_code,period,service,amount\n");
         for (int i = 0; i < 5_000; i++) many.append('H').append(i).append(",2026-12,ELECTRICITY,0\n");
         assertEquals(5_000, parser.parse(bytes(many.toString())).rows().size());
-        assertEquals("IMPORT_INVALID", assertThrows(BadRequestException.class, () -> parser.parse(bytes(many + "H5000,2026-12,ELECTRICITY,0\n"))).code());
+        assertEquals("IMPORT_TOO_LARGE", assertThrows(BadRequestException.class, () -> parser.parse(bytes(many + "H5000,2026-12,ELECTRICITY,0\n"))).code());
         assertEquals(1, parser.parse(bytes("\uFEFF" + header + "H,2026-12,ELECTRICITY,0")).rows().size());
     }
 
