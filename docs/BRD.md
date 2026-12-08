@@ -84,14 +84,14 @@ Các nội dung trên không bị xóa khỏi backlog; chúng được theo dõi
 
 ## 6. Sơ đồ Use Case
 
-Các sơ đồ Draw.io hiện có:
+Ảnh use case v1 nằm ở `docs/diagrams/usecase/`:
 
-- [uc1.drawio](../uc1.drawio): tài khoản, bảo mật, hộ gia đình và cư trú.
-- [uc2.drawio](../uc2.drawio): khoản thu, kỳ thu, thanh toán và kế toán.
-- [uc3.drawio](../uc3.drawio): thông báo, dịch vụ và báo cáo.
+- [Tổng quan](./diagrams/usecase/00-tong-quan-he-thong.png)
+- [Tài khoản](./diagrams/usecase/01-tai-khoan-xac-thuc.png), [hộ và nhân khẩu](./diagrams/usecase/02-ho-nhan-khau.png), [tạm vắng](./diagrams/usecase/03-khai-bao-tam-vang.png)
+- [Đơn giá và kỳ thu](./diagrams/usecase/04-don-gia-ky-thu.png), [thu tiền](./diagrams/usecase/05-thu-tien-cong-no.png), [hóa đơn cư dân](./diagrams/usecase/06-hoa-don-cu-dan.png)
+- [Đóng góp](./diagrams/usecase/07-dong-gop-tu-nguyen.png), [báo cáo](./diagrams/usecase/08-bao-cao-goi-du-lieu.png)
 
-`uc1` và các phần v1 của `uc2` là đầu vào trực tiếp cho Sprint 1. `uc3`
-chứa cả năng lực v2/TBD nên không được dùng riêng nó để mở rộng phạm vi v1.
+Chưa có sơ đồ use case cho v2.
 
 ## 7. Yêu cầu nghiệp vụ cấp cao
 

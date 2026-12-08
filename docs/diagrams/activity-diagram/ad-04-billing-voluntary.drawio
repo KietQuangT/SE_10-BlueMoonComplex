@@ -148,7 +148,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-      </root>
+      <mxCell id="stale_banner" value="LỖI THỜI (07/12/2026): sơ đồ này trái code. Dùng bản mermaid trong file .md cùng thư mục." style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=16;fontColor=#B20000;fillColor=#FFF2CC;strokeColor=#B20000;" vertex="1" parent="1"><mxGeometry x="20" y="-70" width="820" height="40" as="geometry"/></mxCell></root>
     </mxGraphModel>
   </diagram>
 </mxfile>

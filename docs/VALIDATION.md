@@ -336,3 +336,20 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 
 - `bash tests/scripts/test-mock-email.sh` và `bash -n scripts/mock-email.sh tests/scripts/test-mock-email.sh`: đạt.
 - `./scripts/mock-email.sh --all | wc -l`: truy vấn MySQL Compose thành công; chỉ ghi số dòng, không ghi mật khẩu.
+
+### S04 — đóng checklist, 07/12/2026
+
+- Sơn xác nhận lần chạy thử tay với backend thật ngày 06/11/2026 đạt tiêu chí "UI cần test tích hợp để đóng". Checklist S04 trong `sprint-1/TASKS.md` được tick, khớp với bảng.
+- Không chạy lại lệnh hay test nào ngày 07/12/2026. Không có test tự động cho UI; bật lại tài khoản qua giao diện không có trong danh sách đã thử; Kiệt và Tuấn chưa xác nhận.
+
+### S11-UI — tick, 07/12/2026
+
+- Sơn yêu cầu tick. Commit `19ee5f3` đã ở `main` qua PR #38.
+- Bằng chứng cũ (ghi trong `sprint-1/TASKS.md`): 39 file / 234 test frontend đạt, build đạt, Orca Browser thử ADMIN, ACCOUNTANT, RESIDENT. Không chạy lại ngày 07/12/2026.
+- Chưa đo tệp 50.000 dòng; Quân và Tuấn chưa xác nhận.
+
+### S15 — tick, 08/12/2026
+
+- Sơn chấp nhận lỗi còn lại và yêu cầu tick. Lệnh và kết quả nằm ở khối S15 trong `sprint-1/TASKS.md`.
+- Lượt sửa `bootstrap` (`e543211`): `mvn package` 480/480; jar với MySQL tạm tạo ADMIN rồi tự thoát mã 0, chạy lại báo bỏ qua và thoát mã 0. Merge qua PR #60 (`main` `7608b7c`). Chưa chạy `-Pintegration`.
+- Chưa có: cài trên máy thành viên khác, xác nhận của PO, CI của `dcec71a` và `7608b7c`.

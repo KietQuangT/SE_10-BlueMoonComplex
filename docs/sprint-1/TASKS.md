@@ -21,8 +21,8 @@ Mã F/S là task kỹ thuật trong harness, không phải mã WBS mới. S/M/L 
 | ☑ | S12 | M | Tuấn + Sơn | Gói dữ liệu cơ quan; WBS 2.4.1.4, PBI-023 | S11 | Backend `verify` + MySQL integration; UI 247 test/build và risk review vòng 2 đạt. Browser ADMIN/API thật đã tạo, preview, từ chối gói QA `#6`; regression sau sửa xác nhận null không thành 0 và guard tự xóa khi chọn hộ. Gói synthetic `#7` do Account #1859 tạo; ADMIN `Son` duyệt chéo (POST 200), tải XLSX thành công (GET 200; file hợp lệ, 3 dòng). Creator không thấy nút duyệt. Còn thu hồi, handoff thực, deadline và các trạng thái lỗi/tải. BQT xử lý yêu cầu/giấy phép ngoài hệ thống; không tạo account/role cơ quan. Sơn yêu cầu đánh dấu hoàn thành ngày 11/11/2026; các kiểm tra UI còn hoãn ghi trong `VALIDATION.md`. |
 | ☑ | S13 | M | Tuấn; Sơn hỗ trợ | Backup tự động/restore, NFR-008; gắn DoD 2.4.1.4 | F02; dữ liệu mẫu S09 | Job backup có lịch/retention được chốt; restore vào DB thử riêng rồi đối chiếu; không xóa DB gốc. |
 | ☑ | S14 | L | Cả nhóm; Tuấn điều phối | Hồi quy/quyền/hiệu năng nền; WBS 2.4.1.4 | S02–S13 hoàn tất; có thể chuẩn bị trước | E2E hộ→kỳ→thu→báo cáo; ca sai/IDOR/duplicate; 10k và thời gian có cấu hình đo; sửa và test lại. |
-| ☐ | S15 | S | Cả nhóm; Kiệt tổng hợp | Đóng gói/bàn giao v1; WBS 2.4.1.4 | S14 | Cài từ máy sạch, dữ liệu giả, hướng dẫn, kết quả test và lỗi còn lại có PO chấp nhận; không còn blocker. |
-| ☐ | S11-UI | M | Sơn; Quân/Tuấn hỗ trợ kiểm tra | UI tải ba báo cáo S11; WBS 2.4.1.3 | S11 backend | Dùng đúng API/template đã duyệt; UI theo quyền server; lọc hợp lệ, tải file và lỗi dễ hiểu; test theo G1. |
+| ☑ | S15 | S | Cả nhóm; Kiệt tổng hợp | Đóng gói/bàn giao v1; WBS 2.4.1.4 | S14 | Cài từ máy sạch, dữ liệu giả, hướng dẫn, kết quả test và lỗi còn lại có PO chấp nhận; không còn blocker. |
+| ☑ | S11-UI | M | Sơn; Quân/Tuấn hỗ trợ kiểm tra | UI tải ba báo cáo S11; WBS 2.4.1.3 | S11 backend | Dùng đúng API/template đã duyệt; UI theo quyền server; lọc hợp lệ, tải file và lỗi dễ hiểu; test theo G1. |
 
 S08 và S09 được Sơn yêu cầu đánh dấu hoàn thành; các giới hạn còn ghi trong `docs/VALIDATION.md`. S10 backend được Sơn duyệt G2 ngày 09/11/2026; S10 UI hoàn tất theo bằng chứng ngày 10/11/2026. Phép đo 10.000 bản ghi/EXPLAIN chuyển sang S14.
 
@@ -34,7 +34,7 @@ S08 và S09 được Sơn yêu cầu đánh dấu hoàn thành; các giới hạ
 - [x] S01 — Identity/session/role/audit; WBS 2.1.1.1, 2.1.1.3
 - [x] S02 — Cấp account và email mô phỏng; WBS 2.1.1.1,2.1.2.3
 - [x] S03 — Đổi mật khẩu, hồ sơ; WBS 2.1.1.2,2.1.2.1
-- [ ] S04 — Vô hiệu account và test EP-01; WBS 2.1.2.2,2.1.1.3
+- [x] S04 — Vô hiệu account và test EP-01; WBS 2.1.2.2,2.1.1.3
 - [x] S05 — Hộ/nhân khẩu/biến động; WBS 2.2.1.1
 - [x] S06 — Khai báo/duyệt/tra cứu; WBS 2.2.1.2–3 (tick 08/11/2026 theo lời Sơn, có caveat UI: xem mục S06 UI)
 - [x] S07 — Đơn giá/công thức; WBS 2.3.1.1,2.3.1.3
@@ -45,8 +45,8 @@ S08 và S09 được Sơn yêu cầu đánh dấu hoàn thành; các giới hạ
 - [x] S12 — Backend đã kiểm chứng; UI ADMIN 247 test/build pass; risk review vòng 2 không blocker. Browser ADMIN/API thật đã tạo/preview/từ chối gói QA `#6`; regression sau sửa xác nhận số null không thành 0 và guard tự xóa. Walkthrough ADMIN thứ hai duyệt chéo/tải XLSX đã đạt. Sơn yêu cầu đánh dấu hoàn thành ngày 11/11/2026; các kiểm tra UI còn hoãn xem `docs/VALIDATION.md`. Gói dữ liệu cơ quan; WBS 2.4.1.4, PBI-023.
 - [x] S13 — Backup tự động/restore, NFR-008; gắn DoD 2.4.1.4
 - [x] S14 — Hồi quy/quyền/hiệu năng nền; WBS 2.4.1.4
-- [ ] S15 — Đóng gói/bàn giao v1; WBS 2.4.1.4
-- [ ] S11-UI — Giao diện tải ba báo cáo S11; WBS 2.4.1.3
+- [x] S15 — Đóng gói/bàn giao v1; WBS 2.4.1.4
+- [x] S11-UI — Giao diện tải ba báo cáo S11; WBS 2.4.1.3
 
 ## Bằng chứng task
 Khi hoàn tất, thêm: mã task; commit/PR; lệnh và kết quả test; đầu ra giao cho ai; assumption đã xác nhận; lỗi còn lại.
@@ -237,6 +237,7 @@ AC (TASKS.md S04: "Khóa xong request mới với cookie cũ thất bại; thử
   - Audit cùng transaction, không email hay mật khẩu: đạt (auditFailureRollsBackStatusAndSessions, managementAuditChangesContainNoEmailOrPassword, concurrentDisableHasOneWinner).
   - N3 (actor mất ACTIVE thì 401, không thao tác): đạt ở mức unit và MockMvc (AccountManagementServiceTest.inactiveActorCannotManageAccounts, AccountApiTest.inactiveActorDuringManagementReturnsHttp401); chưa có test đua thật.
   - UI cần test tích hợp để đóng: CHƯA. Theo hợp đồng đã duyệt (`_agents_workspace/S04/01_contract.md`) phần UI thuộc Kiệt; task này chỉ kiểm phía server.
+    Cập nhật 07/12/2026: Sơn xác nhận lần chạy thử tay với backend thật ngày 06/11/2026 (đăng nhập, hộ, nhân khẩu, chuyển đi, vô hiệu, mở khóa qua giao diện) là ĐẠT tiêu chí này. Đây không phải test tự động; bật lại tài khoản qua giao diện không có trong danh sách đã thử; chưa có xác nhận của Kiệt hay Tuấn.
 Đầu ra giao cho: Kiệt (ba endpoint POST /api/v1/accounts/{id}/disable|enable|unlock, ADMIN, 204, 401 khi account bị vô hiệu giữa chừng; UI vô hiệu/bật lại/mở khóa); S03 (cơ chế hủy session theo principal để dùng khi đổi mật khẩu, và đọc lại status mỗi request); S05/S06 (householdId đọc lại từ DB mỗi request, Q3/Q4); Tuấn (review, test EP-01).
 Assumption đã xác nhận (qua lời Sơn, 06/11/2026): Q1–Q6 của hợp đồng (vô hiệu = INACTIVE; ADMIN vô hiệu ADMIN khác được, tự vô hiệu và ADMIN ACTIVE cuối cùng thì 409; đọc lại status và household_id mỗi request; không hủy session hàng loạt khi hộ đổi; không migration; không mở khóa ADMIN); vòng sửa 1: N1, N2, N3, N4 (409 khi đã INACTIVE hoặc đã ACTIVE), N5/D22 (mở khóa đặt lại cả lock_level), N6; N7, N8 chấp nhận không sửa.
   CHƯA xác nhận: chưa có văn bản của Tuấn (người review S04) hay Kiệt về hợp đồng; chưa có xác nhận review ab15b71 bằng subagent.
@@ -356,12 +357,13 @@ QA Orca/Agy trên đúng worktree (09/11/2026): `cd backend && ./mvnw -B -ntp ve
 Còn mở: chưa có browser E2E nối UI→API thật; chưa kiểm mobile/zoom/keyboard/screen reader; chưa CI remote. Chưa tick trước khi PR được review và CI đạt.
 ```
 
-### S11-UI: Giao diện tải ba báo cáo S11 (chưa tick; chờ duyệt PR/tích hợp)
+### S11-UI: Giao diện tải ba báo cáo S11 (tick 07/12/2026 theo yêu cầu của Sơn)
 ```text
 Task: S11-UI, frontend; phụ thuộc backend S11 đã duyệt.
 Triển khai trên `hhoangsonnw/feat-s11-ui`. `npm test -- --run`: 39 file / 234 test đạt; `npm run build` đạt. `impeccable detect` và `git diff --check` không có lỗi. Orca Browser đã kiểm tra ADMIN (3 khối báo cáo, tải XLSX), ACCOUNTANT (2 khối tài chính) và RESIDENT (không có quyền truy cập); xem chi tiết tại `docs/VALIDATION.md`.
 Đầu ra: trang `/reports` cho ADMIN/ACCOUNTANT, tích hợp ba API export S11, xác thực bộ lọc và xử lý download/error.
 Còn mở: duyệt/tích hợp PR; chưa đo tệp 50.000 dòng (S14).
+Cập nhật 07/12/2026: commit `19ee5f3` đã vào `main` qua PR #38, nên phần tích hợp đã xong. Kết quả test và browser ở trên là ghi nhận cũ, không chạy lại. Vẫn chưa đo tệp 50.000 dòng; `docs/VALIDATION.md` không có mục chi tiết S11-UI như dòng trên nhắc; chưa có xác nhận của Quân hay Tuấn.
 ```
 
 ### Bổ sung danh sách tài khoản ADMIN (S02 follow-up; chưa nghiệm thu)
@@ -375,3 +377,15 @@ Còn mở: review và PR. Chưa tick thêm task.
 ### S13 và S14 — người dùng chấp nhận ngày 11/11/2026
 
 Sơn yêu cầu tick dựa trên mã và test S13 cùng QA xuyên suốt và `tests/`. Đây là quyết định chấp nhận của người dùng, không phải bằng chứng mọi AC đã chạy: diễn tập restore MySQL thật, scheduler Linux và đo hiệu năng 10.000 hồ sơ chưa có bằng chứng trong hồ sơ hiện tại. Xem `docs/VALIDATION.md` và `tests/report/`.
+
+### S15 — đóng gói, bàn giao v1 (tick 08/12/2026, theo lời Sơn "chấp nhận, tick S15")
+
+SHA trên `main`: `dcec71a` (PR #58, #59).
+
+- Clone sạch trên máy Sơn, MySQL mới: `docker compose up --build` health UP; backend 478/478; tạo ADMIN, Kế toán; `scripts/seed-demo.mjs` chạy hai lần, dữ liệu đối chiếu qua API (07/12/2026).
+- Frontend (nội dung `frontend/` giống `2f82a78`): 248/248, build đạt. Backup mock 4/4 và test mock-email đạt trên `154799e`.
+- CI Backend của `154799e`: thành công, surefire 478, failsafe 193 (lời Copilot, chưa đối chiếu trên GitHub).
+
+Lỗi còn lại, Sơn chấp nhận: BUG-001 đến 003 (Minor); chưa restore trên MySQL thật và chưa chạy timer Linux; chưa đo 10.000 hồ sơ; race đổi mật khẩu và đăng nhập đồng thời; UI chưa kiểm ở S06, S09, S10 (360px), S12 (thu hồi, hạn tải, lỗi API); profile `bootstrap` trên `dcec71a` không tự thoát (đã sửa ở `e543211`, merge qua PR #60 ngày 08/12/2026, `main` `7608b7c`).
+
+CHƯA có bằng chứng: thành viên khác cài trên máy khác; PO xác nhận danh sách lỗi; CI của `dcec71a` và `7608b7c`; xem dữ liệu giả trên giao diện.
