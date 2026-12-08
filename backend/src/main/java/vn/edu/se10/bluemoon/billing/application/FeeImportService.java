@@ -38,12 +38,17 @@ public class FeeImportService {
         FeeImportCsv.Parsed parsed = csv.parse(bytes);
         if (!parsed.errors().isEmpty()) throw new FeeImportInvalidException(parsed.errors());
         List<FeeImportCsv.RowError> errors = new ArrayList<>();
+        java.util.Set<Long> seenHouseholdIds = new java.util.HashSet<>();
         for (var row : parsed.rows()) {
             if (!row.period().equals(period.getPeriod())) errors.add(new FeeImportCsv.RowError(row.line(), "PERIOD_MISMATCH"));
             if (!row.service().equals(service)) errors.add(new FeeImportCsv.RowError(row.line(), "SERVICE_MISMATCH"));
             var households = jdbc.query("SELECT id,status FROM households WHERE household_code=?", (rs, n) -> Map.entry(rs.getLong("id"), rs.getString("status")), row.householdCode());
             if (households.isEmpty()) errors.add(new FeeImportCsv.RowError(row.line(), "UNKNOWN_HOUSEHOLD"));
-            else if (!"ACTIVE".equals(households.getFirst().getValue())) errors.add(new FeeImportCsv.RowError(row.line(), "HOUSEHOLD_NOT_ACTIVE"));
+            else {
+                var household = households.getFirst();
+                if (!seenHouseholdIds.add(household.getKey())) errors.add(new FeeImportCsv.RowError(row.line(), "DUPLICATE_HOUSEHOLD"));
+                if (!"ACTIVE".equals(household.getValue())) errors.add(new FeeImportCsv.RowError(row.line(), "HOUSEHOLD_NOT_ACTIVE"));
+            }
         }
         if (!errors.isEmpty()) throw new FeeImportInvalidException(errors);
         Long feeTypeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code=? AND calculation_method='IMPORTED'", Long.class, typeCode);
