@@ -167,6 +167,7 @@ export async function seed({ baseUrl, adminUsername, adminPassword, accountantUs
   if (!Array.isArray(types) || types.length === 0) throw new Error('Đọc loại phí: danh sách trống; đã dừng trước khi ghi dữ liệu.');
   const rates = await pages(admin, '/fee-rates?page=0&size=100', 'Đọc đơn giá');
   for (const type of types) {
+    if (type.calculationMethod === 'IMPORTED') continue;
     if (!rates.some((rate) => rate.feeTypeId === type.id && rate.effectiveFrom <= dates.firstDay)) {
       const unitPrice = type.calculationMethod === 'AREA' ? '25000.00' : '15000.00';
       await accountant.request('POST', '/fee-rates', { feeTypeId: type.id, unitPrice, effectiveFrom: dates.firstDay }, `Tạo đơn giá ${type.code}`);
@@ -190,6 +191,9 @@ export async function seed({ baseUrl, adminUsername, adminPassword, accountantUs
   }
 
   const created = await accountant.request('POST', '/billing-periods', { period: dates.period, dueDate: dates.dueDate }, 'Lập kỳ thu');
+  for (const service of ['ELECTRICITY', 'WATER', 'INTERNET']) {
+    await accountant.request('POST', `/billing-periods/${created.id}/imports/${service}/not-collected`, undefined, `Đánh dấu không thu ${service}`);
+  }
   const submitted = await accountant.request('POST', `/billing-periods/${created.id}/submit`, { version: created.version }, 'Trình kỳ thu');
   const issued = await admin.request('POST', `/billing-periods/${created.id}/issue`, {
     version: submitted.version, revision: submitted.latestRevision,

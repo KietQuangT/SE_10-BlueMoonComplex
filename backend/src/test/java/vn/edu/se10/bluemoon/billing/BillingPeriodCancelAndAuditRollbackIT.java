@@ -72,6 +72,7 @@ class BillingPeriodCancelAndAuditRollbackIT {
         jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) SELECT id, 30000, '9000-07-01', ?, NOW(6) FROM fee_types WHERE code='WASTE_FEE'", actor);
 
         period = billingService.create("9000-07", LocalDate.of(9000, 7, 31), actor).getId();
+        jdbc.update("INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at) SELECT '9000-07',id,'NOT_COLLECTED',0,?,NOW(6) FROM fee_types WHERE code IN ('ELECTRICITY_FEE','WATER_FEE','INTERNET_FEE')", actor);
 
         var camp = campaignService.create("Chiến dịch 9000-07", "Mô tả", LocalDate.of(9000, 7, 1), LocalDate.of(9000, 7, 31), actor);
         campaign = camp.getId();
@@ -80,6 +81,8 @@ class BillingPeriodCancelAndAuditRollbackIT {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("DELETE FROM fee_import_amounts WHERE period='9000-07'");
+        jdbc.update("DELETE FROM fee_import_services WHERE period='9000-07'");
         jdbc.update("DELETE FROM voluntary_contributions WHERE campaign_id=?", campaign);
         jdbc.update("DELETE FROM voluntary_campaigns WHERE id=?", campaign);
         jdbc.update("DELETE FROM invoice_lines WHERE invoice_id IN (SELECT id FROM invoices WHERE period_id=?)", period);

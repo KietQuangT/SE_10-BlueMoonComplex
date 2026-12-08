@@ -92,6 +92,7 @@ class BillingPeriodRevisionIT {
         rate("MANAGEMENT_FEE", 10000, actor);
         rate("WASTE_FEE", 30000, actor);
         long id = service.create(MONTH, DUE, actor).getId();
+        markNotCollected(actor);
 
         // Revision 1.
         var first = service.submit(id, 0, actor);
@@ -176,5 +177,9 @@ class BillingPeriodRevisionIT {
     private void rate(String feeTypeCode, int price, long actor) {
         jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) SELECT id, ?, '9000-05-01', ?, NOW(6) FROM fee_types WHERE code=?",
                 price, actor, feeTypeCode);
+    }
+
+    private void markNotCollected(long actor) {
+        jdbc.update("INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at) SELECT ?,id,'NOT_COLLECTED',0,?,NOW(6) FROM fee_types WHERE code IN ('ELECTRICITY_FEE','WATER_FEE','INTERNET_FEE')", MONTH, actor);
     }
 }

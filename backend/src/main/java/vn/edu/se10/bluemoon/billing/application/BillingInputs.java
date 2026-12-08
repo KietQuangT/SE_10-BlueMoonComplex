@@ -9,10 +9,12 @@ import java.util.stream.Collectors;
 import vn.edu.se10.bluemoon.billing.persistence.CalculationMethod;
 
 /** The financial inputs that must still match an approved submission. */
-public record BillingInputs(List<Household> households, List<Rate> rates) {
+public record BillingInputs(List<Household> households, List<Rate> rates, Map<String, BigDecimal> importedAmounts) {
+    public BillingInputs(List<Household> households, List<Rate> rates) { this(households, rates, Map.of()); }
     public BillingInputs {
         households = List.copyOf(households);
         rates = List.copyOf(rates);
+        importedAmounts = Map.copyOf(importedAmounts);
     }
 
     public record Household(long id, BigDecimal areaM2) { }
@@ -36,6 +38,6 @@ public record BillingInputs(List<Household> households, List<Rate> rates) {
             if (a.feeRateId() != b.feeRateId() || a.unitPrice().compareTo(b.unitPrice()) != 0
                     || !Objects.equals(a.method(), b.method())) return false;
         }
-        return true;
+        return importedAmounts.equals(other.importedAmounts);
     }
 }

@@ -54,6 +54,7 @@ public class FeeRateService {
             throw new BadRequestException("INVALID_DATE");
         }
         FeeType type = types.findById(request.feeTypeId()).orElseThrow(() -> new NotFoundException("FEE_TYPE_NOT_FOUND"));
+        if (type.getCalculationMethod() == CalculationMethod.IMPORTED) throw new BadRequestException("FEE_TYPE_NOT_PRICED");
         if (rates.existsByFeeTypeIdAndEffectiveFrom(request.feeTypeId(), request.effectiveFrom())) {
             throw new ConflictException("FEE_RATE_DUPLICATE_MONTH");
         }

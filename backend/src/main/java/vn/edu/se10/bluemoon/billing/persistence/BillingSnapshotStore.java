@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
@@ -27,10 +28,14 @@ public class BillingSnapshotStore {
                        long rateId, BigDecimal unitPrice) { }
     public record Line(long householdId, String householdCode, String apartmentCode, BigDecimal areaM2,
                        long typeId, String code, String name, CalculationMethod method, BigDecimal quantity,
-                       BigDecimal unitPrice, long rateId, BigDecimal amount) { }
+                       BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
     public record HouseholdInput(long id, BigDecimal areaM2) { }
     public record RateInput(String code, long rateId, BigDecimal unitPrice, CalculationMethod method) { }
-    public record SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates) { }
+    public record SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates, Map<String, BigDecimal> importedAmounts) {
+        public SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates) { this(households, rates, Map.of()); }
+    }
+    public record ImportedLine(long typeId, String code, String name, long householdId, BigDecimal amount) { }
+    public record MissingImport(String service, List<String> householdCodes) { }
     public record Submission(long id, long count, BigDecimal total) { }
 
     /** Caller locks the ACTIVE household range before calling this method, in REPEATABLE_READ. */
@@ -42,7 +47,7 @@ public class BillingSnapshotStore {
                 SELECT t.id, t.code, t.name, t.calculation_method, r.id AS rate_id, r.unit_price
                 FROM fee_rates r FORCE INDEX (uq_fee_rates_type_month)
                 JOIN fee_types t ON t.id = r.fee_type_id
-                WHERE t.code IN ('MANAGEMENT_FEE', 'WASTE_FEE') AND r.effective_from <= ?
+                WHERE t.calculation_method IN ('AREA', 'PER_HOUSEHOLD') AND r.effective_from <= ?
                 ORDER BY r.fee_type_id, r.effective_from DESC
                 """ + (lock ? " FOR UPDATE" : "");
         List<Rate> rows = jdbc.query(sql, (rs, row) -> new Rate(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
@@ -52,6 +57,32 @@ public class BillingSnapshotStore {
         rows.forEach(rate -> latest.putIfAbsent(rate.code(), rate));
         if (latest.size() != 2) throw new ConflictException("FEE_RATE_UNAVAILABLE");
         return List.copyOf(latest.values());
+    }
+
+    public List<ImportedLine> importedLines(String period) {
+        return jdbc.query("""
+                SELECT t.id,t.code,t.name,a.household_id,a.amount FROM fee_import_amounts a
+                JOIN fee_types t ON t.id=a.fee_type_id JOIN fee_import_services s ON s.period=a.period AND s.fee_type_id=a.fee_type_id
+                WHERE a.period=? AND s.mode='IMPORTED' AND a.amount>0 ORDER BY a.household_id,t.id
+                """, (rs,n) -> new ImportedLine(rs.getLong("id"),rs.getString("code"),rs.getString("name"),rs.getLong("household_id"),rs.getBigDecimal("amount")), period);
+    }
+
+    public List<MissingImport> missingImports(String period, List<vn.edu.se10.bluemoon.residency.application.HouseholdLookup.BillingHousehold> households) {
+        var modes = new java.util.HashMap<String,String>();
+        jdbc.query("SELECT t.code,s.mode FROM fee_import_services s JOIN fee_types t ON t.id=s.fee_type_id WHERE s.period=?", (RowCallbackHandler) rs -> modes.put(rs.getString(1),rs.getString(2)), period);
+        List<MissingImport> missing = new java.util.ArrayList<>();
+        Map<String,String> services = Map.of("ELECTRICITY_FEE","ELECTRICITY","WATER_FEE","WATER","INTERNET_FEE","INTERNET");
+        for (var entry : services.entrySet()) {
+            if ("NOT_COLLECTED".equals(modes.get(entry.getKey()))) continue;
+            var present = new java.util.HashSet<String>();
+            if ("IMPORTED".equals(modes.get(entry.getKey()))) {
+                jdbc.query("SELECT h.household_code FROM fee_import_amounts a JOIN households h ON h.id=a.household_id WHERE a.period=? AND a.fee_type_id=(SELECT id FROM fee_types WHERE code=?)", (RowCallbackHandler) rs -> present.add(rs.getString(1)), period, entry.getKey());
+            }
+            var codes = households.stream().map(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.BillingHousehold::householdCode)
+                    .filter(code -> !present.contains(code)).toList();
+            if (!codes.isEmpty()) missing.add(new MissingImport(entry.getValue(), codes));
+        }
+        return List.copyOf(missing);
     }
 
     public Submission save(long periodId, long revision, long actor, Instant now, List<Line> lines,
@@ -95,10 +126,13 @@ public class BillingSnapshotStore {
                 """, (rs, row) -> new HouseholdInput(rs.getLong("household_id"), rs.getBigDecimal("area_m2")), submissionId);
         List<RateInput> rates = jdbc.query("""
                 SELECT DISTINCT fee_type_code, fee_rate_id, unit_price, calculation_method
-                FROM billing_submission_items WHERE submission_id=? ORDER BY fee_type_code
+                FROM billing_submission_items WHERE submission_id=? AND calculation_method <> 'IMPORTED' ORDER BY fee_type_code
                 """, (rs, row) -> new RateInput(rs.getString("fee_type_code"), rs.getLong("fee_rate_id"),
                 rs.getBigDecimal("unit_price"), CalculationMethod.valueOf(rs.getString("calculation_method"))), submissionId);
-        return new SnapshotInputs(households, rates);
+        Map<String,BigDecimal> imported = new java.util.HashMap<>();
+        jdbc.query("SELECT household_id,fee_type_code,amount FROM billing_submission_items WHERE submission_id=? AND calculation_method='IMPORTED'",
+                (RowCallbackHandler) rs -> imported.put(rs.getLong(1)+":"+rs.getString(2),rs.getBigDecimal(3)), submissionId);
+        return new SnapshotInputs(households, rates, imported);
     }
 
     public void issue(long periodId, long submissionId, LocalDate dueDate, Instant now) {

@@ -89,6 +89,7 @@ public class BillingPeriodService {
     public BillingPeriod submit(long id, long version, long actor) {
         BillingPeriod period = editablePeriod(id, version, "DRAFT");
         var source = lockSource(period);
+        if (!source.missingImports().isEmpty()) throw new ConflictException("IMPORT_INCOMPLETE");
         var now = clock.instant();
         long nextRevision = period.getRevision() + 1;
         var lines = snapshotLines(source);
@@ -163,16 +164,18 @@ public class BillingPeriodService {
         return reason.strip();
     }
 
-    private record Source(List<HouseholdLookup.BillingHousehold> households, List<BillingSnapshotStore.Rate> rates) {
+    private record Source(List<HouseholdLookup.BillingHousehold> households, List<BillingSnapshotStore.Rate> rates,
+                          List<BillingSnapshotStore.ImportedLine> imported, List<BillingSnapshotStore.MissingImport> missingImports) {
         BillingInputs inputs() {
             return new BillingInputs(households.stream().map(h -> new BillingInputs.Household(h.id(), h.areaM2())).toList(),
-                    rates.stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList());
+                    rates.stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(),
+                    imported.stream().collect(java.util.stream.Collectors.toMap(i -> i.householdId()+":"+i.code(), BillingSnapshotStore.ImportedLine::amount)));
         }
     }
 
     private static BillingInputs snapshotInputs(BillingSnapshotStore.SnapshotInputs inputs) {
         return new BillingInputs(inputs.households().stream().map(h -> new BillingInputs.Household(h.id(), h.areaM2())).toList(),
-                inputs.rates().stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList());
+                inputs.rates().stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(), inputs.importedAmounts());
     }
 
     private List<BillingSnapshotStore.Line> snapshotLines(Source source) {
@@ -187,6 +190,13 @@ public class BillingPeriodService {
                         rate.rateId(), calculator.calculate(rate.method(), area, rate.unitPrice())));
             }
         }
+        Map<Long, HouseholdLookup.BillingHousehold> householdById = source.households().stream().collect(java.util.stream.Collectors.toMap(HouseholdLookup.BillingHousehold::id, h -> h));
+        for (var imported : source.imported()) {
+            var household = householdById.get(imported.householdId());
+            if (household != null) lines.add(new BillingSnapshotStore.Line(household.id(), household.householdCode(), household.apartmentCode(), null,
+                    imported.typeId(), imported.code(), imported.name(), CalculationMethod.IMPORTED, BigDecimal.ONE,
+                    imported.amount(), null, imported.amount()));
+        }
         return lines;
     }
 
@@ -194,7 +204,7 @@ public class BillingPeriodService {
         var active = households.lockActiveForBilling();
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
         var rates = snapshots.lockRates(YearMonth.parse(period.getPeriod()).atDay(1));
-        return new Source(active, rates);
+        return new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active));
     }
 
     @Transactional(readOnly = true)
@@ -231,14 +241,16 @@ public class BillingPeriodService {
         if (!"DRAFT".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
         var active = households.listActiveForBilling();
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
-        var source = new Source(active, snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1)));
+        var source = new Source(active, snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1)),
+                snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active));
         var lines = snapshotLines(source);
         var items = lines.stream().map(line -> new BillingReadStore.Item(line.householdId(), line.householdCode(),
                 line.apartmentCode(), line.areaM2(), line.code(), line.name(), line.method(), line.quantity(),
                 line.unitPrice(), line.rateId(), line.amount())).toList();
         BigDecimal total = lines.stream().map(BillingSnapshotStore.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         var householdsPage = householdsPage(items, page, size);
-        return new BillingSubmissionResponse(null, null, null, active.size(), total.toPlainString(), period.getVersion(), householdsPage);
+        return new BillingSubmissionResponse(null, null, null, active.size(), total.toPlainString(), period.getVersion(), householdsPage,
+                source.missingImports().stream().map(m -> new BillingSubmissionResponse.MissingImport(m.service(), m.householdCodes())).toList());
     }
 
     @Transactional(readOnly = true)
