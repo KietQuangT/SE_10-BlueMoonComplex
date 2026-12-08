@@ -57,6 +57,7 @@ class BillingPeriodServiceIT {
         jdbc.update("INSERT INTO residents (household_id, full_name, residency_status, created_at, updated_at) VALUES (?, 'Absent test', 'TEMPORARILY_ABSENT', NOW(6), NOW(6))", household);
         seedRates(actor);
         var period = service.create("9000-03", LocalDate.of(9000, 3, 31), actor);
+        markNotCollected(actor);
         service.submit(period.getId(), period.getVersion(), actor);
         service.issue(period.getId(), period.getVersion(), period.getRevision(), actor);
         jdbc.update("UPDATE households SET area_m2=60 WHERE id=?", household);
@@ -92,6 +93,7 @@ class BillingPeriodServiceIT {
         long household = household();
         seedRates(actor);
         var period = service.create("9000-03", LocalDate.of(9000, 3, 31), actor);
+        markNotCollected(actor);
         service.submit(period.getId(), period.getVersion(), actor);
         jdbc.update("UPDATE households SET area_m2=60 WHERE id=?", household);
         assertEquals("BILLING_INPUT_CHANGED", assertThrows(ConflictException.class,
@@ -106,6 +108,7 @@ class BillingPeriodServiceIT {
         household();
         seedRates(actor);
         var period = service.create("9000-03", LocalDate.of(9000, 3, 31), actor);
+        markNotCollected(actor);
         service.submit(period.getId(), period.getVersion(), actor);
         long submissionId = jdbc.queryForObject("SELECT id FROM billing_submissions WHERE period_id=? AND revision=?",
                 Long.class, period.getId(), period.getRevision());
@@ -142,6 +145,10 @@ class BillingPeriodServiceIT {
     private void seedRates(long actor) {
         jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) SELECT id, 10000, '9000-03-01', ?, NOW(6) FROM fee_types WHERE code='MANAGEMENT_FEE'", actor);
         jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) SELECT id, 30000, '9000-03-01', ?, NOW(6) FROM fee_types WHERE code='WASTE_FEE'", actor);
+    }
+
+    private void markNotCollected(long actor) {
+        jdbc.update("INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at) SELECT '9000-03',id,'NOT_COLLECTED',0,?,NOW(6) FROM fee_types WHERE code IN ('ELECTRICITY_FEE','WATER_FEE','INTERNET_FEE')", actor);
     }
 
 }

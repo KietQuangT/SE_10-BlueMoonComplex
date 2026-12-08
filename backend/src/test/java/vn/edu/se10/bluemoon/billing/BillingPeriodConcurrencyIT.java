@@ -53,6 +53,8 @@ class BillingPeriodConcurrencyIT {
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM fee_import_amounts WHERE period='9000-06'");
+        jdbc.update("DELETE FROM fee_import_services WHERE period='9000-06'");
         jdbc.update("DELETE FROM invoice_lines WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN billing_periods p ON p.id=i.period_id WHERE p.created_by=?)", actor);
         jdbc.update("DELETE FROM invoices WHERE period_id IN (SELECT id FROM billing_periods WHERE created_by=?)", actor);
         jdbc.update("DELETE FROM billing_submission_items WHERE submission_id IN (SELECT s.id FROM billing_submissions s JOIN billing_periods p ON p.id=s.period_id WHERE p.created_by=?)", actor);

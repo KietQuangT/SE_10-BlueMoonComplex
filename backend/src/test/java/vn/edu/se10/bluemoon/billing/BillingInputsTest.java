@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import vn.edu.se10.bluemoon.billing.application.BillingInputs;
 import vn.edu.se10.bluemoon.billing.persistence.CalculationMethod;
@@ -33,5 +34,17 @@ class BillingInputsTest {
         assertFalse(before.matches(inputs(List.of(household(2, "50")), rate(3, "10"))));
         assertFalse(before.matches(inputs(List.of(household(1, "50")), rate(4, "10"))));
         assertFalse(before.matches(inputs(List.of(household(1, "40")), rate(3, "12.50"))));
+    }
+
+    @Test
+    void onlyChangedPositiveImportedAmountsCauseConflict() {
+        var household = List.of(household(1, "50"));
+        var rates = List.of(rate(3, "10"));
+        var before = new BillingInputs(household, rates, Map.of("1:ELECTRICITY_FEE", new BigDecimal("123")));
+        var unchanged = new BillingInputs(household, rates, Map.of("1:ELECTRICITY_FEE", new BigDecimal("123")));
+        var changed = new BillingInputs(household, rates, Map.of("1:ELECTRICITY_FEE", new BigDecimal("124")));
+        assertTrue(before.matches(unchanged));
+        assertFalse(before.matches(changed));
+        assertFalse(before.matches(new BillingInputs(household, rates)));
     }
 }

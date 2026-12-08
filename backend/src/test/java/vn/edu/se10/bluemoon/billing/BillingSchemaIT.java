@@ -42,6 +42,32 @@ class BillingSchemaIT {
                 .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_campaign_dates");
     }
 
+    @Test
+    void importedFeeTypeAndNullableRateChecksMatchMethod() {
+        String marker = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ACCOUNTANT'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", marker);
+        Long actor = jdbc.queryForObject("SELECT id FROM users WHERE username=?", Long.class, marker);
+        String householdCode = "schema-" + marker;
+        jdbc.update("INSERT INTO households (household_code, apartment_code, area_m2, status, created_at, updated_at) VALUES (?, ?, 10, 'ACTIVE', NOW(6), NOW(6))", householdCode, householdCode);
+        Long household = jdbc.queryForObject("SELECT id FROM households WHERE household_code=?", Long.class, householdCode);
+        jdbc.update("INSERT INTO billing_periods (period,due_date,status,version,revision,receipt_count,created_by,created_at) VALUES ('9997-01','9997-01-31','DRAFT',0,0,0,?,NOW(6))", actor);
+        Long periodId = jdbc.queryForObject("SELECT id FROM billing_periods WHERE period='9997-01' AND created_by=?", Long.class, actor);
+        jdbc.update("INSERT INTO billing_submissions (period_id,revision,submitted_by,submitted_at,household_count,total) VALUES (?,1,?,NOW(6),1,1)", periodId, actor);
+        Long submission = jdbc.queryForObject("SELECT id FROM billing_submissions WHERE period_id=?", Long.class, periodId);
+        Long electricity = jdbc.queryForObject("SELECT id FROM fee_types WHERE code='ELECTRICITY_FEE'", Long.class);
+        Long water = jdbc.queryForObject("SELECT id FROM fee_types WHERE code='WATER_FEE'", Long.class);
+        Long management = jdbc.queryForObject("SELECT id FROM fee_types WHERE code='MANAGEMENT_FEE'", Long.class);
+        jdbc.update("INSERT INTO fee_rates (fee_type_id,unit_price,effective_from,created_by,created_at) VALUES (?,1,'9997-01-01',?,NOW(6))", management, actor);
+        Long rate = jdbc.queryForObject("SELECT id FROM fee_rates WHERE fee_type_id=? AND effective_from='9997-01-01'", Long.class, management);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO fee_types(code,name,calculation_method) VALUES(?,?,'UNKNOWN')", "bad-"+marker, "bad-"+marker))
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_fee_types_method_v2");
+        jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'ELECTRICITY_FEE','Tiền điện','IMPORTED',1,1,NULL,1)", submission, household, householdCode, householdCode, electricity);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'WATER_FEE','Tiền nước','IMPORTED',1,1,?,1)", submission, household, householdCode, householdCode, water, rate))
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_rate_method");
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'MANAGEMENT_FEE','Phí quản lý','AREA',1,1,NULL,1)", submission, household, householdCode, householdCode, management))
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_rate_method");
+    }
+
     private void insertPeriod(Long actor, String month, String status) {
         jdbc.update("INSERT INTO billing_periods (period, due_date, status, version, revision, receipt_count, created_by, created_at) VALUES (?, '9999-12-31', ?, 0, 0, 0, ?, NOW(6))", month, status, actor);
     }

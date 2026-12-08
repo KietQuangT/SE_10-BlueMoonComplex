@@ -1,0 +1,108 @@
+package vn.edu.se10.bluemoon.billing.application;
+
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.se10.bluemoon.billing.api.FeeImportResponse;
+import vn.edu.se10.bluemoon.billing.persistence.BillingPeriod;
+import vn.edu.se10.bluemoon.billing.persistence.BillingPeriodRepository;
+import vn.edu.se10.bluemoon.common.audit.AuditService;
+import vn.edu.se10.bluemoon.common.error.ConflictException;
+import vn.edu.se10.bluemoon.common.error.NotFoundException;
+
+@Service
+public class FeeImportService {
+    private static final Map<String, String> TYPES = Map.of("ELECTRICITY", "ELECTRICITY_FEE", "WATER", "WATER_FEE", "INTERNET", "INTERNET_FEE");
+    private final BillingPeriodRepository periods;
+    private final JdbcTemplate jdbc;
+    private final FeeImportCsv csv;
+    private final AuditService audit;
+    private final Clock clock;
+
+    public FeeImportService(BillingPeriodRepository periods, JdbcTemplate jdbc, FeeImportCsv csv, AuditService audit, Clock clock) {
+        this.periods = periods; this.jdbc = jdbc; this.csv = csv; this.audit = audit; this.clock = clock;
+    }
+
+    @Transactional
+    public FeeImportResponse importCsv(long id, String service, byte[] bytes, long actor) {
+        String typeCode = typeCode(service);
+        BillingPeriod period = lockedPeriod(id);
+        checkEditable(period);
+        FeeImportCsv.Parsed parsed = csv.parse(bytes);
+        if (!parsed.errors().isEmpty()) throw new FeeImportInvalidException(parsed.errors());
+        List<FeeImportCsv.RowError> errors = new ArrayList<>();
+        for (var row : parsed.rows()) {
+            if (!row.period().equals(period.getPeriod())) errors.add(new FeeImportCsv.RowError(row.line(), "PERIOD_MISMATCH"));
+            if (!row.service().equals(service)) errors.add(new FeeImportCsv.RowError(row.line(), "SERVICE_MISMATCH"));
+            var households = jdbc.query("SELECT id,status FROM households WHERE household_code=?", (rs, n) -> Map.entry(rs.getLong("id"), rs.getString("status")), row.householdCode());
+            if (households.isEmpty()) errors.add(new FeeImportCsv.RowError(row.line(), "UNKNOWN_HOUSEHOLD"));
+            else if (!"ACTIVE".equals(households.getFirst().getValue())) errors.add(new FeeImportCsv.RowError(row.line(), "HOUSEHOLD_NOT_ACTIVE"));
+        }
+        if (!errors.isEmpty()) throw new FeeImportInvalidException(errors);
+        Long feeTypeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code=? AND calculation_method='IMPORTED'", Long.class, typeCode);
+        var now = clock.instant();
+        jdbc.update("""
+                INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at)
+                VALUES(?,?,'IMPORTED',?,?,?)
+                ON DUPLICATE KEY UPDATE mode='IMPORTED',row_count=VALUES(row_count),updated_by=VALUES(updated_by),updated_at=VALUES(updated_at)
+                """, period.getPeriod(), feeTypeId, parsed.rows().size(), actor, Timestamp.from(now));
+        jdbc.update("DELETE FROM fee_import_amounts WHERE period=? AND fee_type_id=?", period.getPeriod(), feeTypeId);
+        for (var row : parsed.rows()) {
+            Long householdId = jdbc.queryForObject("SELECT id FROM households WHERE household_code=? AND status='ACTIVE'", Long.class, row.householdCode());
+            jdbc.update("INSERT INTO fee_import_amounts(period,fee_type_id,household_id,amount) VALUES(?,?,?,?)",
+                    period.getPeriod(), feeTypeId, householdId, row.amount());
+        }
+        audit.record(actor, "FEE_IMPORT_REPLACED", "BillingPeriod", Long.toString(id),
+                Map.of("period", period.getPeriod(), "service", service, "rowCount", Integer.toString(parsed.rows().size())));
+        return new FeeImportResponse(service, "IMPORTED", parsed.rows().size(), now);
+    }
+
+    @Transactional
+    public FeeImportResponse notCollected(long id, String service, long actor) {
+        String typeCode = typeCode(service);
+        BillingPeriod period = lockedPeriod(id);
+        checkEditable(period);
+        Long feeTypeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code=? AND calculation_method='IMPORTED'", Long.class, typeCode);
+        var now = clock.instant();
+        jdbc.update("""
+                INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at)
+                VALUES(?,?,'NOT_COLLECTED',0,?,?)
+                ON DUPLICATE KEY UPDATE mode='NOT_COLLECTED',row_count=0,updated_by=VALUES(updated_by),updated_at=VALUES(updated_at)
+                """, period.getPeriod(), feeTypeId, actor, Timestamp.from(now));
+        jdbc.update("DELETE FROM fee_import_amounts WHERE period=? AND fee_type_id=?", period.getPeriod(), feeTypeId);
+        audit.record(actor, "FEE_SERVICE_NOT_COLLECTED", "BillingPeriod", Long.toString(id),
+                Map.of("period", period.getPeriod(), "service", service));
+        return new FeeImportResponse(service, "NOT_COLLECTED", 0, now);
+    }
+
+    @Transactional(readOnly = true)
+    public List<FeeImportResponse> list(long id) {
+        BillingPeriod period = periods.findById(id).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND"));
+        return TYPES.entrySet().stream().map(entry -> {
+            var rows = jdbc.query("""
+                    SELECT s.mode,s.row_count,s.updated_at FROM fee_import_services s JOIN fee_types t ON t.id=s.fee_type_id
+                    WHERE s.period=? AND t.code=?
+                    """, (rs,n) -> new FeeImportResponse(entry.getKey(), rs.getString("mode"), rs.getInt("row_count"), rs.getTimestamp("updated_at").toInstant()), period.getPeriod(), entry.getValue());
+            return rows.isEmpty() ? new FeeImportResponse(entry.getKey(), null, 0, null) : rows.getFirst();
+        }).toList();
+    }
+
+    private BillingPeriod lockedPeriod(long id) { return periods.lockById(id).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND")); }
+    private void checkEditable(BillingPeriod period) {
+        if (!YearMonth.parse(period.getPeriod()).equals(YearMonth.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh")))))
+            throw new ConflictException("BILLING_PERIOD_EXPIRED");
+        if (!"DRAFT".equals(period.getStatus()) && !"PENDING_APPROVAL".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
+    }
+    private static String typeCode(String service) {
+        String code = TYPES.get(service);
+        if (code == null) throw new FeeImportInvalidException(List.of());
+        return code;
+    }
+}
