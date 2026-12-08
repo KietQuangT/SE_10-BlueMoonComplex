@@ -19,11 +19,11 @@ class FeeImportCsvTest {
         String padded = header + "H".repeat(FeeImportCsv.MAX_BYTES - bytes(header).length - bytes(tail).length) + tail;
         assertEquals(FeeImportCsv.MAX_BYTES, bytes(padded).length);
         assertEquals(1, parser.parse(bytes(padded)).rows().size());
-        assertThrows(BadRequestException.class, () -> parser.parse(bytes(padded + " ")));
+        assertEquals("IMPORT_TOO_LARGE", assertThrows(BadRequestException.class, () -> parser.parse(bytes(padded + " "))).code());
         StringBuilder many = new StringBuilder("household_code,period,service,amount\n");
         for (int i = 0; i < 5_000; i++) many.append('H').append(i).append(",2026-12,ELECTRICITY,0\n");
         assertEquals(5_000, parser.parse(bytes(many.toString())).rows().size());
-        assertThrows(BadRequestException.class, () -> parser.parse(bytes(many + "H5000,2026-12,ELECTRICITY,0\n")));
+        assertEquals("IMPORT_INVALID", assertThrows(BadRequestException.class, () -> parser.parse(bytes(many + "H5000,2026-12,ELECTRICITY,0\n"))).code());
         assertEquals(1, parser.parse(bytes("\uFEFF" + header + "H,2026-12,ELECTRICITY,0")).rows().size());
     }
 
@@ -32,9 +32,12 @@ class FeeImportCsvTest {
         assertTrue(encoding.errors().isEmpty());
         assertTrue(assertThrows(FeeImportInvalidException.class, () -> parser.parse(bytes("wrong header"))).errors().isEmpty());
         assertTrue(assertThrows(FeeImportInvalidException.class, () -> parser.parse(bytes("household_code,period,service,amount"))).errors().isEmpty());
-        for (String amount : List.of("-1", "1.5", "1,000", "10000000000")) {
+        var expectedCodes = List.of("FORMULA", "INVALID_AMOUNT", "COLUMN_COUNT", "INVALID_AMOUNT");
+        var amounts = List.of("-1", "1.5", "1,000", "10000000000");
+        for (int i = 0; i < amounts.size(); i++) {
+            String amount = amounts.get(i);
             var result = parser.parse(bytes("household_code,period,service,amount\nH,2026-12,ELECTRICITY," + amount));
-            assertFalse(result.errors().isEmpty());
+            assertEquals(expectedCodes.get(i), result.errors().getFirst().code());
         }
     }
 
@@ -43,6 +46,7 @@ class FeeImportCsvTest {
             var result = parser.parse(bytes("household_code,period,service,amount\n" + prefix + "H,2026-12,ELECTRICITY,1"));
             assertEquals("FORMULA", result.errors().getFirst().code());
         }
+        assertEquals("FORMULA", parser.parse(bytes("household_code,period,service,amount\nH,2026-12,=ELECTRICITY,1")).errors().getFirst().code());
         var duplicate = parser.parse(bytes("household_code,period,service,amount\nH,2026-12,ELECTRICITY,1\nH,2026-12,ELECTRICITY,2"));
         assertEquals("DUPLICATE_HOUSEHOLD", duplicate.errors().getFirst().code());
     }
