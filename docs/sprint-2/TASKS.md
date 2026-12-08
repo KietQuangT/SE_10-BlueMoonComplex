@@ -26,7 +26,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| ☐ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
+| ☑ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
 | ☐ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
 | ☐ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
 | ☐ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
@@ -65,7 +65,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-R5 — Lỗi mở và UI chưa kiểm
 - [ ] V2-R6 — Race đổi mật khẩu
 - [ ] V2-R7 — Vẽ lại draw.io lỗi thời
-- [ ] V2-09 — Hợp đồng phí mới
+- [x] V2-09 — Hợp đồng phí mới
 - [ ] V2-10 — Phương tiện và phí xe
 - [ ] V2-11 — Import điện, nước, internet
 - [ ] V2-20 — QR động
@@ -105,4 +105,16 @@ Người nhận đầu ra: <ai, cái gì>
 Xác nhận quyết định: <văn bản hoặc "lời Sơn">
 Chưa kiểm, lỗi còn lại: <liệt kê>
 Kết luận: <tick hay chưa, lý do>
+```
+
+```text
+Task: V2-09 (WBS 3.1) — Hợp đồng chung: phí xe và phí import vào hóa đơn
+Commit/PR: nhánh docs/v2-09-hop-dong-phi (nền 04ed979)
+Lệnh và kết quả: QA-01 grep từ khóa hợp đồng: có đủ 4 (13 dòng); QA-02 D35 trong DECISIONS: có; QA-03 git diff 04ed979 -- backend frontend scripts: 0 file
+AC: mô hình xe và import, PER_VEHICLE, kiểm thay đổi trước duyệt, xử lý sai sau phát hành, tác động S10/S11: đạt (hợp đồng mục 2–6, ngoài repo); Sơn duyệt: đạt
+QA: PASS 3 ca tài liệu (coordinator chạy, không có worker QA); QA-04 đến QA-30 thuộc V2-10, V2-11
+Người nhận đầu ra: Quân (V2-10), Sơn (V2-11)
+Xác nhận quyết định: lời Sơn ngày 08/12/2026 (D35); Quân đồng ý nhận theo lời Sơn
+Chưa kiểm, lỗi còn lại: chưa có văn bản của Quân/Tuấn/Kiệt/PO cho H-01 đến H-15; nhận định về hành vi code suy từ đọc mã, coordinator chỉ kiểm lại FeeCalculator, FeeCalculationService, BillingSnapshotStore, V8; SRS chưa thêm FR; code V2-10/11 chờ V2-R1
+Kết luận: tick
 ```
