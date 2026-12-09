@@ -1,6 +1,6 @@
 # Sprint 2: câu hỏi đã được nhóm và PO/giảng viên trả lời
 
-**Kết quả (07/12/2026):** đồng ý cả năm câu đúng như bảng đề xuất, và toàn bộ PLAN mục 6. Nhóm (Sơn, Quân, Tuấn, Kiệt) và PO/giảng viên đồng ý ngày 07/12/2026, theo Sơn báo lại; không lưu văn bản trả lời. PBI-023 còn hỏi PO trước 18/12.
+**Kết quả (07/12/2026):** đồng ý cả năm câu đúng như bảng đề xuất, và toàn bộ PLAN mục 6. Nhóm (Sơn, Quân, Tuấn, Kiệt) và PO/giảng viên đồng ý ngày 07/12/2026, theo Sơn báo lại; không lưu văn bản trả lời. PBI-023: PO không bắt buộc dữ liệu khiếu nại (D36, theo Sơn báo lại 08/12/2026).
 
 Nội dung bên dưới là bản đã gửi. Chi tiết: [PLAN.md](PLAN.md) mục 6.
 
