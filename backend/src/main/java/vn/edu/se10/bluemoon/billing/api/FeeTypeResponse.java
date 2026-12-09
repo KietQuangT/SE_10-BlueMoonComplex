@@ -7,6 +7,6 @@ public record FeeTypeResponse(Long id, String code, String name, CalculationMeth
     public static FeeTypeResponse from(FeeType type) {
         return new FeeTypeResponse(type.getId(), type.getCode(), type.getName(), type.getCalculationMethod(),
                 type.getCalculationMethod() == CalculationMethod.AREA ? "m²/tháng" :
-                        type.getCalculationMethod() == CalculationMethod.IMPORTED ? "MONTH" : "hộ/tháng");
+                        type.getCalculationMethod() == CalculationMethod.IMPORTED ? "MONTH" : type.getCalculationMethod() == CalculationMethod.PER_VEHICLE ? "VEHICLE" : "hộ/tháng");
     }
 }

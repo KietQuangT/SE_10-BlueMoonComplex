@@ -18,6 +18,21 @@ class BillingSchemaIT {
     @Autowired JdbcTemplate jdbc;
 
     @Test
+    void vehicleSchemaEnforcesActivePlateAndDistinctVietnameseLetter() {
+        String marker=UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='ADMIN'),?,'test','test','ACTIVE',NOW(6),NOW(6))",marker);
+        Long actor=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker);
+        jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'ACTIVE',NOW(6),NOW(6))",marker,marker);
+        Long home=jdbc.queryForObject("SELECT id FROM households WHERE household_code=?",Long.class,marker);
+        String insert="INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?, 'CAR', ?, 'ACTIVE', ?, NOW(6))";
+        jdbc.update(insert,home,"MĐ12345",actor);
+        jdbc.update(insert,home,"MD12345",actor);
+        assertThrows(DataIntegrityViolationException.class,()->jdbc.update(insert,home,"MĐ12345",actor));
+        assertThatThrownBy(()->jdbc.update("INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?,'BICYCLE','XX1234','ACTIVE',?,NOW(6))",home,actor)).isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_vehicle_type");
+        assertThatThrownBy(()->jdbc.update("INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?,'CAR','XX1234','INACTIVE',?,NOW(6))",home,actor)).isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_vehicle_stopped");
+    }
+
+    @Test
     void onlyOneNonCancelledPeriodPerMonthButCancelledHistoryCanRemain() {
         String marker = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ACCOUNTANT'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", marker);
@@ -61,14 +76,14 @@ class BillingSchemaIT {
         jdbc.update("INSERT INTO fee_rates (fee_type_id,unit_price,effective_from,created_by,created_at) VALUES (?,1,'9997-01-01',?,NOW(6))", management, actor);
         Long rate = jdbc.queryForObject("SELECT id FROM fee_rates WHERE fee_type_id=? AND effective_from='9997-01-01'", Long.class, management);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO fee_types(code,name,calculation_method) VALUES(?,?,'UNKNOWN')", "bad-"+marker, "bad-"+marker))
-                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_fee_types_method_v2");
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_fee_types_method_v3");
         jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'ELECTRICITY_FEE','Tiền điện','IMPORTED',1,1,NULL,1)", submission, household, householdCode, householdCode, electricity);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'WATER_FEE','Tiền nước','IMPORTED',1,1,?,1)", submission, household, householdCode, householdCode, water, rate))
                 .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_rate_method");
         assertThatThrownBy(() -> jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'MANAGEMENT_FEE','Phí quản lý','AREA',1,1,NULL,1)", submission, household, householdCode, householdCode, management))
                 .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_rate_method");
         assertThatThrownBy(() -> jdbc.update("INSERT INTO billing_submission_items(submission_id,household_id,household_code,apartment_code,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?,?,?,?,'WASTE_FEE','Phí rác','UNKNOWN',1,1,?,1)", submission, household, householdCode, householdCode, waste, rate))
-                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_method_v2");
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_submission_item_method_v3");
 
         jdbc.update("INSERT INTO invoices(period_id,household_id,household_code,apartment_code,due_date,total,status,issued_at) VALUES(?,?,?,?, '9997-01-31',1,'ISSUED',NOW(6))", periodId, household, householdCode, householdCode);
         Long invoice = jdbc.queryForObject("SELECT id FROM invoices WHERE period_id=? AND household_id=?", Long.class, periodId, household);
@@ -78,7 +93,7 @@ class BillingSchemaIT {
         assertThatThrownBy(() -> jdbc.update("INSERT INTO invoice_lines(invoice_id,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?, 'MANAGEMENT_FEE','Phí quản lý','AREA',1,1,NULL,1)", invoice, management))
                 .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_invoice_line_rate_method");
         assertThatThrownBy(() -> jdbc.update("INSERT INTO invoice_lines(invoice_id,fee_type_id,fee_type_code,fee_type_name,calculation_method,quantity,unit_price,fee_rate_id,amount) VALUES(?,?, 'WASTE_FEE','Phí rác','UNKNOWN',1,1,?,1)", invoice, waste, rate))
-                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_invoice_line_method_v2");
+                .isInstanceOf(DataAccessException.class).hasStackTraceContaining("ck_invoice_line_method_v3");
     }
 
     private void insertPeriod(Long actor, String month, String status) {

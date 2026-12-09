@@ -63,7 +63,7 @@ class FeeRateIntegrationIT {
 
     @Test
     void constraintsAndSeedsAreEnforced() {
-        assertEquals(5, jdbc.queryForObject("SELECT COUNT(*) FROM fee_types", Integer.class));
+        assertEquals(7, jdbc.queryForObject("SELECT COUNT(*) FROM fee_types", Integer.class));
         service.create(new CreateFeeRateRequest(management, new BigDecimal("10000"), month), actor);
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) VALUES (?, 1, ?, ?, NOW(6))", management, month, actor));
         assertThatThrownBy(() -> jdbc.update("INSERT INTO fee_rates (fee_type_id, unit_price, effective_from, created_by, created_at) VALUES (?, 0, ?, ?, NOW(6))", waste, month, actor))

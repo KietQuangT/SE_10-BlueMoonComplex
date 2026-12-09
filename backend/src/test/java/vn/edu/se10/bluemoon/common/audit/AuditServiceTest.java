@@ -94,7 +94,7 @@ class AuditServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"email", "EMAIL", "Email", "phone", "PHONE", "identityNumber", "IDENTITYNUMBER",
-            "identity_number", "password", "Password", "passwordHash", "PASSWORD_CONFIRM"})
+            "identity_number", "plate", "licensePlate", "license_plate", "license-plate", "password", "Password", "passwordHash", "PASSWORD_CONFIRM"})
     void tuChoiKhoaPii(String key) {
         assertThatThrownBy(() -> service.record(1, "A", "User", "1", Map.of(key, "x")))
                 .isInstanceOf(IllegalArgumentException.class);

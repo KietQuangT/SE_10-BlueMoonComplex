@@ -11,7 +11,9 @@ import vn.edu.se10.bluemoon.residency.persistence.HouseholdRepository;
 @Service
 public class HouseholdLookupService implements HouseholdLookup {
     private final HouseholdRepository repository;
-    public HouseholdLookupService(HouseholdRepository repository) {
+    private final vn.edu.se10.bluemoon.residency.persistence.VehicleStore vehicles;
+    public HouseholdLookupService(HouseholdRepository repository, vn.edu.se10.bluemoon.residency.persistence.VehicleStore vehicles) {
+        this.vehicles = vehicles;
         this.repository = repository;
     }
     @Transactional(propagation = Propagation.MANDATORY)
@@ -26,6 +28,10 @@ public class HouseholdLookupService implements HouseholdLookup {
                 .map(h -> new BillingHousehold(h.getId(), h.getHouseholdCode(), h.getApartmentCode(), h.getAreaM2()))
                 .toList();
     }
+    @Transactional(propagation = Propagation.MANDATORY)
+    public java.util.Map<String, Long> lockVehicleCountsForBilling() { return vehicles.activeCounts(true); }
+    @Transactional(readOnly = true)
+    public java.util.Map<String, Long> listVehicleCountsForBilling() { return vehicles.activeCounts(false); }
     public Optional<String> findStatus(long id) {
         return repository.findById(id).map(h -> h.getStatus());
     }
