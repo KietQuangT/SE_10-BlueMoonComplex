@@ -84,6 +84,14 @@ class FeeRateApiTest {
     }
 
     @Test
+    void importedFeeTypesReturnNotPricedErrorWhenRateCreationIsAttempted() throws Exception {
+        when(rates.create(any(CreateFeeRateRequest.class), anyLong())).thenThrow(new BadRequestException("FEE_TYPE_NOT_PRICED"));
+        mvc.perform(post("/api/v1/fee-rates").with(authentication(principal("ACCOUNTANT", false))).with(csrf())
+                        .contentType("application/json").content("{\"feeTypeId\":3,\"unitPrice\":1,\"effectiveFrom\":\"2026-12-01\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("FEE_TYPE_NOT_PRICED"));
+    }
+
+    @Test
     void missingPeriodReturnsInvalidPeriod() throws Exception {
         when(calculation.preview(1L, null)).thenThrow(new BadRequestException("INVALID_PERIOD"));
         mvc.perform(get("/api/v1/fee-preview?householdId=1")

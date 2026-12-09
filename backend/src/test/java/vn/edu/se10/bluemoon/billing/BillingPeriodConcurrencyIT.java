@@ -53,6 +53,8 @@ class BillingPeriodConcurrencyIT {
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM fee_import_amounts WHERE period='9000-06'");
+        jdbc.update("DELETE FROM fee_import_services WHERE period='9000-06'");
         jdbc.update("DELETE FROM invoice_lines WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN billing_periods p ON p.id=i.period_id WHERE p.created_by=?)", actor);
         jdbc.update("DELETE FROM invoices WHERE period_id IN (SELECT id FROM billing_periods WHERE created_by=?)", actor);
         jdbc.update("DELETE FROM billing_submission_items WHERE submission_id IN (SELECT s.id FROM billing_submissions s JOIN billing_periods p ON p.id=s.period_id WHERE p.created_by=?)", actor);
@@ -81,6 +83,7 @@ class BillingPeriodConcurrencyIT {
     @Test
     void concurrentIssueCreatesOneInvoiceSet() throws Exception {
         var period = service.create("9000-06", LocalDate.of(9000, 6, 30), actor);
+        jdbc.update("INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at) SELECT '9000-06',id,'NOT_COLLECTED',0,?,NOW(6) FROM fee_types WHERE code IN ('ELECTRICITY_FEE','WATER_FEE','INTERNET_FEE')", actor);
         var submitted = service.submit(period.getId(), period.getVersion(), actor);
         long id = submitted.getId();
         long version = submitted.getVersion();

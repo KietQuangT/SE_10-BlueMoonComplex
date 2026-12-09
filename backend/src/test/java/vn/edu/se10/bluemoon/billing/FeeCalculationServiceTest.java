@@ -24,7 +24,7 @@ class FeeCalculationServiceTest {
     void calculatesBothLinesUsingRatesEffectiveAtMonthStart() {
         FeeType area = type(1L, "MANAGEMENT_FEE", CalculationMethod.AREA);
         FeeType waste = type(2L, "WASTE_FEE", CalculationMethod.PER_HOUSEHOLD);
-        when(types.findAll(any(Sort.class))).thenReturn(List.of(area, waste));
+        when(types.findByCalculationMethodIn(any(), any(Sort.class))).thenReturn(List.of(area, waste));
         when(households.findAreaM2(7)).thenReturn(Optional.of(new BigDecimal("50")));
         FeeRate november = rate(1L, "7000");
         FeeRate december = rate(2L, "8000");

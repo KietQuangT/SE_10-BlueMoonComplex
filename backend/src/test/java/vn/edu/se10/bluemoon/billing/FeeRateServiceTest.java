@@ -38,6 +38,16 @@ class FeeRateServiceTest {
     }
 
     @Test
+    void refusesPricingAnImportedFeeType() {
+        FeeType imported = mock(FeeType.class);
+        when(imported.getCalculationMethod()).thenReturn(CalculationMethod.IMPORTED);
+        when(types.findById(1L)).thenReturn(Optional.of(imported));
+        assertEquals("FEE_TYPE_NOT_PRICED", assertThrows(BadRequestException.class,
+                () -> service.create(request("2026-11-01"), 1)).code());
+        verifyNoInteractions(rates, audit);
+    }
+
+    @Test
     void freezesCurrentAndPastRatesForUpdateAndDelete() {
         FeeRate rate = mock(FeeRate.class);
         when(rates.lockById(1L)).thenReturn(Optional.of(rate));

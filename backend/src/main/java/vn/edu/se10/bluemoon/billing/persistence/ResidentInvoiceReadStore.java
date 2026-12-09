@@ -185,7 +185,7 @@ public class ResidentInvoiceReadStore {
 
         List<ResidentInvoiceLine> lines = jdbc.query(linesSql, params, (rs, rowNum) -> {
             String method = rs.getString("calculation_method");
-            String unit = "AREA".equals(method) ? "M2" : "HOUSEHOLD";
+            String unit = "AREA".equals(method) ? "M2" : "IMPORTED".equals(method) ? "MONTH" : "HOUSEHOLD";
             BigDecimal area = rs.getBigDecimal("area_m2");
             String areaM2 = ("AREA".equals(method) && area != null) ? area.toPlainString() : null;
             return new ResidentInvoiceLine(

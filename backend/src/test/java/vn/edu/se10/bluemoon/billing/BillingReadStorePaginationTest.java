@@ -47,6 +47,6 @@ class BillingReadStorePaginationTest {
 
     private static BillingReadStore.Item item(long id) {
         return new BillingReadStore.Item(id, "H" + id, "A" + id, BigDecimal.ONE, "MANAGEMENT_FEE", "Test",
-                CalculationMethod.AREA, BigDecimal.ONE, BigDecimal.ONE, 1, BigDecimal.ONE);
+                CalculationMethod.AREA, BigDecimal.ONE, BigDecimal.ONE, 1L, BigDecimal.ONE);
     }
 }

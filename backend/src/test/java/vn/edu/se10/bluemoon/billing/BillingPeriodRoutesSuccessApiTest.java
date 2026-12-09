@@ -120,9 +120,9 @@ class BillingPeriodRoutesSuccessApiTest {
     @Test
     void getPreviewReturns200WithBillingSubmissionResponse() throws Exception {
         var line1 = new BillingLineResponse("MANAGEMENT_FEE", "Phí quản lý", CalculationMethod.AREA,
-                "50.00", "m2", "50.00", "10000", 1, "500000");
+                "50.00", "m2", "50.00", "10000", 1L, "500000");
         var line2 = new BillingLineResponse("WASTE_FEE", "Phí rác", CalculationMethod.PER_HOUSEHOLD,
-                "1", "hộ", null, "30000", 2, "30000");
+                "1", "hộ", null, "30000", 2L, "30000");
         var household = new BillingHouseholdResponse(1, "H01", "A101", "50.00", List.of(line1, line2), "530000");
         var preview = new BillingSubmissionResponse(null, null, null, 1, "530000", 1,
                 new PageResponse<>(List.of(household), 0, 20, 1, 1));
@@ -228,7 +228,7 @@ class BillingPeriodRoutesSuccessApiTest {
     @Test
     void getSubmissionsReturns200WithRevisionAndHouseholdsPage() throws Exception {
         var line = new BillingLineResponse("MANAGEMENT_FEE", "Phí quản lý", CalculationMethod.AREA,
-                "50.00", "m2", "50.00", "10000", 1, "500000");
+                "50.00", "m2", "50.00", "10000", 1L, "500000");
         var household = new BillingHouseholdResponse(1, "H01", "A101", "50.00", List.of(line), "500000");
         var submission = new BillingSubmissionResponse(1L, Instant.parse("2026-11-08T02:00:00Z"), 42L, 1,
                 "500000", 2, new PageResponse<>(List.of(household), 0, 20, 1, 1));
@@ -246,7 +246,7 @@ class BillingPeriodRoutesSuccessApiTest {
     @Test
     void getInvoicesReturns200WithPageOfInvoices() throws Exception {
         var line = new BillingLineResponse("MANAGEMENT_FEE", "Phí quản lý", CalculationMethod.AREA,
-                "50.00", "m2", "50.00", "10000", 1, "500000");
+                "50.00", "m2", "50.00", "10000", 1L, "500000");
         var invoice = new InvoiceResponse(100, 10, 1, "H01", "A101", "2026-11",
                 LocalDate.of(2026, 11, 30), "ISSUED", Instant.parse("2026-11-08T03:00:00Z"), null,
                 List.of(line), "500000");
@@ -266,7 +266,7 @@ class BillingPeriodRoutesSuccessApiTest {
     @Test
     void getSingleInvoiceReturns200WithInvoiceDetails() throws Exception {
         var line = new BillingLineResponse("WASTE_FEE", "Phí rác", CalculationMethod.PER_HOUSEHOLD,
-                "1", "hộ", null, "30000", 2, "30000");
+                "1", "hộ", null, "30000", 2L, "30000");
         var invoice = new InvoiceResponse(101, 10, 1, "H01", "A101", "2026-11",
                 LocalDate.of(2026, 11, 30), "CANCELLED", Instant.parse("2026-11-08T03:00:00Z"),
                 Instant.parse("2026-11-08T04:00:00Z"), List.of(line), "30000");
