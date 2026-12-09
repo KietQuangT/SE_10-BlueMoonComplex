@@ -19,7 +19,10 @@ import vn.edu.se10.bluemoon.common.error.NotFoundException;
 
 @Service
 public class FeeImportService {
-    private static final Map<String, String> TYPES = Map.of("ELECTRICITY", "ELECTRICITY_FEE", "WATER", "WATER_FEE", "INTERNET", "INTERNET_FEE");
+    private static final List<Map.Entry<String, String>> TYPES = List.of(
+            Map.entry("ELECTRICITY", "ELECTRICITY_FEE"),
+            Map.entry("WATER", "WATER_FEE"),
+            Map.entry("INTERNET", "INTERNET_FEE"));
     private final BillingPeriodRepository periods;
     private final JdbcTemplate jdbc;
     private final FeeImportCsv csv;
@@ -39,6 +42,7 @@ public class FeeImportService {
         if (!parsed.errors().isEmpty()) throw new FeeImportInvalidException(parsed.errors());
         List<FeeImportCsv.RowError> errors = new ArrayList<>();
         java.util.Set<Long> seenHouseholdIds = new java.util.HashSet<>();
+        List<Long> householdIds = new ArrayList<>(parsed.rows().size());
         for (var row : parsed.rows()) {
             if (!row.period().equals(period.getPeriod())) errors.add(new FeeImportCsv.RowError(row.line(), "PERIOD_MISMATCH"));
             if (!row.service().equals(service)) errors.add(new FeeImportCsv.RowError(row.line(), "SERVICE_MISMATCH"));
@@ -46,6 +50,7 @@ public class FeeImportService {
             if (households.isEmpty()) errors.add(new FeeImportCsv.RowError(row.line(), "UNKNOWN_HOUSEHOLD"));
             else {
                 var household = households.getFirst();
+                householdIds.add(household.getKey());
                 if (!seenHouseholdIds.add(household.getKey())) errors.add(new FeeImportCsv.RowError(row.line(), "DUPLICATE_HOUSEHOLD"));
                 if (!"ACTIVE".equals(household.getValue())) errors.add(new FeeImportCsv.RowError(row.line(), "HOUSEHOLD_NOT_ACTIVE"));
             }
@@ -59,11 +64,15 @@ public class FeeImportService {
                 ON DUPLICATE KEY UPDATE mode='IMPORTED',row_count=VALUES(row_count),updated_by=VALUES(updated_by),updated_at=VALUES(updated_at)
                 """, period.getPeriod(), feeTypeId, parsed.rows().size(), actor, Timestamp.from(now));
         jdbc.update("DELETE FROM fee_import_amounts WHERE period=? AND fee_type_id=?", period.getPeriod(), feeTypeId);
-        for (var row : parsed.rows()) {
-            Long householdId = jdbc.queryForObject("SELECT id FROM households WHERE household_code=? AND status='ACTIVE'", Long.class, row.householdCode());
-            jdbc.update("INSERT INTO fee_import_amounts(period,fee_type_id,household_id,amount) VALUES(?,?,?,?)",
-                    period.getPeriod(), feeTypeId, householdId, row.amount());
-        }
+        List<Map.Entry<FeeImportCsv.CsvRow, Long>> batch = new ArrayList<>(parsed.rows().size());
+        for (int i = 0; i < parsed.rows().size(); i++) batch.add(Map.entry(parsed.rows().get(i), householdIds.get(i)));
+        jdbc.batchUpdate("INSERT INTO fee_import_amounts(period,fee_type_id,household_id,amount) VALUES(?,?,?,?)", batch, 500,
+                (statement, item) -> {
+                    statement.setString(1, period.getPeriod());
+                    statement.setLong(2, feeTypeId);
+                    statement.setLong(3, item.getValue());
+                    statement.setBigDecimal(4, item.getKey().amount());
+                });
         audit.record(actor, "FEE_IMPORT_REPLACED", "BillingPeriod", Long.toString(id),
                 Map.of("period", period.getPeriod(), "service", service, "rowCount", Integer.toString(parsed.rows().size())));
         return new FeeImportResponse(service, "IMPORTED", parsed.rows().size(), now);
@@ -90,7 +99,7 @@ public class FeeImportService {
     @Transactional(readOnly = true)
     public List<FeeImportResponse> list(long id) {
         BillingPeriod period = periods.findById(id).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND"));
-        return TYPES.entrySet().stream().map(entry -> {
+        return TYPES.stream().map(entry -> {
             var rows = jdbc.query("""
                     SELECT s.mode,s.row_count,s.updated_at FROM fee_import_services s JOIN fee_types t ON t.id=s.fee_type_id
                     WHERE s.period=? AND t.code=?
@@ -106,7 +115,7 @@ public class FeeImportService {
         if (!"DRAFT".equals(period.getStatus()) && !"PENDING_APPROVAL".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
     }
     private static String typeCode(String service) {
-        String code = TYPES.get(service);
+        String code = TYPES.stream().filter(entry -> entry.getKey().equals(service)).map(Map.Entry::getValue).findFirst().orElse(null);
         if (code == null) throw new FeeImportInvalidException(List.of());
         return code;
     }

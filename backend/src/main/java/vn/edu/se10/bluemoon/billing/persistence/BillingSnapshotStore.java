@@ -63,6 +63,7 @@ public class BillingSnapshotStore {
         return jdbc.query("""
                 SELECT t.id,t.code,t.name,a.household_id,a.amount FROM fee_import_amounts a
                 JOIN fee_types t ON t.id=a.fee_type_id JOIN fee_import_services s ON s.period=a.period AND s.fee_type_id=a.fee_type_id
+                JOIN households h ON h.id=a.household_id AND h.status='ACTIVE'
                 WHERE a.period=? AND s.mode='IMPORTED' AND a.amount>0 ORDER BY a.household_id,t.id
                 """, (rs,n) -> new ImportedLine(rs.getLong("id"),rs.getString("code"),rs.getString("name"),rs.getLong("household_id"),rs.getBigDecimal("amount")), period);
     }
@@ -71,8 +72,11 @@ public class BillingSnapshotStore {
         var modes = new java.util.HashMap<String,String>();
         jdbc.query("SELECT t.code,s.mode FROM fee_import_services s JOIN fee_types t ON t.id=s.fee_type_id WHERE s.period=?", (RowCallbackHandler) rs -> modes.put(rs.getString(1),rs.getString(2)), period);
         List<MissingImport> missing = new java.util.ArrayList<>();
-        Map<String,String> services = Map.of("ELECTRICITY_FEE","ELECTRICITY","WATER_FEE","WATER","INTERNET_FEE","INTERNET");
-        for (var entry : services.entrySet()) {
+        List<Map.Entry<String,String>> services = List.of(
+                Map.entry("ELECTRICITY_FEE","ELECTRICITY"),
+                Map.entry("WATER_FEE","WATER"),
+                Map.entry("INTERNET_FEE","INTERNET"));
+        for (var entry : services) {
             if ("NOT_COLLECTED".equals(modes.get(entry.getKey()))) continue;
             var present = new java.util.HashSet<String>();
             if ("IMPORTED".equals(modes.get(entry.getKey()))) {
