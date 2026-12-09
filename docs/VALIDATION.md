@@ -366,3 +366,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - QA Codex ở `97ac03a`: 15/17 PASS. QA-31 đã có test HTTP. QA-29: một lần deadlock ở đăng nhập (`AccountProvisioningIT`), không tái hiện, ngoài code import.
 - Chưa có: FR trong `docs/SRS.md`, chạy thật `seed-demo.mjs`, đo 5.000 dòng, nâng cấp trên DB có dữ liệu, UI import (V2-60), văn bản xác nhận của Quân, Tuấn, Kiệt. Sau khi merge, UI hiện tại không trình được kỳ thu cho tới khi có UI import.
 
+
+### V2-10 — tick, 09/12/2026
+
+- `-Pintegration verify` trên MySQL 8.4 dùng một lần, `f82a930`: 504 unit, 223 integration, 0 lỗi, 0 bỏ qua (worker chạy unit, người điều phối chạy integration, cùng SHA). Hai lần integration trước (7f41878, 6d29a5c) đỏ do rò dữ liệu trong `finally` của `VehicleIT`, đã sửa ở 9d4dcb5.
+- QA Codex ở `9d4dcb5`: 20/20 PASS (chưa chạy lại ở f82a930). Review Opus: ĐẠT, 0 lỗi chặn sau vòng bổ sung (khóa chỉ trên `vehicles`, kiểm biển trên chuỗi gốc, thêm assert HTTP và từng mã tiền).
+- Chưa có: FR trong `docs/SRS.md`, chạy thật `seed-demo.mjs`, tái hiện deadlock NS-1 trên code cũ, nâng cấp DB có dữ liệu V12, UI xe (V2-60), văn bản xác nhận D38 của Quân, Tuấn, Kiệt.
