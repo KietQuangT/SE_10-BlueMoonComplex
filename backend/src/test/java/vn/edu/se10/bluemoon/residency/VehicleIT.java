@@ -185,4 +185,39 @@ class VehicleIT {
         assertEquals(1,vehicles.list(other,true).size());
     }
 
+    @Test void vehicleHttpErrorsAndUnlinkedResidentAreScoped() throws Exception {
+        String marker=UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='ADMIN'),?,'test','test','ACTIVE',NOW(6),NOW(6))",marker);
+        long actor=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker);
+        jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'ACTIVE',NOW(6),NOW(6))",marker,marker);
+        long home=jdbc.queryForObject("SELECT id FROM households WHERE household_code=?",Long.class,marker);
+        var principal=new vn.edu.se10.bluemoon.identity.application.AuthenticatedUser(actor,marker,"test","ADMIN",null,false);
+        var auth=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal,null,java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN")));
+        var request=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(auth);
+        var csrf=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf();
+        String plate="29A12345";
+        String body="{\"vehicleType\":\"CAR\",\"plate\":\""+plate+"\"}";
+        var created=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content(body)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.plate").value(plate)).andReturn();
+        long vehicle=tools.jackson.databind.json.JsonMapper.builder().build().readTree(created.getResponse().getContentAsString()).get("id").asLong();
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content(body)),409,"VEHICLE_PLATE_EXISTS",plate);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content("{\"vehicleType\":\"CAR\",\"plate\":\"29A12346\"}")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated());
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content(body)),409,"VEHICLE_LIMIT_EXCEEDED",plate);
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+Long.MAX_VALUE+"/vehicles").with(request).with(csrf).contentType("application/json").content(body)),404,"HOUSEHOLD_NOT_FOUND",plate);
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/vehicles/"+Long.MAX_VALUE+"/stop").with(request).with(csrf)),404,"VEHICLE_NOT_FOUND",plate);
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content("{\"vehicleType\":\"CAR\",\"plate\":\"29/12345\"}")),400,"VALIDATION","29/12345");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/vehicles/"+vehicle+"/stop").with(request).with(csrf)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("INACTIVE")).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.stoppedAt").exists());
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/vehicles/"+vehicle+"/stop").with(request).with(csrf)),409,"VEHICLE_ALREADY_STOPPED",plate);
+        jdbc.update("UPDATE households SET status='INACTIVE' WHERE id=?",home); entityManager.clear();
+        checkVehicleError(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/households/"+home+"/vehicles").with(request).with(csrf).contentType("application/json").content(body)),409,"HOUSEHOLD_INACTIVE",plate);
+        jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='RESIDENT'),?,'test','test','ACTIVE',NOW(6),NOW(6))",marker+"R");
+        long resident=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker+"R");
+        var orphan=new vn.edu.se10.bluemoon.identity.application.AuthenticatedUser(resident,marker+"R","test","RESIDENT",null,false);
+        var orphanAuth=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(orphan,null,java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_RESIDENT")));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/resident/vehicles").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(orphanAuth))).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+    }
+    private void checkVehicleError(org.springframework.test.web.servlet.ResultActions response, int status, String code, String plate) throws Exception {
+        var result=response.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().is(status)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.code").value(code)).andReturn();
+        assertFalse(result.getResponse().getContentAsString().contains(plate));
+    }
+
 }

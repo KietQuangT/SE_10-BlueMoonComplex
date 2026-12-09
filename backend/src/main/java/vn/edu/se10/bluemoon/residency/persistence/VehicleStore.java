@@ -41,7 +41,7 @@ public class VehicleStore {
     }
     public Map<String, Long> activeCounts(boolean lock) {
         Map<String,Long> counts = new HashMap<>();
-        jdbc.query("SELECT v.household_id,v.vehicle_type FROM vehicles v JOIN households h ON h.id=v.household_id WHERE h.status='ACTIVE' AND v.status='ACTIVE' ORDER BY v.household_id,v.id" + (lock ? " FOR SHARE" : ""), (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+        jdbc.query("SELECT v.household_id,v.vehicle_type FROM vehicles v JOIN households h ON h.id=v.household_id WHERE h.status='ACTIVE' AND v.status='ACTIVE' ORDER BY v.household_id,v.id" + (lock ? " FOR SHARE OF v" : ""), (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
             String code = rs.getString(2).equals("CAR") ? "CAR_FEE" : "MOTORBIKE_FEE";
             counts.merge(rs.getLong(1) + ":" + code, 1L, Long::sum);
         });

@@ -48,6 +48,7 @@ class VehicleFeeBillingIT {
         var period=periods.create("9001-08",LocalDate.of(9001,8,31),actor);
         for (String name : new String[]{"ELECTRICITY","WATER","INTERNET"}) imports.notCollected(period.getId(),name,actor);
         var household=periods.preview(period.getId(),0,20).households().content().stream().filter(h->h.householdId()==home).findFirst().orElseThrow();
+        assertEquals(0,new java.math.BigDecimal("1870000").compareTo(new java.math.BigDecimal(household.total())));
         var bike=household.lines().stream().filter(l->l.feeTypeCode().equals("MOTORBIKE_FEE")).findFirst().orElseThrow();
         assertEquals(0,new java.math.BigDecimal("2").compareTo(new java.math.BigDecimal(bike.quantity())));
         assertEquals("140000",bike.amount());
@@ -66,7 +67,10 @@ class VehicleFeeBillingIT {
         assertEquals(0,jdbc.queryForObject("SELECT SUM(total) FROM invoices WHERE period_id=?",java.math.BigDecimal.class,period.getId()).compareTo(jdbc.queryForObject("SELECT total FROM billing_submissions WHERE period_id=?",java.math.BigDecimal.class,period.getId())));
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.period_id=? AND i.household_id=? AND l.calculation_method='PER_VEHICLE'",Integer.class,period.getId(),home));
         assertEquals(1870000,jdbc.queryForObject("SELECT total FROM invoices WHERE period_id=? AND household_id=?",Integer.class,period.getId(),home));
+        assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM invoices i WHERE i.period_id=? AND i.total<>(SELECT SUM(l.amount) FROM invoice_lines l WHERE l.invoice_id=i.id)",Integer.class,period.getId()));
         long invoice=jdbc.queryForObject("SELECT id FROM invoices WHERE period_id=? AND household_id=?",Long.class,period.getId(),home);
+        String snapshotSql="SELECT fee_type_code,quantity,amount FROM invoice_lines WHERE invoice_id=? ORDER BY fee_type_code";
+        var linesBefore=jdbc.queryForList(snapshotSql,invoice);
         jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,household_id,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='RESIDENT'),?,'test','test','ACTIVE',?,NOW(6),NOW(6))",marker+"R",home);
         long resident=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker+"R");
         var principal=new vn.edu.se10.bluemoon.identity.application.AuthenticatedUser(resident,marker+"R","test","RESIDENT",home,false);
@@ -88,9 +92,12 @@ class VehicleFeeBillingIT {
         var sum=jdbc.queryForObject("SELECT SUM(total) FROM invoices WHERE period_id=?",java.math.BigDecimal.class,period.getId());
         assertEquals(0,sum.compareTo(report.load("9001-08",Instant.now()).totals().totalDue()));
         vehicles.stop(stoppedLater.id(),actor);
+        assertEquals(linesBefore,jdbc.queryForList(snapshotSql,invoice));
         vehicles.create(home,new CreateVehicleRequest("CAR","29A12349"),actor);
+        assertEquals(linesBefore,jdbc.queryForList(snapshotSql,invoice));
         long carType=jdbc.queryForObject("SELECT id FROM fee_types WHERE code='CAR_FEE'",Long.class);
         feeRates.create(new vn.edu.se10.bluemoon.billing.api.CreateFeeRateRequest(carType,new java.math.BigDecimal("1300000"),LocalDate.of(9001,9,1)),actor);
+        assertEquals(linesBefore,jdbc.queryForList(snapshotSql,invoice));
         assertEquals(1870000,jdbc.queryForObject("SELECT total FROM invoices WHERE period_id=? AND household_id=?",Integer.class,period.getId(),home));
         assertEquals(0,new java.math.BigDecimal("2").compareTo(jdbc.queryForObject("SELECT l.quantity FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.period_id=? AND i.household_id=? AND l.fee_type_code='MOTORBIKE_FEE'",java.math.BigDecimal.class,period.getId(),home)));
         periods.cancel(period.getId(),period.getVersion(),"Điều chỉnh",actor);
@@ -197,6 +204,8 @@ class VehicleFeeBillingIT {
         imports.notCollected(period.getId(),"WATER",actor); imports.notCollected(period.getId(),"INTERNET",actor);
         var preview=periods.preview(period.getId(),0,20).households().content().stream().filter(h->h.householdId()==home).findFirst().orElseThrow();
         assertEquals(4,preview.lines().size());
+        var expectedAmounts=java.util.Map.of("MANAGEMENT_FEE","500000","WASTE_FEE","30000","ELECTRICITY_FEE","123456","MOTORBIKE_FEE","140000");
+        for(var line : preview.lines()) assertEquals(0,new java.math.BigDecimal(expectedAmounts.get(line.feeTypeCode())).compareTo(new java.math.BigDecimal(line.amount())));
         assertEquals(0,new java.math.BigDecimal("793456").compareTo(new java.math.BigDecimal(preview.total())));
         var electric=preview.lines().stream().filter(l->l.feeTypeCode().equals("ELECTRICITY_FEE")).findFirst().orElseThrow();
         assertNull(electric.feeRateId()); assertEquals("MONTH",electric.unit());
@@ -208,10 +217,13 @@ class VehicleFeeBillingIT {
         long accountant=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker+"C");
         var principal=new vn.edu.se10.bluemoon.identity.application.AuthenticatedUser(accountant,marker+"C","test","ACCOUNTANT",null,false);
         var auth=org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal,null,java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ACCOUNTANT")));
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/fee-preview?householdId="+home+"&period=9001-08").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(auth)))
+        var feeResponse=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/fee-preview?householdId="+home+"&period=9001-08").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(auth)))
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
             .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.lines.length()").value(2))
-            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.total").value(530000));
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.total").value(530000)).andReturn().getResponse().getContentAsString();
+        var feeJson=tools.jackson.databind.json.JsonMapper.builder().build().readTree(feeResponse);
+        var expectedFees=java.util.Map.of("MANAGEMENT_FEE","500000","WASTE_FEE","30000");
+        for(var line : feeJson.get("lines")) assertEquals(0,new java.math.BigDecimal(expectedFees.get(line.get("feeTypeCode").asString())).compareTo(new java.math.BigDecimal(line.get("amount").asString())));
         var submitted=periods.submit(period.getId(),period.getVersion(),actor);
         String changed=header+marker+"A,9001-08,ELECTRICITY,123457\n"+marker+"B,9001-08,ELECTRICITY,999";
         imports.importCsv(period.getId(),"ELECTRICITY",changed.getBytes(java.nio.charset.StandardCharsets.UTF_8),actor);
@@ -376,6 +388,52 @@ class VehicleFeeBillingIT {
         assertEquals("FEE_RATE_UNAVAILABLE",assertThrows(vn.edu.se10.bluemoon.common.error.ConflictException.class,()->periods.submit(period.getId(),period.getVersion(),actor)).code());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM billing_submissions WHERE period_id=?",Integer.class,period.getId()));
         assertEquals("DRAFT",jdbc.queryForObject("SELECT status FROM billing_periods WHERE id=?",String.class,period.getId()));
+    }
+
+    @Test @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void countVehiclesDoesNotDeadlockWithStoppingVehicleOfInactiveHousehold() throws Exception {
+        String marker=UUID.randomUUID().toString();
+        try {
+            jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='ADMIN'),?,'test','test','ACTIVE',NOW(6),NOW(6))",marker);
+            long actor=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker);
+            jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'ACTIVE',NOW(6),NOW(6))",marker+"A",marker+"A");
+            jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'INACTIVE',NOW(6),NOW(6))",marker+"I",marker+"I");
+            long inactive=jdbc.queryForObject("SELECT id FROM households WHERE household_code=?",Long.class,marker+"I");
+            String plate="V"+marker.replace("-","").substring(0,10).toUpperCase(java.util.Locale.ROOT);
+            jdbc.update("INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?,'CAR',?,'ACTIVE',?,NOW(6))",inactive,plate,actor);
+            long vehicle=jdbc.queryForObject("SELECT id FROM vehicles WHERE active_plate=?",Long.class,plate);
+            var tx=new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+            tx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_REPEATABLE_READ);
+            try (var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                for(int i=0;i<20;i++) {
+                    jdbc.update("UPDATE vehicles SET status='ACTIVE',stopped_by=NULL,stopped_at=NULL WHERE id=?",vehicle);
+                    var vehicleLocked=new java.util.concurrent.CountDownLatch(1);
+                    var householdLocked=new java.util.concurrent.CountDownLatch(1);
+                    var counter=pool.submit(()->tx.executeWithoutResult(status->{
+                        households.lockActiveForBilling();
+                        jdbc.queryForObject("SELECT id FROM vehicles WHERE id=? FOR SHARE",Long.class,vehicle);
+                        vehicleLocked.countDown();
+                        try { if(!householdLocked.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("household lock timeout"); }
+                        catch(InterruptedException ex) { Thread.currentThread().interrupt(); throw new AssertionError(ex); }
+                        assertFalse(households.lockVehicleCountsForBilling().containsKey(inactive+":CAR_FEE"));
+                    }));
+                    var stopper=pool.submit(()->tx.executeWithoutResult(status->{
+                        try { if(!vehicleLocked.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("vehicle lock timeout"); }
+                        catch(InterruptedException ex) { Thread.currentThread().interrupt(); throw new AssertionError(ex); }
+                        jdbc.queryForObject("SELECT id FROM households WHERE id=? FOR UPDATE",Long.class,inactive);
+                        householdLocked.countDown();
+                        assertEquals("INACTIVE",vehicles.stop(vehicle,actor).status());
+                    }));
+                    counter.get(20,java.util.concurrent.TimeUnit.SECONDS);
+                    stopper.get(20,java.util.concurrent.TimeUnit.SECONDS);
+                }
+            }
+        } finally {
+            jdbc.update("DELETE FROM audit_log WHERE actor_user_id IN (SELECT id FROM users WHERE username=?)",marker);
+            jdbc.update("DELETE FROM vehicles WHERE household_id IN (SELECT id FROM households WHERE household_code IN (?,?))",marker+"A",marker+"I");
+            jdbc.update("DELETE FROM households WHERE household_code IN (?,?)",marker+"A",marker+"I");
+            jdbc.update("DELETE FROM users WHERE username=?",marker);
+        }
     }
 
 }

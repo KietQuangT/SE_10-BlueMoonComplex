@@ -7,7 +7,9 @@ public final class VehiclePlate {
     private VehiclePlate() { }
     public static String normalize(String value) {
         if (value == null) throw new BadRequestException("VALIDATION");
-        String plate = value.toUpperCase(Locale.ROOT).replaceAll("[\\p{javaWhitespace}.\\-]", "");
+        String original = value.replaceAll("[\\p{javaWhitespace}.\\-]", "");
+        if (!original.matches("[a-zA-ZĐđ0-9]+")) throw new BadRequestException("VALIDATION");
+        String plate = original.toUpperCase(Locale.ROOT);
         if (!plate.matches("[A-ZĐ0-9]{4,15}")) throw new BadRequestException("VALIDATION");
         return plate;
     }
