@@ -44,7 +44,7 @@ public class FeeCalculationService {
             FeeRate rate = rates.findFirstByFeeTypeIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(type.getId(), month.atDay(1))
                     .orElseThrow(() -> new ConflictException("FEE_RATE_UNAVAILABLE"));
             BigDecimal lineArea = type.getCalculationMethod() == CalculationMethod.AREA ? area : null;
-            BigDecimal amount = calculator.calculate(type.getCalculationMethod(), lineArea, rate.getUnitPrice());
+            BigDecimal amount = calculator.calculate(type.getCalculationMethod(), lineArea, BigDecimal.ONE, rate.getUnitPrice());
             lines.add(new FeePreviewResponse.Line(type.getCode(), type.getName(), type.getCalculationMethod(),
                     lineArea, rate.getUnitPrice(), rate.getId(), amount));
             total = total.add(amount);

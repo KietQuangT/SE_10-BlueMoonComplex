@@ -91,7 +91,7 @@ public class AuditService {
 
     private static void rejectPii(String key) {
         String k = key == null ? "" : key.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
-        if (k.equals("email") || k.equals("phone") || k.equals("identitynumber") || k.startsWith("password")) {
+        if (k.equals("email") || k.equals("phone") || k.equals("identitynumber") || k.equals("plate") || k.equals("licenseplate") || k.startsWith("password")) {
             throw new IllegalArgumentException("Khóa không được ghi vào audit: " + key);
         }
     }

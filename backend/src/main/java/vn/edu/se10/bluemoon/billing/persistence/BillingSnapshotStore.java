@@ -31,8 +31,9 @@ public class BillingSnapshotStore {
                        BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
     public record HouseholdInput(long id, BigDecimal areaM2) { }
     public record RateInput(String code, long rateId, BigDecimal unitPrice, CalculationMethod method) { }
-    public record SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates, Map<String, BigDecimal> importedAmounts) {
-        public SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates) { this(households, rates, Map.of()); }
+    public record SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates, Map<String, BigDecimal> importedAmounts, Map<String, Long> vehicleCounts) {
+        public SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates, Map<String, BigDecimal> importedAmounts) { this(households, rates, importedAmounts, Map.of()); }
+        public SnapshotInputs(List<HouseholdInput> households, List<RateInput> rates) { this(households, rates, Map.of(), Map.of()); }
     }
     public record ImportedLine(long typeId, String code, String name, long householdId, BigDecimal amount) { }
     public record MissingImport(String service, List<String> householdCodes) { }
@@ -47,7 +48,7 @@ public class BillingSnapshotStore {
                 SELECT t.id, t.code, t.name, t.calculation_method, r.id AS rate_id, r.unit_price
                 FROM fee_rates r FORCE INDEX (uq_fee_rates_type_month)
                 JOIN fee_types t ON t.id = r.fee_type_id
-                WHERE t.calculation_method IN ('AREA', 'PER_HOUSEHOLD') AND r.effective_from <= ?
+                WHERE t.calculation_method IN ('AREA', 'PER_HOUSEHOLD', 'PER_VEHICLE') AND r.effective_from <= ?
                 ORDER BY r.fee_type_id, r.effective_from DESC
                 """ + (lock ? " FOR UPDATE" : "");
         List<Rate> rows = jdbc.query(sql, (rs, row) -> new Rate(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
@@ -55,7 +56,7 @@ public class BillingSnapshotStore {
                 rs.getBigDecimal("unit_price")), month);
         Map<String, Rate> latest = new LinkedHashMap<>();
         rows.forEach(rate -> latest.putIfAbsent(rate.code(), rate));
-        if (latest.size() != 2) throw new ConflictException("FEE_RATE_UNAVAILABLE");
+        if (!latest.containsKey("MANAGEMENT_FEE") || !latest.containsKey("WASTE_FEE")) throw new ConflictException("FEE_RATE_UNAVAILABLE");
         return List.copyOf(latest.values());
     }
 
@@ -136,7 +137,10 @@ public class BillingSnapshotStore {
         Map<String,BigDecimal> imported = new java.util.HashMap<>();
         jdbc.query("SELECT household_id,fee_type_code,amount FROM billing_submission_items WHERE submission_id=? AND calculation_method='IMPORTED'",
                 (RowCallbackHandler) rs -> imported.put(rs.getLong(1)+":"+rs.getString(2),rs.getBigDecimal(3)), submissionId);
-        return new SnapshotInputs(households, rates, imported);
+        Map<String,Long> counts = new java.util.HashMap<>();
+        jdbc.query("SELECT household_id,fee_type_code,quantity FROM billing_submission_items WHERE submission_id=? AND calculation_method='PER_VEHICLE'",
+                (RowCallbackHandler) rs -> counts.put(rs.getLong(1)+":"+rs.getString(2),rs.getBigDecimal(3).longValueExact()), submissionId);
+        return new SnapshotInputs(households, rates, imported, counts);
     }
 
     public void issue(long periodId, long submissionId, LocalDate dueDate, Instant now) {

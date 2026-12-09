@@ -37,6 +37,15 @@ class BillingInputsTest {
     }
 
     @Test
+    void changedVehicleCountsCauseConflict() {
+        var first = new BillingInputs(List.of(household(1,"50")), List.of(rate(3,"10")), Map.of(), Map.of("1:CAR_FEE", 1L));
+        var same = new BillingInputs(List.of(household(1,"50")), List.of(rate(3,"10")), Map.of(), Map.of("1:CAR_FEE", 1L));
+        var changed = new BillingInputs(List.of(household(1,"50")), List.of(rate(3,"10")), Map.of(), Map.of("1:CAR_FEE", 2L));
+        assertTrue(first.matches(same));
+        assertFalse(first.matches(changed));
+    }
+
+    @Test
     void onlyChangedPositiveImportedAmountsCauseConflict() {
         var household = List.of(household(1, "50"));
         var rates = List.of(rate(3, "10"));
