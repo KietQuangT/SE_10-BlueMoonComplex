@@ -25,11 +25,11 @@ public class BillingReadStore {
     public record SubmissionInfo(long id, long revision, long submittedBy, Instant submittedAt, long count, BigDecimal total) { }
     public record Item(long householdId, String householdCode, String apartmentCode, BigDecimal areaM2,
                        String code, String name, CalculationMethod method, BigDecimal quantity,
-                       BigDecimal unitPrice, long rateId, BigDecimal amount) { }
+                       BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
     public record InvoiceRow(long id, long periodId, long householdId, String householdCode, String apartmentCode,
                              String period, LocalDate dueDate, String status, Instant issuedAt, Instant cancelledAt, BigDecimal total) { }
     public record InvoiceLine(long invoiceId, String code, String name, CalculationMethod method, BigDecimal quantity,
-                              BigDecimal areaM2, BigDecimal unitPrice, long rateId, BigDecimal amount) { }
+                              BigDecimal areaM2, BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
 
     public Map<Long, Summary> summaries(List<Long> ids) {
         Map<Long, Summary> result = new HashMap<>();
@@ -66,7 +66,7 @@ public class BillingReadStore {
                 rs.getLong("household_id"), rs.getString("household_code"), rs.getString("apartment_code"),
                 rs.getBigDecimal("area_m2"), rs.getString("fee_type_code"), rs.getString("fee_type_name"),
                 CalculationMethod.valueOf(rs.getString("calculation_method")), rs.getBigDecimal("quantity"),
-                rs.getBigDecimal("unit_price"), rs.getLong("fee_rate_id"), rs.getBigDecimal("amount")), arguments.toArray());
+                rs.getBigDecimal("unit_price"), rs.getObject("fee_rate_id", Long.class), rs.getBigDecimal("amount")), arguments.toArray());
     }
 
     public long invoiceCount(long periodId) {
@@ -93,7 +93,7 @@ public class BillingReadStore {
         return jdbc.query("SELECT * FROM invoice_lines WHERE invoice_id IN (" + params + ") ORDER BY invoice_id, fee_type_id",
                 (rs, row) -> new InvoiceLine(rs.getLong("invoice_id"), rs.getString("fee_type_code"), rs.getString("fee_type_name"),
                         CalculationMethod.valueOf(rs.getString("calculation_method")), rs.getBigDecimal("quantity"), rs.getBigDecimal("area_m2"),
-                        rs.getBigDecimal("unit_price"), rs.getLong("fee_rate_id"), rs.getBigDecimal("amount")), ids.toArray());
+                        rs.getBigDecimal("unit_price"), rs.getObject("fee_rate_id", Long.class), rs.getBigDecimal("amount")), ids.toArray());
     }
 
     private static InvoiceRow invoice(ResultSet rs) throws SQLException {

@@ -188,7 +188,7 @@ class BillingF1SnapshotPaginationTest {
         boolean area = method == CalculationMethod.AREA;
         return new BillingReadStore.Item(id, "H" + id, "A" + id, area ? new BigDecimal("50") : null,
                 area ? "MANAGEMENT_FEE" : "WASTE_FEE", "Test", method, area ? new BigDecimal("50") : BigDecimal.ONE,
-                area ? new BigDecimal("10000") : new BigDecimal("30000"), area ? 1 : 2,
+                area ? new BigDecimal("10000") : new BigDecimal("30000"), area ? 1L : 2L,
                 area ? new BigDecimal("500000") : new BigDecimal("30000"));
     }
 }
