@@ -17,11 +17,13 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.test.util.AopTestUtils;
@@ -36,14 +38,23 @@ import vn.edu.se10.bluemoon.billing.persistence.CalculationMethod;
 import vn.edu.se10.bluemoon.common.error.BadRequestException;
 import vn.edu.se10.bluemoon.common.audit.AuditService;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
+import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @Import(FeeImportIT.FixedClock.class)
 @Transactional
 class FeeImportIT {
     private static final String PERIOD = "9000-08";
     private static final LocalDate DUE = LocalDate.of(9000, 8, 31);
     @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mvc;
     @Autowired FeeImportService imports;
     @Autowired BillingPeriodService periods;
     @Autowired FeeCalculationService feeCalculation;
@@ -185,6 +196,23 @@ class FeeImportIT {
         var preview = feeCalculation.preview(home.id(), PERIOD);
         assertEquals(2, preview.lines().size());
         assertTrue(preview.lines().stream().noneMatch(line -> List.of("ELECTRICITY_FEE", "WATER_FEE", "INTERNET_FEE").contains(line.feeTypeCode())));
+    }
+
+    @Test void feePreviewHttpReturnsOnlyTheTwoPricedLegacyFeeLines() throws Exception {
+        long actor = actor();
+        Household home = household("HTTPPREVIEW");
+        rates(actor);
+        var principal = UsernamePasswordAuthenticationToken.authenticated(
+                new AuthenticatedUser(actor, "fee-preview-test", "Fee Preview Test", "ACCOUNTANT", null, false), null,
+                List.of(new SimpleGrantedAuthority("ROLE_ACCOUNTANT")));
+        mvc.perform(get("/api/v1/fee-preview").queryParam("householdId", Long.toString(home.id())).queryParam("period", PERIOD)
+                        .with(authentication(principal)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].feeTypeCode").value("MANAGEMENT_FEE"))
+                .andExpect(jsonPath("$.lines[0].amount").value(500000))
+                .andExpect(jsonPath("$.lines[1].feeTypeCode").value("WASTE_FEE"))
+                .andExpect(jsonPath("$.lines[1].amount").value(30000));
     }
 
     @Test void expiredPeriodRejectsImportAndNotCollectedWithoutChangingRows() {
