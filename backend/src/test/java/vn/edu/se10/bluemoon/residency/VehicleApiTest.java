@@ -43,7 +43,10 @@ class VehicleApiTest {
         mvc.perform(get("/api/v1/resident/vehicles").with(authentication(user("ADMIN")))).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/resident/vehicles?householdId=2").with(authentication(user("RESIDENT")))).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILTER"));
         mvc.perform(get("/api/v1/resident/vehicles").with(authentication(user("RESIDENT")))).andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"));
+        var unlinked=UsernamePasswordAuthenticationToken.authenticated(new AuthenticatedUser(2,"orphan","User","RESIDENT",null,false),null,List.of(new SimpleGrantedAuthority("ROLE_RESIDENT")));
+        mvc.perform(get("/api/v1/resident/vehicles").with(authentication(unlinked))).andExpect(status().isForbidden());
         mvc.perform(post("/api/v1/vehicles/1/stop").with(authentication(user("ADMIN")))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/households/1/vehicles").with(authentication(user("ADMIN"))).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
     }
     @Test void validationAndSuccess() throws Exception {
         var auth=authentication(user("ADMIN"));
@@ -55,4 +58,14 @@ class VehicleApiTest {
         mvc.perform(post("/api/v1/households/1/vehicles").with(auth).with(csrf()).contentType("application/json").content("{\"vehicleType\":\"CAR\",\"plate\":\"ABCD\"}")).andExpect(status().isCreated());
         mvc.perform(post("/api/v1/vehicles/1/stop").with(auth).with(csrf())).andExpect(status().isOk());
     }
+    @Test void errorsNeverRepeatPlate() throws Exception {
+        var auth=authentication(user("ADMIN"));
+        when(service.create(eq(1L),any(),eq(1L))).thenThrow(new vn.edu.se10.bluemoon.common.error.ConflictException("VEHICLE_PLATE_EXISTS"));
+        String body="{\"vehicleType\":\"CAR\",\"plate\":\"29A12345\"}";
+        var conflict=mvc.perform(post("/api/v1/households/1/vehicles").with(auth).with(csrf()).contentType("application/json").content(body)).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VEHICLE_PLATE_EXISTS")).andReturn();
+        org.junit.jupiter.api.Assertions.assertFalse(conflict.getResponse().getContentAsString().contains("29A12345"));
+        var invalid=mvc.perform(post("/api/v1/households/1/vehicles").with(auth).with(csrf()).contentType("application/json").content("{\"vehicleType\":\"WRONG\",\"plate\":\"29A12345\"}")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION")).andReturn();
+        org.junit.jupiter.api.Assertions.assertFalse(invalid.getResponse().getContentAsString().contains("29A12345"));
+    }
+
 }
