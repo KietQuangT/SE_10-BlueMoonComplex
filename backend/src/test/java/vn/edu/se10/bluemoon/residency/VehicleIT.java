@@ -107,13 +107,13 @@ class VehicleIT {
     @Test
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void auditFailureRollsBackCreation() {
+        vn.edu.se10.bluemoon.common.audit.AuditService target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
         String marker=UUID.randomUUID().toString();
         jdbc.update("INSERT INTO users(role_id,username,password_hash,full_name,status,created_at,updated_at) VALUES((SELECT id FROM roles WHERE code='ADMIN'),?,'test','test','ACTIVE',NOW(6),NOW(6))",marker);
         long actor=jdbc.queryForObject("SELECT id FROM users WHERE username=?",Long.class,marker);
         jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'ACTIVE',NOW(6),NOW(6))",marker,marker);
         long home=jdbc.queryForObject("SELECT id FROM households WHERE household_code=?",Long.class,marker);
         try {
-            vn.edu.se10.bluemoon.common.audit.AuditService target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
             org.mockito.Mockito.doThrow(new IllegalStateException("audit unavailable")).when(target).record(org.mockito.ArgumentMatchers.eq(actor),org.mockito.ArgumentMatchers.eq("VEHICLE_CREATED"),org.mockito.ArgumentMatchers.eq("Vehicle"),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.anyMap());
             assertThrows(IllegalStateException.class,()->vehicles.create(home,new CreateVehicleRequest("CAR","29A12345"),actor));
             assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM vehicles WHERE household_id=?",Integer.class,home));
@@ -126,11 +126,14 @@ class VehicleIT {
             assertNull(jdbc.queryForObject("SELECT stopped_at FROM vehicles WHERE id=?",java.sql.Timestamp.class,created.id()));
             assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='VEHICLE_STOPPED'",Integer.class,actor));
         } finally {
-            org.mockito.Mockito.reset(org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit));
-            jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?",actor);
-            jdbc.update("DELETE FROM vehicles WHERE household_id=?",home);
-            jdbc.update("DELETE FROM households WHERE id=?",home);
-            jdbc.update("DELETE FROM users WHERE id=?",actor);
+            try {
+                jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?",actor);
+                jdbc.update("DELETE FROM vehicles WHERE household_id=?",home);
+                jdbc.update("DELETE FROM households WHERE id=?",home);
+                jdbc.update("DELETE FROM users WHERE id=?",actor);
+            } finally {
+                org.mockito.Mockito.reset(target);
+            }
         }
     }
 
