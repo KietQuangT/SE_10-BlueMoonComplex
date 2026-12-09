@@ -1,109 +1,346 @@
 package vn.edu.se10.bluemoon.notification;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.junit.jupiter.api.extension.ExtendWith;
+import vn.edu.se10.bluemoon.common.audit.AuditService;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
+import vn.edu.se10.bluemoon.common.error.NotFoundException;
+import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotificationRequest;
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
 
-@SpringBootTest @Transactional
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class NotificationIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationService notifications;
     @Autowired NotificationRepository repository;
+    @Autowired MockMvc mvc;
+    @MockitoBean Clock clock;
+    @MockitoSpyBean AuditService audit;
+    private String prefix;
 
-    @Test void idempotencyTargetScopeRevocationAndAuditAreConsistent() {
-        String marker = UUID.randomUUID().toString();
-        long admin = user(marker + "-admin", "ADMIN", null);
-        long homeA = household(marker + "-a"), homeB = household(marker + "-b");
-        long residentA = user(marker + "-resident-a", "RESIDENT", homeA);
-        long residentA2 = user(marker + "-resident-a2", "RESIDENT", homeA);
-        long residentB = user(marker + "-resident-b", "RESIDENT", homeB);
-        String allKey = UUID.randomUUID().toString();
-        var allRequest = new SendNotificationRequest("Thông báo chung", "Nội dung chung", false, "ALL", null, null);
-        var all = notifications.send(admin, allKey, allRequest);
-        var replay = notifications.send(admin, allKey.toUpperCase(java.util.Locale.ROOT), allRequest);
-        assertTrue(all.created());
-        assertFalse(replay.created());
-        assertEquals(all.notification().getId(), replay.notification().getId());
-        assertEquals("IDEMPOTENCY_CONFLICT", assertThrows(ConflictException.class, () -> notifications.send(admin, allKey,
-                new SendNotificationRequest("Changed", "Nội dung chung", false, "ALL", null, null))).code());
-
-        var household = notifications.send(admin, UUID.randomUUID().toString(),
-                new SendNotificationRequest("Theo hộ", "Nội dung hộ", true, "HOUSEHOLD", homeA, null)).notification();
-        var account = notifications.send(admin, UUID.randomUUID().toString(),
-                new SendNotificationRequest("Theo account", "Nội dung riêng", false, "ACCOUNT", null, residentA)).notification();
-        var privateB = notifications.send(admin, UUID.randomUUID().toString(),
-                new SendNotificationRequest("Riêng B", "Nội dung B", false, "ACCOUNT", null, residentB)).notification();
-
-        assertEquals(Set.of(all.notification().getId(), household.getId(), account.getId()), ids(residentA, homeA));
-        assertEquals(Set.of(all.notification().getId(), household.getId()), ids(residentA2, homeA));
-        assertEquals(Set.of(all.notification().getId(), privateB.getId()), ids(residentB, homeB));
-        assertFalse(repository.listResident(java.time.Instant.EPOCH, homeA, residentA,
-                org.springframework.data.domain.PageRequest.of(0, 100)).getContent().stream()
-                .anyMatch(n -> n.getId().equals(privateB.getId())));
-
-        notifications.revoke(admin, all.notification().getId());
-        assertEquals("NOTIFICATION_ALREADY_REVOKED", assertThrows(ConflictException.class,
-                () -> notifications.revoke(admin, all.notification().getId())).code());
-        var replayAfterRevoke = notifications.send(admin, allKey, allRequest);
-        assertFalse(replayAfterRevoke.created());
-        assertNotNull(replayAfterRevoke.notification().getRevokedAt());
-        assertFalse(ids(residentA, homeA).contains(all.notification().getId()));
-        assertEquals("REVOKED", notifications.admin(0, 100).content().stream()
-                .filter(n -> n.id() == all.notification().getId()).findFirst().orElseThrow().status());
-        assertEquals(1, jdbc.queryForObject("select count(*) from audit_log where action='NOTIFICATION_SENT' and entity_type='Notification' and entity_id=?", Integer.class,
-                Long.toString(all.notification().getId())));
-        assertEquals(1, jdbc.queryForObject("select count(*) from audit_log where action='NOTIFICATION_REVOKED' and entity_type='Notification' and entity_id=?", Integer.class,
-                Long.toString(all.notification().getId())));
-        assertEquals(0, jdbc.queryForObject("select count(*) from audit_log where entity_type='Notification' and changes like '%Nội dung chung%'", Integer.class));
+    @BeforeEach void setup() {
+        prefix = "ntf-" + UUID.randomUUID();
+        when(clock.instant()).thenAnswer(i -> Instant.now());
     }
 
-    @Test @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    @AfterEach void clean() {
+        var userIds = jdbc.queryForList("select id from users where username like ?", Long.class, prefix + "%");
+        if (!userIds.isEmpty()) {
+            var marks = String.join(",", java.util.Collections.nCopies(userIds.size(), "?"));
+            var notificationIds = jdbc.queryForList("select id from notifications where created_by in (" + marks + ")", Long.class, userIds.toArray());
+            jdbc.update("delete from audit_log where actor_user_id in (" + marks + ")", userIds.toArray());
+            if (!notificationIds.isEmpty()) {
+                var idMarks = String.join(",", java.util.Collections.nCopies(notificationIds.size(), "?"));
+                jdbc.update("delete from audit_log where entity_type='Notification' and entity_id in (" + idMarks + ")", notificationIds.stream().map(String::valueOf).toArray());
+                jdbc.update("delete from notifications where id in (" + idMarks + ")", notificationIds.toArray());
+            }
+            jdbc.update("delete from users where id in (" + marks + ")", userIds.toArray());
+        }
+        jdbc.update("delete from households where household_code like ?", prefix + "%");
+        reset(audit);
+    }
+
+    @Test void schemaRejectsEveryInvalidTargetAndForeignKey() {
+        long admin = user(prefix + "-admin", "ADMIN", null);
+        long home = household(prefix + "-home", "ACTIVE");
+        long resident = user(prefix + "-resident", "RESIDENT", home);
+        String key = UUID.randomUUID().toString();
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "ALL", home, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "HOUSEHOLD", null, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "HOUSEHOLD", home, resident, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "ACCOUNT", null, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "X", null, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "ALL", null, null, null, Instant.now()));
+        rawNotification(admin, key, "ALL", null, null, null, null);
+        assertDbRejects(() -> rawNotification(admin, key, "ALL", null, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "HOUSEHOLD", Long.MAX_VALUE, null, null, null));
+        assertDbRejects(() -> rawNotification(admin, UUID.randomUUID().toString(), "ACCOUNT", null, Long.MAX_VALUE, null, null));
+    }
+
+    @Test void audienceIsScopedAndResidentJsonHidesSenderAndTarget() throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null);
+        long homeA = household(prefix + "-a", "ACTIVE"), homeB = household(prefix + "-b", "ACTIVE");
+        long a1 = user(prefix + "-a1", "RESIDENT", homeA), a2 = user(prefix + "-a2", "RESIDENT", homeA), b1 = user(prefix + "-b1", "RESIDENT", homeB);
+        var all = send(admin, "ALL", null, null, "all title", "all body", false);
+        var byHome = send(admin, "HOUSEHOLD", homeA, null, "home title", "home body", true);
+        var privateA = send(admin, "ACCOUNT", null, a1, "a title", "a body", false);
+        var privateB = send(admin, "ACCOUNT", null, b1, "secret n4 title", "secret n4 body", false);
+        assertEquals(Set.of(all, byHome, privateA), ids(a1, homeA));
+        assertEquals(Set.of(all, byHome), ids(a2, homeA));
+        assertEquals(Set.of(all, privateB), ids(b1, homeB));
+        String jsonA1 = residentGet(a1, homeA);
+        var a1Content = tools.jackson.databind.json.JsonMapper.builder().build().readTree(jsonA1).path("content");
+        for (var item : a1Content) assertNotEquals(privateB, item.path("id").asLong());
+        assertFalse(jsonA1.contains("secret n4 title"));
+        assertFalse(jsonA1.contains("createdBy"));
+        assertFalse(jsonA1.contains("householdId"));
+        assertFalse(jsonA1.contains("userId"));
+    }
+
+    @Test void idempotencyIsPerAdminAndIncludesAllPayloadFields() throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null), otherAdmin = user(prefix + "-admin2", "ADMIN", null);
+        long home = household(prefix + "-home", "ACTIVE"), resident = user(prefix + "-resident", "RESIDENT", home);
+        String key = UUID.randomUUID().toString();
+        String body = payload("ALL", null, null, "stable", "body", false);
+        var first = postNotification(admin, key, body);
+        var replay = postNotification(admin, key.toUpperCase(java.util.Locale.ROOT), body);
+        assertEquals(201, first.getResponse().getStatus()); assertEquals(200, replay.getResponse().getStatus());
+        long id = responseId(first), replayId = responseId(replay);
+        assertEquals(id, replayId);
+        assertEquals(1, count("select count(*) from notifications where created_by=? and idempotency_key=?", admin, key));
+        assertEquals(1, count("select count(*) from audit_log where action='NOTIFICATION_SENT' and entity_type='Notification' and entity_id=?", Long.toString(id)));
+        assertConflictApi(admin, key, payload("ALL", null, null, "changed title", "body", false));
+        assertConflictApi(admin, key, payload("ALL", null, null, "stable", "body", true));
+        assertConflictApi(admin, key, payload("HOUSEHOLD", home, null, "stable", "body", false));
+        assertEquals(1, count("select count(*) from notifications where created_by=? and idempotency_key=?", admin, key));
+        var otherAdminResult = postNotification(otherAdmin, key, body);
+        assertEquals(201, otherAdminResult.getResponse().getStatus()); assertNotEquals(id, responseId(otherAdminResult));
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", id).with(authentication(auth(admin, "ADMIN", null))).with(csrf()))
+                .andExpect(status().isOk());
+        var afterRevoke = postNotification(admin, key, body);
+        assertEquals(200, afterRevoke.getResponse().getStatus()); assertEquals(id, responseId(afterRevoke));
+        assertEquals("REVOKED", tools.jackson.databind.json.JsonMapper.builder().build().readTree(afterRevoke.getResponse().getContentAsString()).get("status").asString());
+        assertEquals(2, count("select count(*) from notifications where idempotency_key=?", key));
+    }
+
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void concurrentSameKeyCreatesOneRowAndOneAudit() throws Exception {
-        String marker = UUID.randomUUID().toString();
-        long admin = user(marker + "-admin", "ADMIN", null);
-        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+        long admin = user(prefix + "-admin", "ADMIN", null);
+        try (var pool = Executors.newFixedThreadPool(2)) {
             for (int i = 0; i < 10; i++) {
                 String key = UUID.randomUUID().toString();
-                var request = new SendNotificationRequest("Concurrent", "Same payload", true, "ALL", null, null);
-                var ready = new java.util.concurrent.CountDownLatch(2);
-                var start = new java.util.concurrent.CountDownLatch(1);
-                var one = pool.submit(() -> { ready.countDown(); start.await(); return notifications.send(admin, key, request); });
-                var two = pool.submit(() -> { ready.countDown(); start.await(); return notifications.send(admin, key, request); });
-                assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
-                start.countDown();
-                var a = one.get(20, java.util.concurrent.TimeUnit.SECONDS);
-                var b = two.get(20, java.util.concurrent.TimeUnit.SECONDS);
-                assertNotEquals(a.created(), b.created());
-                assertEquals(a.notification().getId(), b.notification().getId());
-                assertEquals(1, jdbc.queryForObject("select count(*) from notifications where created_by=? and idempotency_key=?", Integer.class, admin, key));
-                assertEquals(1, jdbc.queryForObject("select count(*) from audit_log where action='NOTIFICATION_SENT' and entity_type='Notification' and entity_id=?", Integer.class,
-                        Long.toString(a.notification().getId())));
+                var request = request("ALL", null, null, "Concurrent", "Same payload", true);
+                var ready = new CountDownLatch(2); var start = new CountDownLatch(1);
+                var body = "{\"title\":\"Concurrent\",\"body\":\"Same payload\",\"urgent\":true,\"targetType\":\"ALL\"}";
+                var one = pool.submit(() -> { ready.countDown(); start.await(); return postNotification(admin, key, body); });
+                var two = pool.submit(() -> { ready.countDown(); start.await(); return postNotification(admin, key, body); });
+                assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS)); start.countDown();
+                var a = one.get(20, java.util.concurrent.TimeUnit.SECONDS); var b = two.get(20, java.util.concurrent.TimeUnit.SECONDS);
+                assertEquals(List.of(200, 201), java.util.stream.Stream.of(a.getResponse().getStatus(), b.getResponse().getStatus()).sorted().toList());
+                var json = tools.jackson.databind.json.JsonMapper.builder().build();
+                long aId = json.readTree(a.getResponse().getContentAsString()).get("id").asLong();
+                long bId = json.readTree(b.getResponse().getContentAsString()).get("id").asLong();
+                assertEquals(aId, bId);
+                assertEquals(1, count("select count(*) from notifications where created_by=? and idempotency_key=?", admin, key));
+                assertEquals(1, count("select count(*) from audit_log where action='NOTIFICATION_SENT' and entity_type='Notification' and entity_id=?", Long.toString(aId)));
             }
         }
     }
 
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED) void revokeIsVisibleToAdminAndAtomicForConcurrentRequests() throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null), home = household(prefix + "-home", "ACTIVE"), resident = user(prefix + "-resident", "RESIDENT", home);
+        long id = send(admin, "ALL", null, null, "revoke", "body", false);
+        var adminAuth = auth(admin, "ADMIN", null);
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", id).with(authentication(adminAuth)).with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED")).andExpect(jsonPath("$.revokedAt").exists()).andExpect(jsonPath("$.revokedBy").value(admin));
+        assertFalse(ids(resident, home).contains(id));
+        mvc.perform(get("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("REVOKED")));
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", id).with(authentication(adminAuth)).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("NOTIFICATION_ALREADY_REVOKED"));
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", Long.MAX_VALUE).with(authentication(adminAuth)).with(csrf()))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOTIFICATION_NOT_FOUND"));
+        long concurrentId = send(admin, "ALL", null, null, "concurrent revoke", "body", false);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var ready = new CountDownLatch(2); var start = new CountDownLatch(1);
+            var one = pool.submit(() -> { ready.countDown(); start.await(); return mvc.perform(post("/api/v1/notifications/{id}/revoke", concurrentId).with(authentication(adminAuth)).with(csrf())).andReturn(); });
+            var two = pool.submit(() -> { ready.countDown(); start.await(); return mvc.perform(post("/api/v1/notifications/{id}/revoke", concurrentId).with(authentication(adminAuth)).with(csrf())).andReturn(); });
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS)); start.countDown();
+            var a = one.get(); var b = two.get();
+            assertEquals(List.of(200, 409), java.util.stream.Stream.of(a.getResponse().getStatus(), b.getResponse().getStatus()).sorted().toList());
+            var conflict = a.getResponse().getStatus() == 409 ? a : b;
+            org.junit.jupiter.api.Assertions.assertEquals("NOTIFICATION_ALREADY_REVOKED", tools.jackson.databind.json.JsonMapper.builder().build()
+                    .readTree(conflict.getResponse().getContentAsString()).get("code").asString());
+        }
+        assertEquals(1, count("select count(*) from audit_log where action='NOTIFICATION_REVOKED' and entity_type='Notification' and entity_id=?", Long.toString(concurrentId)));
+    }
+
+    @Test void residentCutoffIsCalendarTwelveMonthsAndKeepsRows() throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null), home = household(prefix + "-home", "ACTIVE"), resident = user(prefix + "-resident", "RESIDENT", home);
+        Instant now = Instant.parse("2027-06-15T05:00:00Z"), cutoff = Instant.parse("2026-06-15T05:00:00Z");
+        when(clock.instant()).thenReturn(now);
+        long old = send(admin, "ALL", null, null, "old", "body", false), edge = send(admin, "ALL", null, null, "edge", "body", false), fresh = send(admin, "ALL", null, null, "fresh", "body", true);
+        jdbc.update("update notifications set created_at=? where id=?", cutoff.minusSeconds(1), old);
+        jdbc.update("update notifications set created_at=? where id=?", cutoff, edge);
+        jdbc.update("update notifications set created_at=? where id=?", cutoff.plusSeconds(1), fresh);
+        assertEquals(Set.of(edge, fresh), ids(resident, home));
+        assertEquals(3, count("select count(*) from notifications where id in (?,?,?)", old, edge, fresh));
+        var adminPage = notifications.admin(0, 100);
+        assertTrue(adminPage.content().stream().map(n -> n.id()).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(old, edge, fresh)));
+        mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(resident, "RESIDENT", home))))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.size").value(20)).andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test @Transactional(propagation = Propagation.NOT_SUPPORTED) void auditFailureRollsBackSendAndRevokeAndSuccessUsesWhitelist() {
+        long admin = user(prefix + "-admin", "ADMIN", null);
+        doThrow(new IllegalStateException("audit failed")).when(audit).record(eq(admin), eq("NOTIFICATION_SENT"), eq("Notification"), anyString(), anyMap());
+        assertThrows(IllegalStateException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("ALL", null, null, "x", "secret", false)));
+        assertEquals(0, count("select count(*) from notifications where created_by=?", admin));
+        reset(audit);
+        long id = send(admin, "ALL", null, null, "title", "body", false);
+        doThrow(new IllegalStateException("audit failed")).when(audit).record(eq(admin), eq("NOTIFICATION_REVOKED"), eq("Notification"), eq(Long.toString(id)), anyMap());
+        assertThrows(IllegalStateException.class, () -> notifications.revoke(admin, id));
+        assertNull(jdbc.queryForObject("select revoked_at from notifications where id=?", java.sql.Timestamp.class, id));
+        reset(audit); notifications.revoke(admin, id);
+        var row = jdbc.queryForMap("select actor_user_id, action, entity_type, entity_id, changes from audit_log where action='NOTIFICATION_REVOKED' and entity_id=?", Long.toString(id));
+        assertEquals(admin, ((Number) row.get("actor_user_id")).longValue()); assertEquals("Notification", row.get("entity_type")); assertEquals(Long.toString(id), row.get("entity_id"));
+        assertEquals(Map.of("status", "REVOKED"), parseChanges((String) row.get("changes")));
+        var sent = jdbc.queryForMap("select actor_user_id, entity_type, entity_id, changes from audit_log where action='NOTIFICATION_SENT' and entity_id=?", Long.toString(id));
+        assertEquals(admin, ((Number) sent.get("actor_user_id")).longValue()); assertEquals("Notification", sent.get("entity_type")); assertEquals(Long.toString(id), sent.get("entity_id"));
+        assertTrue(parseChanges((String) sent.get("changes")).keySet().stream().allMatch(Set.of("targetType", "urgent", "targetHouseholdId", "targetUserId")::contains));
+    }
+
+    @Test void contentNeverAppearsInLogsAuditOrErrorBodies(CapturedOutput output) throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null); String marker = "QA62-MARKER-" + UUID.randomUUID(); String key = UUID.randomUUID().toString();
+        var body = "{\"title\":\"" + marker + " title\",\"body\":\"" + marker + " body\",\"urgent\":false,\"targetType\":\"ALL\"}";
+        mvc.perform(post("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))).with(csrf()).header("Idempotency-Key", key).contentType("application/json").content(body)).andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))).with(csrf()).header("Idempotency-Key", key).contentType("application/json").content(body)).andExpect(status().isOk());
+        String conflict = body.replace(marker + " title", marker + " changed");
+        mvc.perform(post("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))).with(csrf()).header("Idempotency-Key", key).contentType("application/json").content(conflict))
+                .andExpect(status().isConflict()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(marker))));
+        String tooLong = "{\"title\":\"" + marker + "\",\"body\":\"" + "x".repeat(2001) + "\",\"urgent\":false,\"targetType\":\"ALL\"}";
+        mvc.perform(post("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))).with(csrf()).header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json").content(tooLong))
+                .andExpect(status().isBadRequest()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(marker))));
+        mvc.perform(get("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null)))).andExpect(status().isOk());
+        long id = jdbc.queryForObject("select id from notifications where created_by=? and title like ?", Long.class, admin, marker + "%");
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", id).with(authentication(auth(admin, "ADMIN", null))).with(csrf())).andExpect(status().isOk());
+        assertFalse(output.getAll().contains(marker));
+        assertFalse(jdbc.queryForList("select changes from audit_log where entity_type='Notification'", String.class).toString().contains(marker));
+    }
+
+    @Test void ineligibleTargetsReturnSpecifiedErrorsWithoutWrites() {
+        long admin = user(prefix + "-admin", "ADMIN", null), inactiveHome = household(prefix + "-inactive", "INACTIVE"), activeHome = household(prefix + "-active", "ACTIVE");
+        long inactiveResident = user(prefix + "-resident-inactive", "RESIDENT", activeHome), accountant = user(prefix + "-accountant", "ACCOUNTANT", null);
+        jdbc.update("update users set status='INACTIVE' where id=?", inactiveResident);
+        int beforeRows = count("select count(*) from notifications"), beforeAudit = count("select count(*) from audit_log where action='NOTIFICATION_SENT'");
+        assertEquals("HOUSEHOLD_NOT_FOUND", assertThrows(NotFoundException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("HOUSEHOLD", Long.MAX_VALUE, null, "t", "b", false))).code());
+        assertEquals("HOUSEHOLD_INACTIVE", assertThrows(ConflictException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("HOUSEHOLD", inactiveHome, null, "t", "b", false))).code());
+        assertEquals("ACCOUNT_NOT_FOUND", assertThrows(NotFoundException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("ACCOUNT", null, Long.MAX_VALUE, "t", "b", false))).code());
+        assertEquals("ACCOUNT_NOT_ELIGIBLE", assertThrows(ConflictException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("ACCOUNT", null, inactiveResident, "t", "b", false))).code());
+        assertEquals("ACCOUNT_NOT_ELIGIBLE", assertThrows(ConflictException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("ACCOUNT", null, accountant, "t", "b", false))).code());
+        assertEquals(beforeRows, count("select count(*) from notifications")); assertEquals(beforeAudit, count("select count(*) from audit_log where action='NOTIFICATION_SENT'"));
+    }
+
+    @Test void paginationAndOrderingReturnTwentyThenFive() throws Exception {
+        long admin = user(prefix + "-admin", "ADMIN", null), home = household(prefix + "-home", "ACTIVE"), resident = user(prefix + "-resident", "RESIDENT", home);
+        var ids = new java.util.ArrayList<Long>();
+        for (int i = 0; i < 25; i++) ids.add(send(admin, "ALL", null, null, "page-" + i, "body", i % 2 == 0));
+        assertEquals(25, notifications.admin(0, 100).totalElements());
+        var page0 = notifications.resident(new AuthenticatedUser(resident, prefix, "Test", "RESIDENT", home, false), 0, 20);
+        var page1 = notifications.resident(new AuthenticatedUser(resident, prefix, "Test", "RESIDENT", home, false), 1, 20);
+        assertEquals(20, page0.size()); assertEquals(5, page1.size()); assertEquals(25, page0.totalElements());
+        var orderedItems = java.util.stream.Stream.concat(page0.content().stream(), page1.content().stream()).toList();
+        List<Long> ordered = orderedItems.stream().map(n -> n.id()).toList();
+        assertEquals(ids.size(), ordered.size());
+        List<Long> expectedOrder = orderedItems.stream().sorted(java.util.Comparator
+                .comparing(vn.edu.se10.bluemoon.notification.api.NotificationController.ResidentNotificationResponse::createdAt).reversed()
+                .thenComparing(java.util.Comparator.comparing(vn.edu.se10.bluemoon.notification.api.NotificationController.ResidentNotificationResponse::id).reversed()))
+                .map(n -> n.id()).toList();
+        assertEquals(expectedOrder, ordered);
+        mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(resident, "RESIDENT", home))))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andExpect(jsonPath("$.size").value(20)).andExpect(jsonPath("$.totalElements").value(25)).andExpect(jsonPath("$.content.length()").value(20));
+        mvc.perform(get("/api/v1/resident/notifications?page=1").with(authentication(auth(resident, "RESIDENT", home))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content.length()").value(5));
+    }
+
+    @Test void activeResidentInInactiveHouseholdStillSeesAllAndPersonalNotifications() {
+        long admin = user(prefix + "-admin", "ADMIN", null), home = household(prefix + "-inactive", "INACTIVE"), resident = user(prefix + "-resident", "RESIDENT", home);
+        long all = send(admin, "ALL", null, null, "all", "body", false);
+        long personal = send(admin, "ACCOUNT", null, resident, "personal", "body", false);
+        assertEquals(Set.of(all, personal), ids(resident, home));
+    }
+
+    private void assertDbRejects(Runnable write) { assertThrows(DataIntegrityViolationException.class, write::run); }
+    private void rawNotification(long admin, String key, String type, Long home, Long target, Long revokedBy, java.time.Instant revokedAt) {
+        jdbc.update("insert into notifications(title,body,urgent,target_type,target_household_id,target_user_id,idempotency_key,request_fingerprint,created_by,created_at,revoked_by,revoked_at) values('t','b',false,?,?,?,?,?,?,now(6),?,?)",
+                type, home, target, key, "f".repeat(64), admin, revokedBy, revokedAt);
+    }
+    private SendNotificationRequest request(String type, Long home, Long target, String title, String body, boolean urgent) {
+        return new SendNotificationRequest(title, body, urgent, type, home, target);
+    }
+    private String payload(String type, Long home, Long target, String title, String body, boolean urgent) {
+        String targetFields = (home == null ? "" : ",\"householdId\":" + home) + (target == null ? "" : ",\"userId\":" + target);
+        return "{\"title\":\"" + title + "\",\"body\":\"" + body + "\",\"urgent\":" + urgent + ",\"targetType\":\"" + type + "\"" + targetFields + "}";
+    }
+    private void assertConflictApi(long admin, String key, String body) throws Exception {
+        var result = postNotification(admin, key, body);
+        assertEquals(409, result.getResponse().getStatus());
+        assertEquals("IDEMPOTENCY_CONFLICT", tools.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(result.getResponse().getContentAsString()).get("code").asString());
+    }
+    private long responseId(MvcResult result) throws Exception {
+        return tools.jackson.databind.json.JsonMapper.builder().build().readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    }
+    private MvcResult postNotification(long admin, String key, String body) throws Exception {
+        return mvc.perform(post("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))).with(csrf())
+                .header("Idempotency-Key", key).contentType("application/json").content(body)).andReturn();
+    }
+    private long send(long admin, String type, Long home, Long target, String title, String body, boolean urgent) {
+        return notifications.send(admin, UUID.randomUUID().toString(), request(type, home, target, title, body, urgent)).notification().getId();
+    }
+    private int count(String sql, Object... args) { return jdbc.queryForObject(sql, Integer.class, args); }
+    private long household(String code, String status) {
+        jdbc.update("insert into households(household_code,apartment_code,area_m2,status,created_at,updated_at) values(?,?,50,?,now(6),now(6))", code, code, status);
+        return jdbc.queryForObject("select id from households where household_code=?", Long.class, code);
+    }
+    private long user(String username, String role, Long householdId) {
+        jdbc.update("insert into users(role_id,username,password_hash,full_name,status,household_id,created_at,updated_at) values((select id from roles where code=?),?,'test','Test','ACTIVE',?,now(6),now(6))", role, username, householdId);
+        return jdbc.queryForObject("select id from users where username=?", Long.class, username);
+    }
     private Set<Long> ids(long userId, long householdId) {
         return notifications.resident(new AuthenticatedUser(userId, "test", "Test", "RESIDENT", householdId, false), 0, 100)
                 .content().stream().map(n -> n.id()).collect(java.util.stream.Collectors.toSet());
     }
-    private long household(String value) {
-        jdbc.update("insert into households(household_code,apartment_code,area_m2,status,created_at,updated_at) values(?,?,50,'ACTIVE',now(6),now(6))", value, value);
-        return jdbc.queryForObject("select id from households where household_code=?", Long.class, value);
+    private String residentGet(long user, long household) throws Exception {
+        var result = mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(user, "RESIDENT", household))))
+                .andExpect(status().isOk()).andReturn();
+        return result.getResponse().getContentAsString();
     }
-    private long user(String username, String role, Long householdId) {
-        jdbc.update("insert into users(role_id,username,password_hash,full_name,status,household_id,created_at,updated_at) values((select id from roles where code=?),?,'test','Test','ACTIVE',?,now(6),now(6))",
-                role, username, householdId);
-        return jdbc.queryForObject("select id from users where username=?", Long.class, username);
+    private static UsernamePasswordAuthenticationToken auth(long id, String role, Long household) {
+        var principal = new AuthenticatedUser(id, "test", "Test", role, household, false);
+        return UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+    }
+    private Map<String, String> parseChanges(String json) {
+        try { return tools.jackson.databind.json.JsonMapper.builder().build().readValue(json, new tools.jackson.core.type.TypeReference<Map<String, String>>() { }); }
+        catch (Exception e) { throw new AssertionError(e); }
     }
 }
