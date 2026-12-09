@@ -19,4 +19,12 @@ class VehiclePlateTest {
         try { Locale.setDefault(Locale.forLanguageTag("tr-TR")); assertEquals("29I1234", VehiclePlate.normalize("29i1234")); }
         finally { Locale.setDefault(original); }
     }
+    @Test void rejectsNonAsciiBeforeUppercasing() {
+        for (String plate : new String[]{"29ß123", "29ı123", "29ﬁ123", "29Ê123", "29_123", "29/123"}) {
+            var error=assertThrows(vn.edu.se10.bluemoon.common.error.BadRequestException.class, () -> VehiclePlate.normalize(plate));
+            assertEquals("VALIDATION",error.code());
+        }
+        assertEquals("29MĐ12",VehiclePlate.normalize("29mđ12"));
+    }
+
 }
