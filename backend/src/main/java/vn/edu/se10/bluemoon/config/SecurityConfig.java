@@ -54,6 +54,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/reports/fee-collection.xlsx", "/api/v1/reports/cash-receipts.xlsx").hasAnyRole("ADMIN", "ACCOUNTANT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/reports/residency.xlsx").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET,
+                    "/api/v1/resident/vehicles",
                     "/api/v1/resident/invoices",
                     "/api/v1/resident/invoices/*",
                     "/api/v1/resident/receipts",
@@ -66,6 +67,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/households/*/residents", "/api/v1/households/*/residency-changes", "/api/v1/residents/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/households/*/residents", "/api/v1/residents/*/move-out").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/residents/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/households/*/vehicles").hasAnyRole("ADMIN", "ACCOUNTANT")
+                .requestMatchers(HttpMethod.POST, "/api/v1/households/*/vehicles", "/api/v1/vehicles/*/stop").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/households").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/households", "/api/v1/households/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/households/*").hasRole("ADMIN")
