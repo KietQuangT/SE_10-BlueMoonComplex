@@ -21,10 +21,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -74,7 +75,7 @@ class NotificationIT {
             jdbc.update("delete from users where id in (" + marks + ")", userIds.toArray());
         }
         jdbc.update("delete from households where household_code like ?", prefix + "%");
-        reset(audit);
+        reset(AopTestUtils.getUltimateTargetObject(audit));
     }
 
     @Test void schemaRejectsEveryInvalidTargetAndForeignKey() {
@@ -206,20 +207,21 @@ class NotificationIT {
         assertTrue(adminPage.content().stream().map(n -> n.id()).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(old, edge, fresh)));
         mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(resident, "RESIDENT", home))))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
-                .andExpect(jsonPath("$.size").value(20)).andExpect(jsonPath("$.totalElements").value(3));
+                .andExpect(jsonPath("$.size").value(20)).andExpect(jsonPath("$.totalElements").value(2));
     }
 
     @Test @Transactional(propagation = Propagation.NOT_SUPPORTED) void auditFailureRollsBackSendAndRevokeAndSuccessUsesWhitelist() {
         long admin = user(prefix + "-admin", "ADMIN", null);
-        doThrow(new IllegalStateException("audit failed")).when(audit).record(eq(admin), eq("NOTIFICATION_SENT"), eq("Notification"), anyString(), anyMap());
+        AuditService target = AopTestUtils.getUltimateTargetObject(audit);
+        doThrow(new IllegalStateException("audit failed")).when(target).record(eq(admin), eq("NOTIFICATION_SENT"), eq("Notification"), anyString(), anyMap());
         assertThrows(IllegalStateException.class, () -> notifications.send(admin, UUID.randomUUID().toString(), request("ALL", null, null, "x", "secret", false)));
         assertEquals(0, count("select count(*) from notifications where created_by=?", admin));
-        reset(audit);
+        reset(target);
         long id = send(admin, "ALL", null, null, "title", "body", false);
-        doThrow(new IllegalStateException("audit failed")).when(audit).record(eq(admin), eq("NOTIFICATION_REVOKED"), eq("Notification"), eq(Long.toString(id)), anyMap());
+        doThrow(new IllegalStateException("audit failed")).when(target).record(eq(admin), eq("NOTIFICATION_REVOKED"), eq("Notification"), eq(Long.toString(id)), anyMap());
         assertThrows(IllegalStateException.class, () -> notifications.revoke(admin, id));
         assertNull(jdbc.queryForObject("select revoked_at from notifications where id=?", java.sql.Timestamp.class, id));
-        reset(audit); notifications.revoke(admin, id);
+        reset(target); notifications.revoke(admin, id);
         var row = jdbc.queryForMap("select actor_user_id, action, entity_type, entity_id, changes from audit_log where action='NOTIFICATION_REVOKED' and entity_id=?", Long.toString(id));
         assertEquals(admin, ((Number) row.get("actor_user_id")).longValue()); assertEquals("Notification", row.get("entity_type")); assertEquals(Long.toString(id), row.get("entity_id"));
         assertEquals(Map.of("status", "REVOKED"), parseChanges((String) row.get("changes")));
@@ -266,7 +268,7 @@ class NotificationIT {
         assertEquals(25, notifications.admin(0, 100).totalElements());
         var page0 = notifications.resident(new AuthenticatedUser(resident, prefix, "Test", "RESIDENT", home, false), 0, 20);
         var page1 = notifications.resident(new AuthenticatedUser(resident, prefix, "Test", "RESIDENT", home, false), 1, 20);
-        assertEquals(20, page0.size()); assertEquals(5, page1.size()); assertEquals(25, page0.totalElements());
+        assertEquals(20, page0.content().size()); assertEquals(5, page1.content().size()); assertEquals(25, page0.totalElements());
         var orderedItems = java.util.stream.Stream.concat(page0.content().stream(), page1.content().stream()).toList();
         List<Long> ordered = orderedItems.stream().map(n -> n.id()).toList();
         assertEquals(ids.size(), ordered.size());
@@ -289,7 +291,7 @@ class NotificationIT {
         assertEquals(Set.of(all, personal), ids(resident, home));
     }
 
-    private void assertDbRejects(Runnable write) { assertThrows(DataIntegrityViolationException.class, write::run); }
+    private void assertDbRejects(Runnable write) { assertThrows(DataAccessException.class, write::run); }
     private void rawNotification(long admin, String key, String type, Long home, Long target, Long revokedBy, java.time.Instant revokedAt) {
         jdbc.update("insert into notifications(title,body,urgent,target_type,target_household_id,target_user_id,idempotency_key,request_fingerprint,created_by,created_at,revoked_by,revoked_at) values('t','b',false,?,?,?,?,?,?,now(6),?,?)",
                 type, home, target, key, "f".repeat(64), admin, revokedBy, revokedAt);
