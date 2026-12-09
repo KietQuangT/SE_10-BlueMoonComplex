@@ -11,6 +11,7 @@ class FeeCalculatorTest {
     @Test
     void chargesEveryVehicleBeforeRounding() {
         var calculator = new FeeCalculator();
+        assertEquals(new BigDecimal("140000"), calculator.calculate(CalculationMethod.PER_VEHICLE, null, new BigDecimal("2"), new BigDecimal("70000")));
         assertEquals(new BigDecimal("140001"), calculator.calculate(CalculationMethod.PER_VEHICLE, null, new BigDecimal("2"), new BigDecimal("70000.25")));
         assertEquals(new BigDecimal("210001"), calculator.calculate(CalculationMethod.PER_VEHICLE, null, new BigDecimal("3"), new BigDecimal("70000.17")));
         assertEquals(new BigDecimal("1200000"), calculator.calculate(CalculationMethod.PER_VEHICLE, null, BigDecimal.ONE, new BigDecimal("1200000")));
