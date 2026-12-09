@@ -14,7 +14,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☑ | V2-00 | S | Sơn + nhóm | Xác nhận phạm vi và Q2-01 đến Q2-17 | Không | [CONFIRM.md](CONFIRM.md) có trả lời bằng văn bản của nhóm và PO/giảng viên; D31–D34 cập nhật trạng thái; `AGENTS.md:10` cập nhật |
-| ☐ | V2-R1 | S | Cả nhóm; Kiệt | Đóng S15 | S14 ☑ | `-Pintegration` trên MySQL 8.4 cô lập đạt; cài từ máy sạch; lỗi còn lại có PO chấp nhận |
+| ☑ | V2-R1 | S | Cả nhóm; Kiệt | Đóng S15 | S14 ☑ | `-Pintegration` trên MySQL 8.4 cô lập đạt; cài từ máy sạch; lỗi còn lại có PO chấp nhận |
 | ☐ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
 | ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
 | ☐ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
@@ -28,7 +28,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 |---|---|---|---|---|---|---|
 | ☑ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
 | ☐ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
-| ☐ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
+| ☑ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
 | ☐ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☐ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☐ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
@@ -58,7 +58,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 ## Checklist
 
 - [x] V2-00 — Phạm vi và quyết định
-- [ ] V2-R1 — Đóng S15
+- [x] V2-R1 — Đóng S15
 - [ ] V2-R2 — Baseline 10.000 hồ sơ
 - [ ] V2-R3 — Restore thật và timer
 - [ ] V2-R4 — Hồ sơ trạng thái v1
@@ -67,7 +67,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-R7 — Vẽ lại draw.io lỗi thời
 - [x] V2-09 — Hợp đồng phí mới
 - [ ] V2-10 — Phương tiện và phí xe
-- [ ] V2-11 — Import điện, nước, internet
+- [x] V2-11 — Import điện, nước, internet
 - [ ] V2-20 — QR động
 - [ ] V2-21 — Đối soát mô phỏng
 - [ ] V2-22 — Biên lai PDF
@@ -117,4 +117,28 @@ Người nhận đầu ra: Quân (V2-10), Sơn (V2-11)
 Xác nhận quyết định: lời Sơn ngày 08/12/2026 (D35); Quân đồng ý nhận theo lời Sơn
 Chưa kiểm, lỗi còn lại: chưa có văn bản của Quân/Tuấn/Kiệt/PO cho H-01 đến H-15; nhận định về hành vi code suy từ đọc mã, coordinator chỉ kiểm lại FeeCalculator, FeeCalculationService, BillingSnapshotStore, V8; SRS chưa thêm FR; code V2-10/11 chờ V2-R1
 Kết luận: tick
+```
+
+```text
+Task: V2-R1 — Đóng S15
+Commit/PR: main fa17d47 (kiểm CI); phần hồ sơ chưa commit
+Lệnh và kết quả: CI Backend run 48066486553 (fa17d47, mysql:8.4): ./mvnw -B -ntp -Pintegration verify; 480 unit, 193 integration, 0 lỗi, BUILD SUCCESS
+AC: -Pintegration MySQL 8.4 cô lập: đạt (CI trên). Cài từ máy sạch: đạt trên máy người khác theo lời Sơn. Lỗi còn lại PO chấp nhận: cả 7 mục, theo lời Sơn
+QA: không chạy worker QA (không đổi code)
+Người nhận đầu ra: nhóm (mở code task v2 phụ thuộc v1)
+Xác nhận quyết định: lời Sơn ngày 08/12/2026
+Chưa kiểm, lỗi còn lại: không ghi tên người cài, máy, SHA, kết quả từng bước; không lưu văn bản của PO. 7 mục được chấp nhận: restore MySQL thật và timer Linux (V2-R3); race đổi mật khẩu (V2-R6); đo 10.000 hồ sơ (V2-R2) và tệp 50.000 dòng; UI chưa kiểm S06, S09, S10 360px (V2-R5), S12; BUG-001 đến 003 (V2-R5)
+Kết luận: tick
+```
+
+```text
+Task: V2-11 (WBS 3.1) — Import Điện, Nước, Internet
+Commit/PR: nhánh feat/v2-11-fee-imports, HEAD 375eb25 (5 commit, nền fa17d47); PR #63
+Lệnh và kết quả: ./mvnw -B -ntp -Pintegration verify, MySQL 8.4 dùng một lần, 490 unit + 205 integration, 0 lỗi, 0 bỏ qua; worker code và người điều phối chạy riêng, khớp
+AC: lỗi một dòng bỏ cả file (QA-19); nhập lại không nhân đôi (QA-20); sau phát hành 409 (QA-21); thiếu hộ ACTIVE chặn trình và duyệt (QA-22, QA-32); số 0 không tạo dòng (QA-23); chặn formula injection, lỗi không lặp ô (QA-17, QA-18); 401/403/CSRF (QA-16); audit cùng transaction, không PII (QA-26); chéo hộ không áp dụng (route không theo hộ); thêm FR vào SRS: CHƯA
+QA: Codex gpt-6-luna ở 97ac03a: 15/17 PASS; QA-31 đã có test HTTP ở 375eb25 (kiểm lại bằng lượt chạy trên); QA-29 lỗi một lần do deadlock ở đăng nhập (AccountProvisioningIT), không tái hiện, ngoài code import. Review Opus hai lượt: không lỗi chặn
+Người nhận đầu ra: Tuấn (kiểm); UI import thuộc V2-60 (Kiệt)
+Xác nhận quyết định: lời Sơn 08/12/2026 (hợp đồng, D37) và 09/12/2026 (duyệt kỳ kiểm lại tính đủ import, vòng sửa 3, tick)
+Chưa kiểm, lỗi còn lại: FR chưa vào SRS; chưa chạy thật seed-demo.mjs; chưa đo 5.000 dòng; chưa thử nâng cấp trên DB có dữ liệu; QA Codex chưa chạy lại ở 375eb25; UI hiện tại không trình được kỳ thu sau merge (chờ V2-60); chưa có văn bản của Quân (D37, V2-10 dùng V13), Tuấn, Kiệt
+Kết luận: tick theo lời Sơn, kèm các điểm chưa kiểm trên
 ```

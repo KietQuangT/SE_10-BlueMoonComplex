@@ -353,3 +353,16 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Sơn chấp nhận lỗi còn lại và yêu cầu tick. Lệnh và kết quả nằm ở khối S15 trong `sprint-1/TASKS.md`.
 - Lượt sửa `bootstrap` (`e543211`): `mvn package` 480/480; jar với MySQL tạm tạo ADMIN rồi tự thoát mã 0, chạy lại báo bỏ qua và thoát mã 0. Merge qua PR #60 (`main` `7608b7c`). Chưa chạy `-Pintegration`.
 - Chưa có: cài trên máy thành viên khác, xác nhận của PO, CI của `dcec71a` và `7608b7c`.
+
+### V2-R1 — tick, 08/12/2026
+
+- CI Backend của `fa17d47` (run 48066486553, MySQL 8.4): `-Pintegration verify`, 480 unit và 193 integration, 0 lỗi, BUILD SUCCESS.
+- Theo lời Sơn: cài từ máy sạch đạt trên máy người khác; PO chấp nhận cả 7 lỗi và giới hạn còn lại; PO không bắt buộc dữ liệu khiếu nại cho PBI-023. Không lưu văn bản, tên người cài, máy, SHA.
+- CI đỏ của `7608b7c` (run 47885680816): wget không tải được Maven, chưa chạy tới test.
+
+### V2-11 — tick, 09/12/2026
+
+- `-Pintegration verify` trên MySQL 8.4 dùng một lần, `375eb25`: 490 unit, 205 integration, 0 lỗi (worker code và người điều phối chạy riêng).
+- QA Codex ở `97ac03a`: 15/17 PASS. QA-31 đã có test HTTP. QA-29: một lần deadlock ở đăng nhập (`AccountProvisioningIT`), không tái hiện, ngoài code import.
+- Chưa có: FR trong `docs/SRS.md`, chạy thật `seed-demo.mjs`, đo 5.000 dòng, nâng cấp trên DB có dữ liệu, UI import (V2-60), văn bản xác nhận của Quân, Tuấn, Kiệt. Sau khi merge, UI hiện tại không trình được kỳ thu cho tới khi có UI import.
+
