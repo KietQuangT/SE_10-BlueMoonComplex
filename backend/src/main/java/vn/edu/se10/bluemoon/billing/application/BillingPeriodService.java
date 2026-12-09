@@ -166,17 +166,17 @@ public class BillingPeriodService {
     }
 
     private record Source(List<HouseholdLookup.BillingHousehold> households, List<BillingSnapshotStore.Rate> rates,
-                          List<BillingSnapshotStore.ImportedLine> imported, List<BillingSnapshotStore.MissingImport> missingImports) {
+                          List<BillingSnapshotStore.ImportedLine> imported, List<BillingSnapshotStore.MissingImport> missingImports, Map<String,Long> counts) {
         BillingInputs inputs() {
             return new BillingInputs(households.stream().map(h -> new BillingInputs.Household(h.id(), h.areaM2())).toList(),
-                    rates.stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(),
-                    imported.stream().collect(java.util.stream.Collectors.toMap(i -> i.householdId()+":"+i.code(), BillingSnapshotStore.ImportedLine::amount)));
+                    rates.stream().filter(r -> r.method() != CalculationMethod.PER_VEHICLE || counts.keySet().stream().anyMatch(k -> k.endsWith(":" + r.code()))).map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(),
+                    imported.stream().collect(java.util.stream.Collectors.toMap(i -> i.householdId()+":"+i.code(), BillingSnapshotStore.ImportedLine::amount)), counts);
         }
     }
 
     private static BillingInputs snapshotInputs(BillingSnapshotStore.SnapshotInputs inputs) {
         return new BillingInputs(inputs.households().stream().map(h -> new BillingInputs.Household(h.id(), h.areaM2())).toList(),
-                inputs.rates().stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(), inputs.importedAmounts());
+                inputs.rates().stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(), inputs.importedAmounts(), inputs.vehicleCounts());
     }
 
     private List<BillingSnapshotStore.Line> snapshotLines(Source source) {
@@ -184,11 +184,13 @@ public class BillingPeriodService {
         var calculator = new FeeCalculator();
         for (var household : source.households()) {
             for (var rate : source.rates()) {
+                long count = source.counts().getOrDefault(household.id() + ":" + rate.code(), 0L);
+                if (rate.method() == CalculationMethod.PER_VEHICLE && count == 0) continue;
                 BigDecimal area = rate.method() == CalculationMethod.AREA ? household.areaM2() : null;
-                BigDecimal quantity = area == null ? BigDecimal.ONE : area;
+                BigDecimal quantity = rate.method() == CalculationMethod.PER_VEHICLE ? BigDecimal.valueOf(count) : area == null ? BigDecimal.ONE : area;
                 lines.add(new BillingSnapshotStore.Line(household.id(), household.householdCode(), household.apartmentCode(),
                         area, rate.typeId(), rate.code(), rate.name(), rate.method(), quantity, rate.unitPrice(),
-                        rate.rateId(), calculator.calculate(rate.method(), area, rate.unitPrice())));
+                        rate.rateId(), calculator.calculate(rate.method(), area, quantity, rate.unitPrice())));
             }
         }
         Map<Long, HouseholdLookup.BillingHousehold> householdById = source.households().stream().collect(java.util.stream.Collectors.toMap(HouseholdLookup.BillingHousehold::id, h -> h));
@@ -205,7 +207,16 @@ public class BillingPeriodService {
         var active = households.lockActiveForBilling();
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
         var rates = snapshots.lockRates(YearMonth.parse(period.getPeriod()).atDay(1));
-        return new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active));
+        var counts = households.lockVehicleCountsForBilling();
+        validateVehicleRates(counts, rates);
+        return new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active), counts);
+    }
+
+    private void validateVehicleRates(Map<String,Long> counts, List<BillingSnapshotStore.Rate> rates) {
+        for (String key : counts.keySet()) {
+            String code = key.substring(key.indexOf(':') + 1);
+            if (rates.stream().noneMatch(rate -> rate.code().equals(code))) throw new ConflictException("FEE_RATE_UNAVAILABLE");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -242,8 +253,10 @@ public class BillingPeriodService {
         if (!"DRAFT".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
         var active = households.listActiveForBilling();
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
-        var source = new Source(active, snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1)),
-                snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active));
+        var rates = snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1));
+        var counts = households.listVehicleCountsForBilling();
+        validateVehicleRates(counts, rates);
+        var source = new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active), counts);
         var lines = snapshotLines(source);
         var items = lines.stream().map(line -> new BillingReadStore.Item(line.householdId(), line.householdCode(),
                 line.apartmentCode(), line.areaM2(), line.code(), line.name(), line.method(), line.quantity(),

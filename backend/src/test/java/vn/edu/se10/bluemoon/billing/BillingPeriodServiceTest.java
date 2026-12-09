@@ -42,6 +42,30 @@ class BillingPeriodServiceTest {
     private final BillingPeriodService service = new BillingPeriodService(periods, audit, clock, households, snapshots, mock(BillingReadStore.class));
 
     @Test
+    void vehicleCountsProduceOneLineAndMissingRateBlocksSubmission() {
+        var period = new BillingPeriod("2026-11", LocalDate.of(2026, 11, 30), null, 1, clock.instant());
+        ReflectionTestUtils.setField(period, "id", 5L);
+        when(periods.lockById(5)).thenReturn(Optional.of(period));
+        when(households.lockActiveForBilling()).thenReturn(List.of(new HouseholdLookup.BillingHousehold(2, "H2", "A2", new BigDecimal("50"))));
+        when(households.lockVehicleCountsForBilling()).thenReturn(java.util.Map.of("2:MOTORBIKE_FEE", 2L));
+        var management = new BillingSnapshotStore.Rate(1,"MANAGEMENT_FEE","Management",CalculationMethod.AREA,11,new BigDecimal("10000"));
+        var waste = new BillingSnapshotStore.Rate(2,"WASTE_FEE","Waste",CalculationMethod.PER_HOUSEHOLD,12,new BigDecimal("30000"));
+        var bike = new BillingSnapshotStore.Rate(3,"MOTORBIKE_FEE","Bike",CalculationMethod.PER_VEHICLE,13,new BigDecimal("70000"));
+        when(snapshots.lockRates(any())).thenReturn(List.of(management,waste));
+        assertEquals("FEE_RATE_UNAVAILABLE",assertThrows(ConflictException.class,()->service.submit(5,0,1)).code());
+        when(snapshots.lockRates(any())).thenReturn(List.of(management,waste,bike));
+        when(snapshots.save(eq(5L),eq(1L),eq(1L),any(),anyList(),eq(1L),eq(new BigDecimal("670000"))))
+                .thenReturn(new BillingSnapshotStore.Submission(9,1,new BigDecimal("670000")));
+        service.submit(5,0,1);
+        @SuppressWarnings("unchecked") ArgumentCaptor<List<BillingSnapshotStore.Line>> lines = ArgumentCaptor.forClass(List.class);
+        verify(snapshots).save(eq(5L),eq(1L),eq(1L),any(),lines.capture(),eq(1L),eq(new BigDecimal("670000")));
+        var vehicle=lines.getValue().stream().filter(line->line.code().equals("MOTORBIKE_FEE")).findFirst().orElseThrow();
+        assertEquals(new BigDecimal("2"),vehicle.quantity());
+        assertEquals(new BigDecimal("140000"),vehicle.amount());
+        assertEquals(null,vehicle.areaM2());
+    }
+
+    @Test
     void createRejectsAnExistingActivePeriod() {
         when(periods.existsByPeriodAndStatusNot("2026-11", "CANCELLED")).thenReturn(true);
         assertEquals("BILLING_PERIOD_EXISTS", assertThrows(ConflictException.class,

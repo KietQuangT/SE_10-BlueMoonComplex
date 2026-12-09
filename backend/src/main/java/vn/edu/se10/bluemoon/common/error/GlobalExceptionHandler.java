@@ -23,8 +23,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
             ConstraintViolationException.class})
-    ProblemDetail validation(Exception exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
+    ProblemDetail validation(Exception exception, jakarta.servlet.http.HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
+        if (request.getRequestURI().matches("/api/v1/households/[^/]+/vehicles")) problem.setProperty("code", "VALIDATION");
+        return problem;
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)

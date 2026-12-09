@@ -9,12 +9,14 @@ import java.util.stream.Collectors;
 import vn.edu.se10.bluemoon.billing.persistence.CalculationMethod;
 
 /** The financial inputs that must still match an approved submission. */
-public record BillingInputs(List<Household> households, List<Rate> rates, Map<String, BigDecimal> importedAmounts) {
-    public BillingInputs(List<Household> households, List<Rate> rates) { this(households, rates, Map.of()); }
+public record BillingInputs(List<Household> households, List<Rate> rates, Map<String, BigDecimal> importedAmounts, Map<String, Long> vehicleCounts) {
+    public BillingInputs(List<Household> households, List<Rate> rates) { this(households, rates, Map.of(), Map.of()); }
+    public BillingInputs(List<Household> households, List<Rate> rates, Map<String, BigDecimal> importedAmounts) { this(households, rates, importedAmounts, Map.of()); }
     public BillingInputs {
         households = List.copyOf(households);
         rates = List.copyOf(rates);
         importedAmounts = Map.copyOf(importedAmounts);
+        vehicleCounts = Map.copyOf(vehicleCounts);
     }
 
     public record Household(long id, BigDecimal areaM2) { }
@@ -38,6 +40,6 @@ public record BillingInputs(List<Household> households, List<Rate> rates, Map<St
             if (a.feeRateId() != b.feeRateId() || a.unitPrice().compareTo(b.unitPrice()) != 0
                     || !Objects.equals(a.method(), b.method())) return false;
         }
-        return importedAmounts.equals(other.importedAmounts);
+        return importedAmounts.equals(other.importedAmounts) && vehicleCounts.equals(other.vehicleCounts);
     }
 }

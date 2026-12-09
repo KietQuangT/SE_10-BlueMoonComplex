@@ -169,7 +169,7 @@ export async function seed({ baseUrl, adminUsername, adminPassword, accountantUs
   for (const type of types) {
     if (type.calculationMethod === 'IMPORTED') continue;
     if (!rates.some((rate) => rate.feeTypeId === type.id && rate.effectiveFrom <= dates.firstDay)) {
-      const unitPrice = type.calculationMethod === 'AREA' ? '25000.00' : '15000.00';
+      const unitPrice = type.code === 'MOTORBIKE_FEE' ? '70000.00' : type.code === 'CAR_FEE' ? '1200000.00' : type.calculationMethod === 'AREA' ? '25000.00' : '15000.00';
       await accountant.request('POST', '/fee-rates', { feeTypeId: type.id, unitPrice, effectiveFrom: dates.firstDay }, `Tạo đơn giá ${type.code}`);
     }
   }
