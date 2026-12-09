@@ -27,7 +27,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☑ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
-| ☐ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
+| ☑ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
 | ☑ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
 | ☐ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☐ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
@@ -66,7 +66,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-R6 — Race đổi mật khẩu
 - [ ] V2-R7 — Vẽ lại draw.io lỗi thời
 - [x] V2-09 — Hợp đồng phí mới
-- [ ] V2-10 — Phương tiện và phí xe
+- [x] V2-10 — Phương tiện và phí xe
 - [x] V2-11 — Import điện, nước, internet
 - [ ] V2-20 — QR động
 - [ ] V2-21 — Đối soát mô phỏng
@@ -141,4 +141,16 @@ Người nhận đầu ra: Tuấn (kiểm); UI import thuộc V2-60 (Kiệt)
 Xác nhận quyết định: lời Sơn 08/12/2026 (hợp đồng, D37) và 09/12/2026 (duyệt kỳ kiểm lại tính đủ import, vòng sửa 3, tick)
 Chưa kiểm, lỗi còn lại: FR chưa vào SRS; chưa chạy thật seed-demo.mjs; chưa đo 5.000 dòng; chưa thử nâng cấp trên DB có dữ liệu; QA Codex chưa chạy lại ở 375eb25; UI hiện tại không trình được kỳ thu sau merge (chờ V2-60); chưa có văn bản của Quân (D37, V2-10 dùng V13), Tuấn, Kiệt
 Kết luận: tick theo lời Sơn, kèm các điểm chưa kiểm trên
+```
+
+```text
+Task: V2-10 (WBS 3.1.1.1) — Phương tiện và phí xe
+Commit/PR: f82a93044ef0ca6b82430b957288dd26f85b744b; nhánh hhoangsonnw/feat-v2-10 (3 commit từ 7f41878, 6d29a5c, 9d4dcb5, thêm f82a930); chưa push, chưa tạo PR
+Lệnh và kết quả: worker `./mvnw -B -ntp verify` JDK 21: 504 unit, 0 lỗi. Người điều phối `./mvnw -B -ntp -Pintegration verify` trên MySQL 8.4 dùng một lần: 504 unit, 223 integration, 0 lỗi, 0 bỏ qua, BUILD SUCCESS (cùng SHA f82a930)
+AC: ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; phí 70.000 và 1.200.000 theo loại; chốt số xe lúc trình, BILLING_INPUT_CHANGED lúc duyệt; giới hạn 2 ô tô và 3 xe máy (D38); biển số không vào log, audit, lỗi; migration V13 chỉ thêm
+QA: QA Codex gpt-6-luna ở 9d4dcb5: QA-33 đến QA-52 đều PASS (chưa chạy lại ở f82a930; phần đổi sau đó nằm trong integration của người điều phối). Review Opus: lượt 1 ĐẠT CÓ ĐIỀU KIỆN (NS-1 khóa, NS-2 assert yếu), lượt 2 trên delta ĐẠT, 0 lỗi chặn; năm ca QA yếu được đánh giá lại là thật
+Người nhận đầu ra: Quân (chủ task), Tuấn kiểm; UI xe thuộc Kiệt (V2-60)
+Xác nhận quyết định: Sơn duyệt G1 và D38 (09/12/2026), chốt Q-A (từ chối ký tự ngoài ASCII sau viết hoa) và Q-B (xe vẫn tính phí khi hộ ACTIVE) ở G2; Quân xác nhận D37 theo lời Sơn
+Chưa kiểm, lỗi còn lại: kế hoạch thực thi (EXPLAIN) và deadlock NS-1 chưa tái hiện trên code cũ (test đua chỉ chứng minh code mới không chu trình); FR chưa vào docs/SRS.md; chưa chạy thật seed-demo.mjs; chưa thử nâng cấp trên DB có dữ liệu V12; chưa có văn bản xác nhận D38 của Quân, Tuấn, Kiệt; UI xe và import chờ V2-60. Ghi chú nhỏ của review: L1 (câu đếm xe đọc households theo snapshot, đúng hiện tại), NBSP trong biển bị từ chối
+Kết luận: tick theo bằng chứng trên và quyết định của Sơn ở G2, kèm các điểm chưa kiểm
 ```
