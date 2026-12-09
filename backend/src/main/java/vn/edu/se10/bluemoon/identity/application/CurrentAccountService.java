@@ -14,4 +14,6 @@ public class CurrentAccountService {
             .map(u -> new AuthenticatedUser(u.getId(), u.getUsername(), u.getFullName(), u.getRole().getCode(), u.getHouseholdId(), u.isMustChangePassword()))
             .orElse(null);
     }
+    @Transactional(readOnly = true)
+    public boolean exists(long id) { return users.existsById(id); }
 }
