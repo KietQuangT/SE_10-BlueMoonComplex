@@ -109,6 +109,7 @@ public class BillingPeriodService {
         if (period.getRevision() != revision) throw new ConflictException("STALE_VERSION");
         rules.requireDueDateNotPast(period.getDueDate());
         var source = lockSource(period);
+        if (!source.missingImports().isEmpty()) throw new ConflictException("IMPORT_INCOMPLETE");
         long submissionId = snapshots.submissionId(id, revision);
         if (!snapshotInputs(snapshots.inputs(submissionId)).matches(source.inputs())) {
             throw new ConflictException("BILLING_INPUT_CHANGED");
