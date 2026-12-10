@@ -42,6 +42,7 @@ import vn.edu.se10.bluemoon.common.error.ConflictException;
 import vn.edu.se10.bluemoon.common.error.NotFoundException;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderService;
+import vn.edu.se10.bluemoon.payment.application.PaymentService;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotificationRequest;
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
@@ -55,6 +56,7 @@ class NotificationIT {
     @Autowired NotificationService notifications;
     @Autowired NotificationRepository repository;
     @Autowired DebtReminderService reminderService;
+    @Autowired PaymentService payments;
     @Autowired MockMvc mvc;
     @MockitoBean Clock clock;
     @MockitoSpyBean AuditService audit;
@@ -63,7 +65,12 @@ class NotificationIT {
     @BeforeEach void setup() {
         cleanReminderFixturesFromEarlierRuns();
         prefix = "ntf-" + UUID.randomUUID();
-        when(clock.instant()).thenAnswer(i -> Instant.now());
+        useClock(Instant.parse("2026-11-15T01:00:00Z"));
+    }
+
+    private void useClock(Instant instant) {
+        when(clock.instant()).thenReturn(instant);
+        doAnswer(i -> Clock.fixed(clock.instant(), i.getArgument(0))).when(clock).withZone(any());
     }
 
     private void cleanReminderFixturesFromEarlierRuns() {
@@ -72,13 +79,30 @@ class NotificationIT {
         var marks = String.join(",", java.util.Collections.nCopies(homes.size(), "?"));
         Object[] args = homes.toArray();
         var periods = jdbc.queryForList("SELECT DISTINCT period_id FROM invoices WHERE household_id IN (" + marks + ")", Long.class, args);
+        var invoices = jdbc.queryForList("SELECT id FROM invoices WHERE household_id IN (" + marks + ")", Long.class, args);
         jdbc.update("DELETE FROM notifications WHERE target_household_id IN (" + marks + ")", args);
         jdbc.update("DELETE FROM payment_household_locks WHERE household_id IN (" + marks + ")", args);
+        if (!invoices.isEmpty()) {
+            var invoiceMarks = String.join(",", java.util.Collections.nCopies(invoices.size(), "?"));
+            var receiptIds = jdbc.queryForList("SELECT id FROM payment_receipts WHERE invoice_id IN (" + invoiceMarks + ")", Long.class, invoices.toArray());
+            if (!receiptIds.isEmpty()) {
+                var receiptMarks = String.join(",", java.util.Collections.nCopies(receiptIds.size(), "?"));
+                var allocationIds = jdbc.queryForList("SELECT id FROM payment_credit_allocations WHERE invoice_id IN (" + invoiceMarks + ")", Long.class, invoices.toArray());
+                if (!allocationIds.isEmpty()) {
+                    var allocationMarks = String.join(",", java.util.Collections.nCopies(allocationIds.size(), "?"));
+                    jdbc.update("DELETE FROM payment_credit_allocation_sources WHERE allocation_id IN (" + allocationMarks + ")", allocationIds.toArray());
+                    jdbc.update("DELETE FROM payment_credit_allocations WHERE id IN (" + allocationMarks + ")", allocationIds.toArray());
+                }
+                jdbc.update("DELETE FROM payment_credit_allocation_sources WHERE receipt_id IN (" + receiptMarks + ")", receiptIds.toArray());
+                jdbc.update("DELETE FROM payment_receipts WHERE id IN (" + receiptMarks + ")", receiptIds.toArray());
+            }
+        }
         jdbc.update("DELETE FROM invoices WHERE household_id IN (" + marks + ")", args);
         if (!periods.isEmpty()) {
             var periodMarks = String.join(",", java.util.Collections.nCopies(periods.size(), "?"));
             jdbc.update("DELETE FROM billing_periods WHERE id IN (" + periodMarks + ")", periods.toArray());
         }
+        jdbc.update("DELETE FROM audit_log WHERE actor_user_id IN (SELECT id FROM users WHERE username LIKE 'reminder-it-%')");
         jdbc.update("DELETE FROM users WHERE username LIKE 'reminder-it-%'");
         jdbc.update("DELETE FROM households WHERE id IN (" + marks + ")", args);
     }
@@ -86,9 +110,35 @@ class NotificationIT {
     @AfterEach void clean() {
         var userIds = jdbc.queryForList("select id from users where username like ?", Long.class, prefix + "%");
         var householdIds = jdbc.queryForList("select id from households where household_code like ?", Long.class, prefix + "%");
+        var invoiceIds = householdIds.isEmpty() ? List.<Long>of() : jdbc.queryForList(
+                "select id from invoices where household_id in (" + String.join(",", java.util.Collections.nCopies(householdIds.size(), "?")) + ")",
+                Long.class, householdIds.toArray());
+        var periodIds = invoiceIds.isEmpty() ? List.<Long>of() : jdbc.queryForList(
+                "select distinct period_id from invoices where id in (" + String.join(",", java.util.Collections.nCopies(invoiceIds.size(), "?")) + ")",
+                Long.class, invoiceIds.toArray());
         if (!householdIds.isEmpty()) {
             var marks = String.join(",", java.util.Collections.nCopies(householdIds.size(), "?"));
             jdbc.update("delete from notifications where target_household_id in (" + marks + ")", householdIds.toArray());
+        }
+        if (!invoiceIds.isEmpty()) {
+            var marks = String.join(",", java.util.Collections.nCopies(invoiceIds.size(), "?"));
+            var allocationIds = jdbc.queryForList("select id from payment_credit_allocations where invoice_id in (" + marks + ")", Long.class, invoiceIds.toArray());
+            if (!allocationIds.isEmpty()) {
+                var allocationMarks = String.join(",", java.util.Collections.nCopies(allocationIds.size(), "?"));
+                jdbc.update("delete from payment_credit_allocation_sources where allocation_id in (" + allocationMarks + ")", allocationIds.toArray());
+                jdbc.update("delete from payment_credit_allocations where id in (" + allocationMarks + ")", allocationIds.toArray());
+            }
+            var receiptIds = jdbc.queryForList("select id from payment_receipts where invoice_id in (" + marks + ")", Long.class, invoiceIds.toArray());
+            if (!receiptIds.isEmpty()) {
+                var receiptMarks = String.join(",", java.util.Collections.nCopies(receiptIds.size(), "?"));
+                jdbc.update("delete from payment_credit_allocation_sources where receipt_id in (" + receiptMarks + ")", receiptIds.toArray());
+                jdbc.update("delete from payment_receipts where id in (" + receiptMarks + ")", receiptIds.toArray());
+            }
+            jdbc.update("delete from invoices where id in (" + marks + ")", invoiceIds.toArray());
+        }
+        if (!periodIds.isEmpty()) {
+            var marks = String.join(",", java.util.Collections.nCopies(periodIds.size(), "?"));
+            jdbc.update("delete from billing_periods where id in (" + marks + ")", periodIds.toArray());
         }
         if (!userIds.isEmpty()) {
             var marks = String.join(",", java.util.Collections.nCopies(userIds.size(), "?"));
@@ -216,9 +266,12 @@ class NotificationIT {
     }
 
     @Test void qa32_residentSeesUnpersistedArchiveStateAndCanFilterBothLists() throws Exception {
+        useClock(Instant.parse("2026-11-15T01:00:00Z"));
         long home = household(prefix + "-qa32-home", "ACTIVE"), resident = user(prefix + "-qa32-resident", "RESIDENT", home);
-        var reminder = notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
-                LocalDate.of(2026, 11, 10), "qa32 reminder");
+        long accountant = user(prefix + "-qa32-accountant", "ACCOUNTANT", null);
+        long invoice = invoice(accountant, home, new BigDecimal("1000000"), LocalDate.of(2026, 11, 10));
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 15));
+        payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
 
         var all = mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(resident, "RESIDENT", home))))
                 .andExpect(status().isOk()).andReturn();
@@ -226,25 +279,68 @@ class NotificationIT {
                 .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
         var active = mvc.perform(get("/api/v1/resident/notifications").param("archived", "false")
                 .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
-        assertTrue(all.getResponse().getContentAsString().contains("qa32 reminder"));
-        assertTrue(archived.getResponse().getContentAsString().contains("qa32 reminder"));
-        assertFalse(active.getResponse().getContentAsString().contains("qa32 reminder"));
-        assertTrue(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE id=?", java.sql.Timestamp.class, reminder.getId()) == null);
+        assertTrue(all.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        assertTrue(archived.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        assertFalse(active.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        assertNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, home));
     }
 
-    @Test void qa33_jobWritesArchiveTimestampForAHouseholdWithNoOverdueDebt() {
-        long home = household(prefix + "-qa33-home", "ACTIVE");
-        var reminder = notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
-                LocalDate.of(2026, 11, 10), "qa33 reminder");
+    @Test void qa33_archivedReminderStaysArchivedAfterReceiptIsVoided() throws Exception {
+        useClock(Instant.parse("2026-11-15T01:00:00Z"));
+        long home = household(prefix + "-qa33-home", "ACTIVE"), accountant = user(prefix + "-qa33-accountant", "ACCOUNTANT", null);
+        long resident = user(prefix + "-qa33-resident", "RESIDENT", home);
+        long invoice = invoice(accountant, home, new BigDecimal("1000000"), LocalDate.of(2026, 11, 10));
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 15));
+        var receipt = payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
 
         reminderService.processHousehold(home, LocalDate.of(2026, 11, 16));
+        assertNotNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, home));
+        payments.voidReceipt(receipt.receiptId(), "QA-33 void", UUID.randomUUID().toString(), accountant);
 
-        assertNotNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE id=?", java.sql.Timestamp.class, reminder.getId()));
+        var archived = mvc.perform(get("/api/v1/resident/notifications").param("archived", "true")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        assertTrue(archived.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        assertNotNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, home));
+    }
+
+    @Test void qa34_currentDebtDoesNotKeepReminderActiveAfterOverdueInvoiceIsPaid() throws Exception {
+        useClock(Instant.parse("2026-11-15T01:00:00Z"));
+        long home = household(prefix + "-qa34-home", "ACTIVE"), resident = user(prefix + "-qa34-resident", "RESIDENT", home);
+        long accountant = user(prefix + "-qa34-accountant", "ACCOUNTANT", null);
+        long overdue = invoice(accountant, home, new BigDecimal("1000000"), LocalDate.of(2026, 11, 10));
+        invoice(accountant, home, new BigDecimal("500000"), LocalDate.of(2026, 12, 10));
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 15));
+        payments.receipt(overdue, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        var archived = mvc.perform(get("/api/v1/resident/notifications").param("archived", "true")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        assertTrue(archived.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        assertNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, home));
+    }
+
+    @Test void qa35_partialOverduePaymentKeepsReminderActiveAfterResidentViewAndJob() throws Exception {
+        useClock(Instant.parse("2026-11-15T01:00:00Z"));
+        long home = household(prefix + "-qa35-home", "ACTIVE"), resident = user(prefix + "-qa35-resident", "RESIDENT", home);
+        long accountant = user(prefix + "-qa35-accountant", "ACCOUNTANT", null);
+        long invoice = invoice(accountant, home, new BigDecimal("1000000"), LocalDate.of(2026, 11, 10));
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 15));
+        payments.receipt(invoice, new BigDecimal("400000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        var active = mvc.perform(get("/api/v1/resident/notifications").param("archived", "false")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        assertTrue(active.getResponse().getContentAsString().contains("Nhắc nợ phí"));
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 15));
+        assertNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, home));
+        assertTrue(mvc.perform(get("/api/v1/resident/notifications").param("archived", "false")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString().contains("Nhắc nợ phí"));
     }
 
     @Test void qa36_residentArchiveFilterPaginatesMixedRowsAndRejectsUnknownValue() throws Exception {
         long home = household(prefix + "-qa36-home", "ACTIVE"), resident = user(prefix + "-qa36-resident", "RESIDENT", home), admin = user(prefix + "-qa36-admin", "ADMIN", null);
-        for (int day = 1; day <= 25; day++) notifications.createReminder(home, LocalDate.of(2026, 11, day), new BigDecimal("1000000"), BigDecimal.ZERO,
+        long invoice = invoice(admin, home, new BigDecimal("1000000"), LocalDate.of(2026, 11, 10));
+        payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), admin);
+        for (int day = 1; day <= 24; day++) notifications.createReminder(home, LocalDate.of(2026, 11, day), new BigDecimal("1000000"), BigDecimal.ZERO,
                 LocalDate.of(2026, 10, 1), "qa36 reminder " + day);
         send(admin, "HOUSEHOLD", home, null, "qa36 manual", "manual", false);
 
@@ -253,8 +349,9 @@ class NotificationIT {
         var active = mvc.perform(get("/api/v1/resident/notifications").param("archived", "false").param("size", "10")
                 .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
         var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
-        assertEquals(25, mapper.readTree(archived.getResponse().getContentAsString()).path("totalElements").asInt());
+        assertEquals(24, mapper.readTree(archived.getResponse().getContentAsString()).path("totalElements").asInt());
         assertEquals(1, mapper.readTree(active.getResponse().getContentAsString()).path("totalElements").asInt());
+        assertTrue(active.getResponse().getContentAsString().contains("qa36 manual"));
         mvc.perform(get("/api/v1/resident/notifications").param("archived", "abc")
                 .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isBadRequest());
     }
@@ -471,6 +568,14 @@ class NotificationIT {
     private long user(String username, String role, Long householdId) {
         jdbc.update("insert into users(role_id,username,password_hash,full_name,status,household_id,created_at,updated_at) values((select id from roles where code=?),?,'test','Test','ACTIVE',?,now(6),now(6))", role, username, householdId);
         return jdbc.queryForObject("select id from users where username=?", Long.class, username);
+    }
+    private long invoice(long actor, long household, BigDecimal total, LocalDate dueDate) {
+        int year = 2100 + Math.floorMod(UUID.randomUUID().hashCode(), 7800);
+        String period = String.format("%04d-%02d", year, 1 + Math.floorMod(UUID.randomUUID().hashCode(), 12));
+        jdbc.update("INSERT INTO billing_periods(period,due_date,status,version,revision,receipt_count,created_by,created_at,issued_by,issued_at) VALUES(?,?,'ISSUED',0,1,0,?,NOW(6),?,'2026-11-01 00:00:00')", period, dueDate, actor, actor);
+        long periodId = jdbc.queryForObject("SELECT id FROM billing_periods WHERE period=?", Long.class, period);
+        jdbc.update("INSERT INTO invoices(period_id,household_id,household_code,apartment_code,due_date,total,status,issued_at) VALUES(?,?,'QA','QA',?,?, 'ISSUED','2026-11-01 00:00:00')", periodId, household, dueDate, total);
+        return jdbc.queryForObject("SELECT id FROM invoices WHERE period_id=?", Long.class, periodId);
     }
     private Set<Long> ids(long userId, long householdId) {
         return notifications.resident(new AuthenticatedUser(userId, "test", "Test", "RESIDENT", householdId, false), 0, 100)
