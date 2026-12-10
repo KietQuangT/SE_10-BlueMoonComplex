@@ -199,7 +199,8 @@ Commit: code 41fd579; test QA 3a33703
 Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần):
   - `-Pintegration verify`, user DB như CI: 533 unit, 319 integration, 0 failure/error, 3 skip (PaymentConfirmationIT.qa26, DebtReminderIT.qa01/qa02: user thiếu CREATE DATABASE).
   - `-Pintegration -Dit.test=PaymentConfirmationIT verify`, user có quyền trên qa_*: 28/28, 0 skip (gồm nâng V16 có dữ liệu lên V17).
-AC: mỗi hóa đơn một phiếu trong một transaction, 401/403, gửi lặp và đồng thời không trừ nợ hai lần, STALE, đua với thu tiền mặt không deadlock, báo cáo tiền mặt không gồm QR_SIM: qa01–qa27 trong PaymentConfirmationIT.
+AC: mỗi hóa đơn một phiếu trong một transaction, 401/403, gửi lặp và đồng thời không trừ nợ hai lần, STALE, đua với thu tiền mặt không deadlock, báo cáo tiền mặt không gồm QR_SIM: qa01–qa26 trong PaymentConfirmationIT; phạm vi migration/frontend (QA-27) verifier kiểm bằng git diff.
+Sau tick: c2534a9 bỏ test qa27 (chạy git diff trong test, CI checkout nông không có commit nền); số integration ở trên đo trước khi bỏ.
 Đầu ra giao cho: Quân, Tuấn, V2-22 (Sơn), V2-23 (Kiệt)
 Quyết định đã xác nhận: D31, D40, D44.
 Chưa đạt, chưa kiểm: hợp đồng đòi cả bộ 0 skip, thực tế 3 skip (Sơn đồng ý tick ngày 10/12/2026); cả bộ đỏ 6 failure và 4 error khi user DB có quyền tạo schema, kể cả không có test V2-21 (nghi do DebtReminderIT.qa01/qa02, chưa sửa); ca đua mới chạy, chưa đo lặp; chưa có UI cho kế toán xác nhận/từ chối.
