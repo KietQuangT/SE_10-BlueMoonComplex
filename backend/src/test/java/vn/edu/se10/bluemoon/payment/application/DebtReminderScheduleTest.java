@@ -1,28 +1,32 @@
 package vn.edu.se10.bluemoon.payment.application;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Scheduled;
 import jakarta.validation.Validation;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.MapPropertySource;
 import java.util.Map;
 
 class DebtReminderScheduleTest {
     @Test void qa28_rejectsInvalidThresholdsAndAcceptsMinimumValues() {
-        var invalid = new ReminderProperties();
-        invalid.setRepeatDays(6);
-        invalid.setOverdueDays(0);
-        var valid = new ReminderProperties();
-        valid.setRepeatDays(7);
-        valid.setOverdueDays(1);
-        try (var factory = Validation.buildDefaultValidatorFactory()) {
-            assertEquals(2, factory.getValidator().validate(invalid).size());
-            assertEquals(0, factory.getValidator().validate(valid).size());
-        }
+        var runner = new ApplicationContextRunner().withUserConfiguration(ReminderPropertiesContext.class);
+        runner.withPropertyValues("app.reminder.repeat-days=6").run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.reminder.overdue-days=0").run(context -> assertNotNull(context.getStartupFailure()));
+        runner.withPropertyValues("app.reminder.repeat-days=7").run(context -> {
+            assertNull(context.getStartupFailure());
+            assertEquals(7, context.getBean(ReminderProperties.class).getRepeatDays());
+        });
     }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(ReminderProperties.class)
+    static class ReminderPropertiesContext { }
 
     @Test void qa29_schedulerRunsAtEightVietnamTimeAndRestoreProfileDisablesIt() throws Exception {
         Scheduled schedule = DebtReminderScheduler.class.getMethod("run").getAnnotation(Scheduled.class);

@@ -1,6 +1,8 @@
 package vn.edu.se10.bluemoon.payment;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -12,14 +14,30 @@ import java.util.TimeZone;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.sql.Connection;
+import java.sql.Statement;
+import javax.sql.DataSource;
+import com.zaxxer.hikari.HikariDataSource;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderService;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderScheduler;
@@ -28,17 +46,21 @@ import vn.edu.se10.bluemoon.payment.application.PaymentService;
 import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
+import vn.edu.se10.bluemoon.BlueMoonApplication;
 
 @SpringBootTest
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class DebtReminderIT {
     @Autowired JdbcTemplate jdbc;
+    @Autowired DataSource dataSource;
     @Autowired DebtReminderService reminders;
     @Autowired PaymentService payments;
     @Autowired PaymentRequestService paymentRequests;
     @Autowired DebtReminderScheduler scheduler;
     @Autowired ReminderProperties properties;
-    @Autowired NotificationService notifications;
+    @Autowired PlatformTransactionManager transactionManager;
+    @MockitoSpyBean NotificationService notifications;
     @MockitoBean Clock clock;
     private final Instant now = Instant.parse("2026-11-15T01:00:00Z");
 
@@ -50,8 +72,62 @@ class DebtReminderIT {
     }
 
     @Test void qa01_v16MigrationIsAppliedAndApplicationSchemaValidationStarts() {
-        assertEquals("16", jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
-        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='notifications' AND column_name='reminder_date'", Integer.class));
+        String schema = "qa_v231_empty_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            Flyway migration = migration(schema, null);
+            migration.migrate();
+            try (Connection connection = dataSource.getConnection()) {
+                connection.setCatalog(schema);
+                assertEquals("16", new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
+                        .queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
+            }
+            startApplicationWithSchema(schema);
+        } catch (Exception e) {
+            if (e instanceof org.opentest4j.TestAbortedException aborted) throw aborted;
+            if (schemaPermissionDenied(e)) Assumptions.abort("BLOCKED QA-01: MySQL lacks CREATE DATABASE privilege: " + rootCause(e).getMessage());
+            throw new AssertionError("empty-schema migration or ddl-auto=validate startup failed", e);
+        } finally {
+            dropSchema(schema);
+        }
+    }
+
+    @Test void qa02_migrationPreservesManualNotificationsFromV15() {
+        String schema = "qa_v231_v15_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            Flyway toV15 = migration(schema, MigrationVersion.fromVersion("15"));
+            toV15.migrate();
+            String username = "qa-v15-" + UUID.randomUUID();
+            long userId;
+            try (Connection connection = dataSource.getConnection()) {
+                connection.setCatalog(schema);
+                var sql = new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true));
+                sql.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ADMIN'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", username);
+                userId = sql.queryForObject("SELECT id FROM users WHERE username=?", Long.class, username);
+                sql.update("INSERT INTO notifications(title,body,urgent,target_type,target_household_id,target_user_id,idempotency_key,request_fingerprint,created_by,created_at) VALUES('old manual','body',false,'ALL',NULL,NULL,?, ?, ?, NOW(6))",
+                        UUID.randomUUID().toString(), "f".repeat(64), userId);
+            }
+            migration(schema, null).migrate();
+            try (Connection connection = dataSource.getConnection()) {
+                connection.setCatalog(schema);
+                var sql = new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true));
+                var row = sql.queryForMap("SELECT title, body, created_by, idempotency_key, reminder_date, reminder_debt, reminder_credit, reminder_due_date, reminder_archived_at FROM notifications");
+                assertEquals("old manual", row.get("title"));
+                assertEquals("body", row.get("body"));
+                assertEquals(userId, ((Number) row.get("created_by")).longValue());
+                assertNotNull(row.get("idempotency_key"));
+                assertNull(row.get("reminder_date"));
+                assertNull(row.get("reminder_debt"));
+                assertNull(row.get("reminder_credit"));
+                assertNull(row.get("reminder_due_date"));
+                assertNull(row.get("reminder_archived_at"));
+            }
+        } catch (Exception e) {
+            if (e instanceof org.opentest4j.TestAbortedException aborted) throw aborted;
+            if (schemaPermissionDenied(e)) Assumptions.abort("BLOCKED QA-02: MySQL lacks CREATE DATABASE privilege: " + rootCause(e).getMessage());
+            throw new AssertionError("V15 migration preservation check failed", e);
+        } finally {
+            dropSchema(schema);
+        }
     }
 
     @Test void qa03_databaseRejectsInvalidReminderSourceRows() {
@@ -78,7 +154,7 @@ class DebtReminderIT {
         var reminder = jdbc.queryForMap("SELECT title, body, urgent, reminder_debt, reminder_credit, reminder_due_date, created_by, idempotency_key FROM notifications WHERE target_household_id=?", household);
         assertEquals("Nhắc nợ phí", reminder.get("title"));
         assertEquals("Còn nợ 1.500.000 VND, trong đó quá hạn 1.500.000 VND. Hạn nộp sớm nhất: 10/11/2026.", reminder.get("body"));
-        assertEquals(1, ((Number) reminder.get("urgent")).intValue());
+        assertEquals(Boolean.TRUE, reminder.get("urgent"));
         assertEquals(0, ((BigDecimal) reminder.get("reminder_credit")).compareTo(BigDecimal.ZERO));
         assertNull(reminder.get("created_by"));
         assertNull(reminder.get("idempotency_key"));
@@ -219,6 +295,41 @@ class DebtReminderIT {
         }
     }
 
+    @Test @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void qa12_jobWaitsForPaymentLockAndReadsCommittedReceipt() throws Exception {
+        long accountant = user(), household = household();
+        long invoice = invoice(accountant, household, new BigDecimal("1000000"));
+        var locked = new CountDownLatch(1);
+        var allowReceipt = new CountDownLatch(1);
+        var jobStarted = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var payment = pool.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
+                jdbc.update("INSERT INTO payment_household_locks (household_id) VALUES (?) ON DUPLICATE KEY UPDATE household_id=payment_household_locks.household_id", household);
+                jdbc.queryForObject("SELECT household_id FROM payment_household_locks WHERE household_id=? FOR UPDATE", Long.class, household);
+                locked.countDown();
+                try {
+                    if (!allowReceipt.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("receipt test timed out");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+                payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+                return null;
+            }));
+            assertTrue(locked.await(5, TimeUnit.SECONDS));
+            var job = pool.submit(() -> { jobStarted.countDown(); reminders.processHousehold(household, LocalDate.of(2026, 11, 15)); });
+            assertTrue(jobStarted.await(5, TimeUnit.SECONDS));
+            Thread.sleep(100);
+            assertFalse(job.isDone());
+            allowReceipt.countDown();
+            payment.get(10, TimeUnit.SECONDS);
+            job.get(10, TimeUnit.SECONDS);
+        } finally {
+            allowReceipt.countDown();
+        }
+        assertEquals(0, reminderCount(household));
+    }
+
     @Test void qa13_paidCancelledAndUnissuedInvoicesDoNotTriggerReminders() {
         long accountant = user();
         long paidHousehold = household(), cancelledHousehold = household(), draftHousehold = household();
@@ -271,6 +382,43 @@ class DebtReminderIT {
         assertTrue(row.get("body").toString().contains("trong đó quá hạn 1.000.000 VND"));
     }
 
+    @Test void qa17_creditAtOrAboveTotalDebtSuppressesReminder() {
+        long accountant = user();
+        long h = household(), k = household();
+        long hCreditSource = invoice(accountant, h, new BigDecimal("1000000"), LocalDate.of(2026, 12, 10));
+        long hDebt = invoice(accountant, h, new BigDecimal("1000000"));
+        payments.receipt(hCreditSource, new BigDecimal("2000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+        long kCreditSource = invoice(accountant, k, new BigDecimal("1000000"), LocalDate.of(2026, 12, 10));
+        long kDebt = invoice(accountant, k, new BigDecimal("1200000"));
+        payments.receipt(kCreditSource, new BigDecimal("2200000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        reminders.processHousehold(h, LocalDate.of(2026, 11, 15));
+        reminders.processHousehold(k, LocalDate.of(2026, 11, 15));
+
+        assertEquals(new BigDecimal("1000000"), payments.credit(h));
+        assertEquals(new BigDecimal("1200000"), payments.credit(k));
+        assertEquals(0, reminderCount(h) + reminderCount(k));
+    }
+
+    @Test void qa18_positiveCreditBelowTotalDebtSendsWithoutQr() {
+        long accountant = user(), household = household();
+        long creditSource = invoice(accountant, household, new BigDecimal("1000000"), LocalDate.of(2026, 12, 10));
+        invoice(accountant, household, new BigDecimal("1000000"));
+        invoice(accountant, household, new BigDecimal("500000"), LocalDate.of(2026, 12, 10));
+        payments.receipt(creditSource, new BigDecimal("2200000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        var row = jdbc.queryForMap("SELECT reminder_debt, reminder_credit, body FROM notifications WHERE target_household_id=?", household);
+        assertEquals(new BigDecimal("1500000"), row.get("reminder_debt"));
+        assertEquals(new BigDecimal("1200000"), row.get("reminder_credit"));
+        assertTrue(row.get("body").toString().contains("Còn nợ 1.500.000 VND"));
+        assertTrue(row.get("body").toString().contains("Số dư nộp thừa: 1.200.000 VND"));
+        long resident = residentUser(household);
+        var actor = new AuthenticatedUser(resident, "resident", "Resident", "RESIDENT", household, false);
+        assertFalse(notifications.resident(actor, 0, 20, false).content().getFirst().reminder().qrAvailable());
+    }
+
     @Test void qa24_inactiveHouseholdWithOverdueDebtIsReminded() {
         long accountant = user(), household = inactiveHousehold();
         invoice(accountant, household, new BigDecimal("1000000"));
@@ -301,6 +449,23 @@ class DebtReminderIT {
         assertEquals(1, reminderCount(household));
     }
 
+    @Test void qa27_schedulerContinuesAfterOneHouseholdWriteFails(CapturedOutput output) {
+        long accountant = user(), failedHousehold = household(), nextHousehold = household();
+        invoice(accountant, failedHousehold, new BigDecimal("1000000"));
+        invoice(accountant, nextHousehold, new BigDecimal("1000000"));
+        doAnswer(invocation -> {
+            if (invocation.getArgument(0, Long.class) == failedHousehold) throw new IllegalStateException("sensitive body 1000000");
+            return invocation.callRealMethod();
+        }).when(notifications).createReminder(anyLong(), any(), any(), any(), any(), anyString());
+
+        scheduler.run();
+
+        assertEquals(0, reminderCount(failedHousehold));
+        assertEquals(1, reminderCount(nextHousehold));
+        assertTrue(output.getOut().contains("householdId=" + failedHousehold + " exception=IllegalStateException"));
+        assertFalse(output.getOut().contains("sensitive body 1000000"));
+    }
+
     @Test void qa23_reminderCreateAndArchiveDoNotWriteAuditRows() {
         long accountant = user(), household = household();
         long invoice = invoice(accountant, household, new BigDecimal("1000000"));
@@ -321,6 +486,12 @@ class DebtReminderIT {
         String username = "reminder-it-" + UUID.randomUUID();
         jdbc.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ACCOUNTANT'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", username);
         return jdbc.queryForObject("SELECT id FROM users WHERE username=?", Long.class, username);
+    }
+
+    private long residentUser(long household) {
+        long resident = user();
+        jdbc.update("UPDATE users SET role_id=(SELECT id FROM roles WHERE code='RESIDENT'), household_id=? WHERE id=?", household, resident);
+        return resident;
     }
 
     private long household() {
@@ -352,5 +523,60 @@ class DebtReminderIT {
         long periodId = jdbc.queryForObject("SELECT id FROM billing_periods WHERE period=?", Long.class, period);
         jdbc.update("INSERT INTO invoices (period_id, household_id, household_code, apartment_code, due_date, total, status, issued_at) VALUES (?, ?, 'TEST', 'TEST', ?, ?, 'ISSUED', '2026-11-01 00:00:00')", periodId, household, dueDate, total);
         return jdbc.queryForObject("SELECT id FROM invoices WHERE period_id=?", Long.class, periodId);
+    }
+
+    private Flyway migration(String schema, MigrationVersion target) {
+        var configuration = Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
+                .createSchemas(true).locations("classpath:db/migration");
+        if (target != null) configuration.target(target);
+        return configuration.load();
+    }
+
+    private void startApplicationWithSchema(String schema) throws Exception {
+        String url;
+        try (Connection connection = dataSource.getConnection()) {
+            String catalog = connection.getCatalog();
+            url = connection.getMetaData().getURL().replace("/" + catalog + "?", "/" + schema + "?");
+        }
+        HikariDataSource hikari = dataSource.unwrap(HikariDataSource.class);
+        try (var context = new SpringApplicationBuilder(BlueMoonApplication.class).web(WebApplicationType.NONE).run(
+                "--spring.datasource.url=" + url,
+                "--spring.datasource.username=" + hikari.getUsername(),
+                "--spring.datasource.password=" + hikari.getPassword(),
+                "--spring.flyway.schemas=" + schema,
+                "--spring.flyway.default-schema=" + schema,
+                "--spring.flyway.create-schemas=true",
+                "--spring.jpa.hibernate.ddl-auto=validate",
+                "--spring.main.web-application-type=none",
+                "--spring.session.jdbc.initialize-schema=never",
+                "--spring.sql.init.mode=never",
+                "--app.reminder.enabled=false",
+                "--logging.level.root=ERROR")) {
+            assertNotNull(context.getBean(DataSource.class));
+        }
+    }
+
+    private void dropSchema(String schema) {
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("DROP DATABASE IF EXISTS " + schema);
+        } catch (Exception e) {
+            if (schemaPermissionDenied(e)) return;
+            throw new AssertionError("temporary QA schema cleanup failed", e);
+        }
+    }
+
+    private boolean schemaPermissionDenied(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof java.sql.SQLException sql && (sql.getErrorCode() == 1044 || sql.getErrorCode() == 1045 || sql.getErrorCode() == 1142)) return true;
+            if (cause.getMessage() != null && cause.getMessage().toLowerCase().contains("access denied")
+                    && cause.getMessage().toLowerCase().contains("database")) return true;
+        }
+        return false;
+    }
+
+    private Throwable rootCause(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null) cause = cause.getCause();
+        return cause;
     }
 }
