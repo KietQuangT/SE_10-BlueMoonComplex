@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -183,6 +186,22 @@ class DebtReminderIT {
         reminders.processHousehold(household, today);
 
         assertEquals(1, reminderCount(household));
+    }
+
+    @Test @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void qa11_twoConcurrentJobCallsCreateOneReminderForEachHousehold() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (int run = 0; run < 20; run++) {
+                long accountant = user(), household = household();
+                invoice(accountant, household, new BigDecimal("1000000"));
+                var barrier = new CyclicBarrier(2);
+                var first = pool.submit(() -> { barrier.await(); reminders.processHousehold(household, LocalDate.of(2026, 11, 15)); return null; });
+                var second = pool.submit(() -> { barrier.await(); reminders.processHousehold(household, LocalDate.of(2026, 11, 15)); return null; });
+                first.get(10, TimeUnit.SECONDS);
+                second.get(10, TimeUnit.SECONDS);
+                assertEquals(1, reminderCount(household));
+            }
+        }
     }
 
     @Test void qa14_partialReceiptLeavesOnlyRemainingDebtInReminder() {
