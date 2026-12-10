@@ -24,6 +24,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,12 +64,40 @@ class DebtReminderIT {
     @MockitoSpyBean NotificationService notifications;
     @MockitoBean Clock clock;
     private final Instant now = Instant.parse("2026-11-15T01:00:00Z");
+    private Long nonTransactionalHousehold;
+    private Long nonTransactionalAccountant;
+    private Long nonTransactionalInvoice;
 
     @BeforeEach void fixedClock() {
         properties.setOverdueDays(5);
         properties.setRepeatDays(30);
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> Clock.fixed(now, i.getArgument(0)));
+    }
+
+    @AfterEach void cleanReminderFixtures() {
+        if (nonTransactionalHousehold == null) return;
+        jdbc.update("DELETE FROM notifications WHERE target_household_id=?", nonTransactionalHousehold);
+        jdbc.update("DELETE FROM payment_household_locks WHERE household_id=?", nonTransactionalHousehold);
+        var allocationIds = jdbc.queryForList("SELECT id FROM payment_credit_allocations WHERE invoice_id=?", Long.class, nonTransactionalInvoice);
+        var receiptIds = jdbc.queryForList("SELECT id FROM payment_receipts WHERE invoice_id=?", Long.class, nonTransactionalInvoice);
+        for (Long allocationId : allocationIds) {
+            jdbc.update("DELETE FROM payment_credit_allocation_sources WHERE allocation_id=?", allocationId);
+            jdbc.update("DELETE FROM payment_credit_allocations WHERE id=?", allocationId);
+        }
+        for (Long receiptId : receiptIds) {
+            jdbc.update("DELETE FROM payment_credit_allocation_sources WHERE receipt_id=?", receiptId);
+            jdbc.update("DELETE FROM payment_receipts WHERE id=?", receiptId);
+        }
+        long periodId = jdbc.queryForObject("SELECT period_id FROM invoices WHERE id=?", Long.class, nonTransactionalInvoice);
+        jdbc.update("DELETE FROM invoices WHERE id=?", nonTransactionalInvoice);
+        jdbc.update("DELETE FROM billing_periods WHERE id=?", periodId);
+        jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?", nonTransactionalAccountant);
+        jdbc.update("DELETE FROM users WHERE id=?", nonTransactionalAccountant);
+        jdbc.update("DELETE FROM households WHERE id=?", nonTransactionalHousehold);
+        nonTransactionalHousehold = null;
+        nonTransactionalAccountant = null;
+        nonTransactionalInvoice = null;
     }
 
     @Test void qa01_v16MigrationIsAppliedAndApplicationSchemaValidationStarts() {
@@ -256,6 +285,11 @@ class DebtReminderIT {
             var dates = jdbc.queryForMap("SELECT CAST(reminder_date AS CHAR) AS reminder_date, CAST(reminder_due_date AS CHAR) AS due_date FROM notifications WHERE target_household_id=?", household);
             assertEquals("2026-11-15", dates.get("reminder_date"));
             assertEquals("2026-11-10", dates.get("due_date"));
+            assertEquals(LocalDate.of(2026, 11, 15), notifications.latestReminderDate(household));
+            long resident = residentUser(household);
+            var actor = new AuthenticatedUser(resident, "resident", "Resident", "RESIDENT", household, false);
+            var response = notifications.resident(actor, 0, 20, false);
+            assertEquals("2026-11-10", response.content().getFirst().reminder().dueDate());
         } finally {
             TimeZone.setDefault(previous);
         }
@@ -297,8 +331,12 @@ class DebtReminderIT {
 
     @Test @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
     void qa12_jobWaitsForPaymentLockAndReadsCommittedReceipt() throws Exception {
-        long accountant = user(), household = household();
+        long accountant = user();
+        nonTransactionalAccountant = accountant;
+        long household = household();
+        nonTransactionalHousehold = household;
         long invoice = invoice(accountant, household, new BigDecimal("1000000"));
+        nonTransactionalInvoice = invoice;
         var locked = new CountDownLatch(1);
         var allowReceipt = new CountDownLatch(1);
         var jobStarted = new CountDownLatch(1);
