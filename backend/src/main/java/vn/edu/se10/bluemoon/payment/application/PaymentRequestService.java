@@ -145,12 +145,18 @@ public class PaymentRequestService {
             List<Item> savedItems = items(id);
             var invoices = savedItems.stream().map(i -> billing.paymentDebtInvoice(i.invoiceId())).sorted(java.util.Comparator.comparingLong(PaymentInvoiceAccess.PaymentDebtInvoice::periodId)).toList();
             var locked = new java.util.ArrayList<PaymentInvoiceAccess.Invoice>();
-            try { for (var inv : invoices) locked.add(billing.lockIssued(inv.id())); }
-            catch (vn.edu.se10.bluemoon.common.error.ConflictException ex) { if ("INVALID_STATE".equals(ex.code())) throw new ConflictException("STALE"); throw ex; }
+            boolean invalidInvoiceState = false;
+            for (var inv : invoices) {
+                try { locked.add(billing.lockIssued(inv.id())); }
+                catch (ConflictException ex) {
+                    if (!"INVALID_STATE".equals(ex.code())) throw ex;
+                    invalidInvoiceState = true;
+                }
+            }
             payments.lockHousehold(initial.householdId());
             RequestRow request = jdbc.query("SELECT pr.*,h.household_code FROM payment_requests pr JOIN households h ON h.id=pr.household_id WHERE pr.id=? FOR UPDATE", this::mapRequest, id).stream().findFirst().orElseThrow(() -> new NotFoundException("PAYMENT_REQUEST_NOT_FOUND"));
             if (!"PENDING".equals(request.status()) || !clock.instant().isBefore(request.expiresAt().toInstant())) throw new ConflictException("PAYMENT_REQUEST_NOT_PENDING");
-            if (isStale(request, savedItems)) throw new ConflictException("STALE");
+            if (invalidInvoiceState || isStale(request, savedItems)) throw new ConflictException("STALE");
             var receipts = new java.util.ArrayList<ReceiptResult>();
             LocalDate paidOn = LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
             for (var invoice : locked) {
