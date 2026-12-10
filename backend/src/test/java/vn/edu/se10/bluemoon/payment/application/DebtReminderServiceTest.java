@@ -21,9 +21,9 @@ class DebtReminderServiceTest {
         var properties = new ReminderProperties();
         var service = new DebtReminderService(payments, billing, notifications, properties,
                 Clock.fixed(Instant.parse("2026-11-15T01:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
-        var oldDebt = new PaymentInvoiceAccess.PaymentDebtInvoice(1, 8, "2026-10", LocalDate.of(2026, 11, 10),
+        var oldDebt = new PaymentInvoiceAccess.PaymentDebtInvoice(1, 8, 10, "2026-10", LocalDate.of(2026, 11, 10),
                 "ISSUED", "ISSUED", new BigDecimal("100"), new BigDecimal("100"));
-        var currentDebt = new PaymentInvoiceAccess.PaymentDebtInvoice(2, 8, "2026-11", LocalDate.of(2026, 11, 15),
+        var currentDebt = new PaymentInvoiceAccess.PaymentDebtInvoice(2, 8, 11, "2026-11", LocalDate.of(2026, 11, 15),
                 "ISSUED", "ISSUED", new BigDecimal("50"), new BigDecimal("50"));
         when(billing.paymentDebts(8)).thenReturn(List.of(oldDebt, currentDebt));
         when(payments.credit(8)).thenReturn(new BigDecimal("25"));
@@ -43,7 +43,7 @@ class DebtReminderServiceTest {
         var billing = mock(PaymentInvoiceAccess.class);
         var notifications = mock(NotificationService.class);
         var service = new DebtReminderService(payments, billing, notifications, new ReminderProperties(), Clock.systemUTC());
-        when(billing.paymentDebts(9)).thenReturn(List.of(new PaymentInvoiceAccess.PaymentDebtInvoice(3, 9, "2026-11",
+        when(billing.paymentDebts(9)).thenReturn(List.of(new PaymentInvoiceAccess.PaymentDebtInvoice(3, 9, 12, "2026-11",
                 LocalDate.of(2026, 11, 11), "ISSUED", "ISSUED", new BigDecimal("50"), new BigDecimal("50"))));
 
         service.processHousehold(9, LocalDate.of(2026, 11, 15));

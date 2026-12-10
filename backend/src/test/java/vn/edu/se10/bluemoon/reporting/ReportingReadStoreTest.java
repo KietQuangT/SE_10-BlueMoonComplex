@@ -123,6 +123,19 @@ class ReportingReadStoreTest {
     }
 
     @Test
+    void cashReceipts_queriesOnlyCashMethods() {
+        when(jdbc.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class))).thenReturn(0L);
+        when(jdbc.query(anyString(), any(SqlParameterSource.class), any(RowMapper.class))).thenReturn(List.of());
+        new CashReceiptsReportReadStore(jdbc).load(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), now);
+        var countSql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForObject(countSql.capture(), any(SqlParameterSource.class), eq(Long.class));
+        var rowsSql = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(jdbc).query(rowsSql.capture(), any(SqlParameterSource.class), any(RowMapper.class));
+        assertTrue(countSql.getValue().contains("r.method = 'CASH'"));
+        assertTrue(rowsSql.getValue().contains("r.method = 'CASH'"));
+    }
+
+    @Test
     void cashReceipts_invariantViolation_sumMismatch_throwsIllegalStateException() {
         when(jdbc.queryForObject(anyString(), any(SqlParameterSource.class), eq(Long.class)))
             .thenReturn(1L);

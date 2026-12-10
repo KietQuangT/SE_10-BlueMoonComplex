@@ -9,6 +9,7 @@ public record ResidentReceipt(
         String amount,
         String appliedAmount,
         String creditAmount,
+        String method,
         String status,
         String voidedAt,
         boolean hasLateReason,

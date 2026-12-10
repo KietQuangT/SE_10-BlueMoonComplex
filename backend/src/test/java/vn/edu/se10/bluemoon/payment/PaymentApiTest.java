@@ -59,10 +59,11 @@ class PaymentApiTest {
                 .andExpect(jsonPath("$.lateReason").doesNotExist()).andExpect(jsonPath("$.voidReason").doesNotExist());
     }
     @Test void readHistoryShowsPresenceFlagsWithoutRawReasonFields() throws Exception {
-        var receipt = new PaymentService.ReceiptHistory(5, 1, "2026-11-08", "100", "100", "0", "0", "VOIDED", "2026-11-09T00:00:00Z", 1, true, 1L, "2026-11-09T01:00:00Z", true, 0, false);
+        var receipt = new PaymentService.ReceiptHistory(5, 1, "2026-11-08", "100", "100", "0", "0", "VOIDED", "2026-11-09T00:00:00Z", 1, "QR_SIM", true, 1L, "2026-11-09T01:00:00Z", true, 0, false);
         when(payments.receipts(1L, 0, 20)).thenReturn(new PaymentService.Page(List.of(receipt), 0, 20, 1, 1));
         mvc.perform(get("/api/v1/invoices/1/receipts").with(authentication(principal("ADMIN"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].hasLateReason").value(true))
+                .andExpect(jsonPath("$.content[0].method").value("QR_SIM"))
                 .andExpect(jsonPath("$.content[0].hasVoidReason").value(true))
                 .andExpect(jsonPath("$.content[0].lateReason").doesNotExist()).andExpect(jsonPath("$.content[0].voidReason").doesNotExist());
         var allocation = new PaymentService.AllocationHistory(7, 1, 2, "50", "50", "REVERSED", 1, "2026-11-09T00:00:00Z", 1L, "2026-11-09T01:00:00Z", true, List.of(new PaymentService.AllocationSource(5, "50")));
