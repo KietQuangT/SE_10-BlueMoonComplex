@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.se10.bluemoon.config.SecurityConfig;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.identity.application.CurrentAccountService;
+import vn.edu.se10.bluemoon.payment.api.PaymentRequestController;
 import vn.edu.se10.bluemoon.payment.application.PaymentRequestService;
 
 @WebMvcTest(PaymentRequestController.class)
