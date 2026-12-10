@@ -5,6 +5,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://hhoangsonw.tail4a2284.ts.net/api/:path*"
+    },
+    {
+      "source": "/actuator/health",
+      "destination": "https://hhoangsonw.tail4a2284.ts.net/actuator/health"
+    },
+    {
       "source": "/((?!api/|actuator/).*)",
       "destination": "/index.html"
     }
