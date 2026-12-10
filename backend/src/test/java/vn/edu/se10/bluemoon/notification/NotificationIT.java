@@ -75,7 +75,8 @@ class NotificationIT {
             jdbc.update("delete from users where id in (" + marks + ")", userIds.toArray());
         }
         jdbc.update("delete from households where household_code like ?", prefix + "%");
-        reset(AopTestUtils.getUltimateTargetObject(audit));
+        AuditService target = AopTestUtils.getUltimateTargetObject(audit);
+        reset(target);
     }
 
     @Test void schemaRejectsEveryInvalidTargetAndForeignKey() {
