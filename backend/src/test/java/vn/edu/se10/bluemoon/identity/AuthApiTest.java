@@ -33,6 +33,7 @@ import vn.edu.se10.bluemoon.common.web.RequestIdFilter;
 import vn.edu.se10.bluemoon.config.SecurityConfig;
 import vn.edu.se10.bluemoon.identity.api.AuthController;
 import vn.edu.se10.bluemoon.identity.application.LoginAttemptService;
+import vn.edu.se10.bluemoon.identity.application.TooManyLoginAttemptsException;
 
 @WebMvcTest(AuthController.class)
 @Import({SecurityConfig.class, RequestIdFilter.class, AuthApiTest.AdminProbe.class, AuthApiTest.AdminProbeSecurity.class})
@@ -96,6 +97,18 @@ class AuthApiTest {
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(attempts);
+    }
+
+    @Test void rateLimitReturnsProblemDetailsAndRetryAfter() throws Exception {
+        when(attempts.login(anyString(), anyString())).thenThrow(new TooManyLoginAttemptsException(42));
+        mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType("application/json")
+                        .content("{\"username\":\"private-name\",\"password\":\"bad\"}"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
+                .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"))
+                .andExpect(jsonPath("$.detail").value("Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau."))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Retry-After", "42"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private-name"))));
     }
 
     @Test void successfulRolesExposeOnlyFiveFields() throws Exception {

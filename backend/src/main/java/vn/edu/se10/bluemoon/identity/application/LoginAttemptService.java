@@ -1,9 +1,11 @@
 package vn.edu.se10.bluemoon.identity.application;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,14 +23,21 @@ public class LoginAttemptService {
     private final AuthenticationManager authenticationManager;
     private final AuditService audit;
     private final Clock clock;
+    private final LoginRateLimiter rateLimiter;
 
     public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock) {
-        this.users = users; this.authenticationManager = authenticationManager; this.audit = audit; this.clock = clock;
+        this(users, authenticationManager, audit, clock, new LoginRateLimiter(clock, 10, Duration.ofMinutes(15)));
+    }
+
+    @Autowired
+    public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock, LoginRateLimiter rateLimiter) {
+        this.users = users; this.authenticationManager = authenticationManager; this.audit = audit; this.clock = clock; this.rateLimiter = rateLimiter;
     }
 
     @Transactional
     public Result login(String username, String password) {
         User user = users.findByUsernameForUpdate(username).orElse(null);
+        rateLimiter.reserve(user == null ? null : user.getId(), username);
         if (user == null) {
             // DaoAuthenticationProvider performs its dummy BCrypt match for unknown users.
             try { authenticationManager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(username, password)); }
@@ -57,6 +66,7 @@ public class LoginAttemptService {
         }
 
         user.resetLoginFailures();
+        rateLimiter.clear(user.getId());
         audit.record(user.getId(), "LOGIN_SUCCESS", "User", user.getId().toString(), null);
         return new Result(new AuthenticatedUser(user.getId(), user.getUsername(), user.getFullName(), user.getRole().getCode(), user.getHouseholdId(), user.isMustChangePassword()), true);
     }
