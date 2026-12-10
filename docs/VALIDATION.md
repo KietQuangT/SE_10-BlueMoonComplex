@@ -393,5 +393,6 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `-Pintegration verify` (JDK 21, MySQL 8.4 dùng một lần, user DB như CI): 533 unit, 319 integration, 0 failure/error, 3 skip (`PaymentConfirmationIT.qa26`, `DebtReminderIT.qa01/qa02`).
 - `PaymentConfirmationIT` trên user có quyền tạo schema `qa_*`: 28/28, 0 skip.
 - QA Codex 28 ca qua ba lượt (lời worker; lượt xác minh chạy lại độc lập). Review Opus: không lỗi chặn trong code.
+- `c2534a9` bỏ test `qa27` (kiểm diff repo, đỏ CI vì checkout nông); số integration ở trên đo trước khi bỏ. QA-27 giữ là kiểm tay.
 - Chưa đạt: 3 skip so với yêu cầu 0 skip. Lỗi test có sẵn nghi từ `DebtReminderIT.qa01/qa02`: user có quyền tạo schema thì cả bộ đỏ 6 failure, 4 error (đo cả khi không có `PaymentConfirmationIT`).
 - Chưa kiểm: độ ổn định ca đua khi chạy lặp, nhiều instance thật, hiệu năng, UI (V2-23); chưa task UI nào có màn kế toán xác nhận/từ chối.
