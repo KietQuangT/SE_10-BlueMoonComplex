@@ -24,9 +24,10 @@ import vn.edu.se10.bluemoon.config.SecurityConfig;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.identity.application.CurrentAccountService;
 import vn.edu.se10.bluemoon.payment.api.PaymentRequestController;
+import vn.edu.se10.bluemoon.payment.api.PaymentDecisionController;
 import vn.edu.se10.bluemoon.payment.application.PaymentRequestService;
 
-@WebMvcTest(PaymentRequestController.class)
+@WebMvcTest({PaymentRequestController.class, PaymentDecisionController.class})
 @Import(SecurityConfig.class)
 class PaymentRequestApiTest {
     @Autowired MockMvc mvc;
@@ -54,9 +55,31 @@ class PaymentRequestApiTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILTER"));
     }
 
+    @Test void accountingEndpointsAreRoleGatedAndCsrfProtected() throws Exception {
+        when(service.pending(0, 20)).thenReturn(new PaymentRequestService.DecisionPage(List.of(), 0, 20, 0, 0));
+        mvc.perform(get("/api/v1/payment-requests"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/payment-requests").with(authentication(auth("ACCOUNTANT"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/payment-requests").with(authentication(auth("ADMIN"))))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/payment-requests").with(authentication(residentAuth())))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/payment-requests/1/confirm").with(authentication(auth("ACCOUNTANT")))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"idempotencyKey\":\"00000000-0000-0000-0000-000000000001\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/payment-requests/1/confirm").with(authentication(auth("ADMIN"))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"idempotencyKey\":\"00000000-0000-0000-0000-000000000001\"}"))
+                .andExpect(status().isForbidden());
+    }
+
     private static UsernamePasswordAuthenticationToken residentAuth() {
         return UsernamePasswordAuthenticationToken.authenticated(
                 new AuthenticatedUser(1L,"resident1","Resident","RESIDENT",10L,false), null,
                 List.of(new SimpleGrantedAuthority("ROLE_RESIDENT")));
+    }
+    private static UsernamePasswordAuthenticationToken auth(String role) {
+        return UsernamePasswordAuthenticationToken.authenticated(new AuthenticatedUser(1L,"staff","Staff",role,null,false), null,
+                List.of(new SimpleGrantedAuthority("ROLE_" + role)));
     }
 }

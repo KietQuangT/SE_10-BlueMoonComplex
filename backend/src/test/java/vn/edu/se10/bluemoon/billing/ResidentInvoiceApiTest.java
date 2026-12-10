@@ -267,7 +267,7 @@ class ResidentInvoiceApiTest {
 
     @Test void receiptDtoStructureAndWhitelist() throws Exception {
         var receipt = new ResidentReceipt(100L, 42L, "2026-11", "2026-11-08", "2026-11-09T10:00:00Z",
-                "200000", "200000", "0", "POSTED", null, true, false);
+                "200000", "200000", "0", "QR_SIM", "POSTED", null, true, false);
         when(service.receipts(any(), any(), any(), eq(0), eq(20)))
                 .thenReturn(new PageResponse<>(List.of(receipt), 0, 20, 1, 1));
 
@@ -276,6 +276,7 @@ class ResidentInvoiceApiTest {
                 .andExpect(jsonPath("$.content[0].receiptId").value(100))
                 .andExpect(jsonPath("$.content[0].invoiceId").value(42))
                 .andExpect(jsonPath("$.content[0].period").value("2026-11"))
+                .andExpect(jsonPath("$.content[0].method").value("QR_SIM"))
                 .andExpect(jsonPath("$.content[0].paidOn").value("2026-11-08"))
                 .andExpect(jsonPath("$.content[0].amount").value("200000"))
                 .andExpect(jsonPath("$.content[0].appliedAmount").value("200000"))

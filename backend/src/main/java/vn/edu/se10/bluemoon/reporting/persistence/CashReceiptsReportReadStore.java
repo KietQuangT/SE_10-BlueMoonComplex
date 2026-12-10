@@ -33,7 +33,7 @@ public class CashReceiptsReportReadStore {
         String countSql = """
             SELECT COUNT(*)
             FROM payment_receipts r
-            WHERE r.status = 'POSTED' AND r.paid_on >= :from AND r.paid_on <= :to
+            WHERE r.status = 'POSTED' AND r.method = 'CASH' AND r.paid_on >= :from AND r.paid_on <= :to
             """;
         Long count = jdbc.queryForObject(countSql, params, Long.class);
         long receiptCount = count != null ? count : 0L;
@@ -54,7 +54,7 @@ public class CashReceiptsReportReadStore {
             FROM payment_receipts r
             JOIN invoices i ON i.id = r.invoice_id
             JOIN billing_periods p ON p.id = i.period_id
-            WHERE r.status = 'POSTED' AND r.paid_on >= :from AND r.paid_on <= :to
+            WHERE r.status = 'POSTED' AND r.method = 'CASH' AND r.paid_on >= :from AND r.paid_on <= :to
             ORDER BY r.paid_on ASC, r.id ASC
             """;
 
