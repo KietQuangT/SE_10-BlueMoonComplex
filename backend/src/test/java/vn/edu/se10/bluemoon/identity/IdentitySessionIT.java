@@ -45,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
 // Runs only with -Pintegration and a dedicated MySQL database.
 @SpringBootTest
 @AutoConfigureMockMvc
-@org.springframework.test.context.TestPropertySource(properties = "logging.level.org.hibernate.SQL=DEBUG")
+@org.springframework.test.context.TestPropertySource(properties = {"logging.level.org.hibernate.SQL=DEBUG", "app.login-rate-limit.max-per-account=100"})
 @Import(IdentitySessionIT.ClockConfig.class)
 @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
 class IdentitySessionIT {
