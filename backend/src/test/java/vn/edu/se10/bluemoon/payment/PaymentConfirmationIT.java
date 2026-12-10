@@ -267,7 +267,7 @@ class PaymentConfirmationIT {
         assertTrue(requests.current(f.residentActor()).stale());
     }
 
-    @Test void qa08_staleCreditAndNewAllDebtAreRejectedButSingleScopeIgnoresNewInvoice() {
+    @Test void qa08_staleCreditAndNewAllDebtAreRejectedButSingleScopeIgnoresNewInvoice() throws Exception {
         var a = requests.create(null, key(), f.residentActor());
         payments.receipt(f.inv1(), new BigDecimal("500000"), LocalDate.now(VN), null, key(), f.accountant());
         assertEquals("STALE", assertThrows(ConflictException.class, () -> requests.confirm(a.requestId(), key(), f.accountantActor())).code());
@@ -291,6 +291,33 @@ class PaymentConfirmationIT {
         assertEquals("STALE", assertThrows(ConflictException.class, () -> requests.confirm(cancelledPeriod.request().requestId(), key(), cancelledPeriod.accountantActor())).code());
         assertEquals("PENDING", dbStatus(cancelledPeriod.request().requestId()));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM payment_receipts WHERE payment_request_id=?", Integer.class, cancelledPeriod.request().requestId()));
+
+        Fixture cancelledEarlierPeriod = newFixture("P1LOW");
+        assertTrue(cancelledEarlierPeriod.p1() < cancelledEarlierPeriod.p2());
+        assertEquals("ALL", jdbc.queryForObject("SELECT scope FROM payment_requests WHERE id=?", String.class, cancelledEarlierPeriod.request().requestId()));
+        jdbc.update("UPDATE billing_periods SET status='CANCELLED' WHERE id=?", cancelledEarlierPeriod.p1());
+        int earlierReceiptsBefore = receiptRowCount(cancelledEarlierPeriod.household());
+        int earlierP1CountBefore = receiptCount(cancelledEarlierPeriod.p1());
+        int earlierP2CountBefore = receiptCount(cancelledEarlierPeriod.p2());
+        int earlierAuditBefore = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE entity_type='PaymentRequest' AND entity_id=?",
+                Integer.class, Long.toString(cancelledEarlierPeriod.request().requestId()));
+        String staleKey = key();
+        mvc.perform(post("/api/v1/payment-requests/" + cancelledEarlierPeriod.request().requestId() + "/confirm")
+                        .with(authentication(auth(cancelledEarlierPeriod.accountant(), "ACCOUNTANT", null))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(staleKey)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE"));
+        assertEquals("PENDING", dbStatus(cancelledEarlierPeriod.request().requestId()));
+        assertNull(jdbc.queryForObject("SELECT closed_at FROM payment_requests WHERE id=?", java.sql.Timestamp.class, cancelledEarlierPeriod.request().requestId()));
+        assertNull(jdbc.queryForObject("SELECT decided_by FROM payment_requests WHERE id=?", Long.class, cancelledEarlierPeriod.request().requestId()));
+        assertEquals(earlierReceiptsBefore, receiptRowCount(cancelledEarlierPeriod.household()));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM payment_receipts WHERE payment_request_id=?", Integer.class, cancelledEarlierPeriod.request().requestId()));
+        assertEquals(earlierP1CountBefore, receiptCount(cancelledEarlierPeriod.p1()));
+        assertEquals(earlierP2CountBefore, receiptCount(cancelledEarlierPeriod.p2()));
+        assertEquals(earlierAuditBefore, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE entity_type='PaymentRequest' AND entity_id=?",
+                Integer.class, Long.toString(cancelledEarlierPeriod.request().requestId())));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM payment_commands WHERE idempotency_key=?", Integer.class, staleKey));
+        assertEquals("400000", payments.summary(cancelledEarlierPeriod.inv1()).remaining());
+        assertEquals("56789", payments.summary(cancelledEarlierPeriod.inv2()).remaining());
     }
 
     @Test void qa09_expiryBoundaryAllowsBeforeAndRejectsAtExpiry() {
@@ -332,7 +359,7 @@ class PaymentConfirmationIT {
         assertEquals("PAYMENT_REQUEST_NOT_FOUND", assertThrows(vn.edu.se10.bluemoon.common.error.NotFoundException.class, () -> requests.confirm(Long.MAX_VALUE, key(), f.accountantActor())).code());
     }
 
-    @Test void qa11_confirmationIdempotencyIsBoundToActorAndRequest() {
+    @Test void qa11_confirmationIdempotencyIsBoundToActorAndRequest() throws Exception {
         String k = key(); var first = requests.confirm(f.request().requestId(), k, f.accountantActor());
         int receipts = receiptCount(); int audits = auditCount();
         assertEquals(first, requests.confirm(f.request().requestId(), k, f.accountantActor()));
@@ -340,6 +367,12 @@ class PaymentConfirmationIT {
         var other = newFixture("OTHER"); var q = requests.create(null, key(), other.residentActor());
         assertEquals("IDEMPOTENCY_CONFLICT", assertThrows(ConflictException.class, () -> requests.confirm(q.requestId(), k, f.accountantActor())).code());
         assertEquals("IDEMPOTENCY_CONFLICT", assertThrows(ConflictException.class, () -> requests.confirm(f.request().requestId(), k, other.accountantActor())).code());
+        mvc.perform(post(path("confirm")).with(authentication(auth(f.accountant(), "ACCOUNTANT", null))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body("abc")))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_IDEMPOTENCY_KEY"));
+        mvc.perform(post(path("confirm")).with(authentication(auth(f.accountant(), "ACCOUNTANT", null))).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(key())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PAYMENT_REQUEST_NOT_PENDING"));
         cleanupFixture(other);
     }
 
@@ -349,6 +382,7 @@ class PaymentConfirmationIT {
             for (int n = 0; n < 5; n++) {
                 Fixture x = n == 0 ? f : newFixture("RACE");
                 var q = n == 0 ? requests.create(null, key(), x.residentActor()) : x.request();
+                int p1Before = receiptCount(x.p1()), p2Before = receiptCount(x.p2());
                 var gate = new java.util.concurrent.CountDownLatch(1);
                 var a = pool.submit(() -> { gate.await(); try { return requests.confirm(q.requestId(), key(), x.accountantActor()).status(); } catch (ConflictException e) { return e.code(); } });
                 var b = pool.submit(() -> { gate.await(); try { return requests.confirm(q.requestId(), key(), x.accountant2Actor()).status(); } catch (ConflictException e) { return e.code(); } });
@@ -357,6 +391,8 @@ class PaymentConfirmationIT {
                 assertEquals(1, results.stream().filter("CONFIRMED"::equals).count());
                 assertEquals(1, results.stream().filter("PAYMENT_REQUEST_NOT_PENDING"::equals).count());
                 assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM payment_receipts WHERE payment_request_id=?", Integer.class, q.requestId()));
+                assertEquals(p1Before + 1, receiptCount(x.p1()));
+                assertEquals(p2Before + 1, receiptCount(x.p2()));
                 if (x != f) cleanupFixture(x);
             }
         } finally { pool.shutdownNow(); }
@@ -763,7 +799,8 @@ class PaymentConfirmationIT {
             c.setAutoCommit(false);
             try (var statement = c.prepareStatement(sql)) {
                 statement.setLong(1, id);
-                assertThrows(SQLException.class, statement::executeQuery);
+                SQLException error = assertThrows(SQLException.class, statement::executeQuery);
+                assertEquals(3572, error.getErrorCode(), error.getMessage());
             } finally { c.rollback(); }
         }
     }
