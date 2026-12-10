@@ -106,7 +106,7 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-NTF-001 | ADMIN gửi thông báo văn bản thuần tới tất cả cư dân, một hộ ACTIVE hoặc một account RESIDENT ACTIVE; có cờ khẩn và Idempotency-Key theo ADMIN. | PBI-016, D39 |
 | FR-NTF-002 | ADMIN xem danh sách thông báo, thu hồi thông báo đang hiệu lực và có audit cùng transaction; nội dung không được ghi vào audit. | PBI-016, D39 |
 | FR-NTF-003 | RESIDENT xem thông báo đang hiệu lực thuộc tất cả cư dân, hộ hiện tại hoặc account của mình; thông báo cũ hơn 12 tháng bị ẩn, người gửi/đích không được lộ. | PBI-016, D39 |
-| FR-NTF-004 | Job 08:00 giờ Việt Nam gửi một thông báo nhắc nợ khẩn cho mỗi hộ còn khoản quá hạn; mặc định quá hạn 5 ngày, lặp 30 ngày theo hộ, xét số dư nộp thừa, và cung cấp snapshot nợ/hạn/khả năng QR. Tin nhắc không tạo audit; cư dân có thể xem tin đã lưu trữ khi hộ hết nợ quá hạn. | PBI-020, D32, D41 |
+| FR-NTF-004 | Job 08:00 giờ Việt Nam gửi một thông báo nhắc nợ khẩn cho mỗi hộ còn khoản quá hạn; mặc định quá hạn 5 ngày, lặp 30 ngày theo hộ, xét số dư nộp thừa, và cung cấp snapshot nợ/hạn/khả năng QR. Tin nhắc không tạo audit; cư dân có thể xem tin đã lưu trữ khi hộ hết nợ quá hạn. | PBI-020, D32, D42 |
 
 ## 4. Giao diện và dữ liệu
 

@@ -1,0 +1,10 @@
+# Run: docker compose -f compose.yaml -f compose.selfhost.yaml up -d
+# Use only fake data; the backend is publicly reachable through Tailscale Funnel.
+services:
+  db:
+    restart: unless-stopped
+  backend:
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: selfhost
+      CORS_ALLOWED_ORIGIN: https://bluemooncomplex.vercel.app
