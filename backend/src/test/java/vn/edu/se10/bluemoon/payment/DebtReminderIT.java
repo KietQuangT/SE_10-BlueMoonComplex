@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderService;
+import vn.edu.se10.bluemoon.payment.application.DebtReminderScheduler;
 import vn.edu.se10.bluemoon.payment.application.PaymentService;
+import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
 
@@ -27,13 +30,34 @@ class DebtReminderIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired DebtReminderService reminders;
     @Autowired PaymentService payments;
+    @Autowired DebtReminderScheduler scheduler;
+    @Autowired ReminderProperties properties;
     @Autowired NotificationService notifications;
     @MockitoBean Clock clock;
     private final Instant now = Instant.parse("2026-11-15T01:00:00Z");
 
     @BeforeEach void fixedClock() {
+        properties.setOverdueDays(5);
+        properties.setRepeatDays(30);
         when(clock.instant()).thenReturn(now);
         when(clock.withZone(org.mockito.ArgumentMatchers.any())).thenAnswer(i -> Clock.fixed(now, i.getArgument(0)));
+    }
+
+    @Test void qa01_v16MigrationIsAppliedAndApplicationSchemaValidationStarts() {
+        assertEquals("16", jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='notifications' AND column_name='reminder_date'", Integer.class));
+    }
+
+    @Test void qa03_databaseRejectsInvalidReminderSourceRows() {
+        long home = household();
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("INSERT INTO notifications(title,body,urgent,target_type,target_household_id,created_at) VALUES('t','b',false,'ALL',NULL,NOW(6))"));
+        long manual = user();
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("INSERT INTO notifications(title,body,urgent,target_type,target_household_id,idempotency_key,request_fingerprint,created_by,created_at,reminder_archived_at) VALUES('t','b',false,'HOUSEHOLD',?,UUID(),REPEAT('f',64),?,NOW(6),NOW(6))", home, manual));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("INSERT INTO notifications(title,body,urgent,target_type,target_household_id,reminder_date,reminder_debt,reminder_credit,reminder_due_date,created_by,created_at) VALUES('t','b',true,'HOUSEHOLD',?,'2026-11-15',100,0,'2026-11-10',?,NOW(6))", home, manual));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("INSERT INTO notifications(title,body,urgent,target_type,target_household_id,reminder_date,reminder_credit,reminder_due_date,created_at) VALUES('t','b',true,'HOUSEHOLD',?,'2026-11-15',0,'2026-11-10',NOW(6))", home));
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbc.update("INSERT INTO notifications(title,body,urgent,target_type,reminder_date,reminder_debt,reminder_credit,reminder_due_date,created_at) VALUES('t','b',true,'ALL','2026-11-15',100,0,'2026-11-10',NOW(6))"));
+        notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("100"), BigDecimal.ZERO, LocalDate.of(2026, 11, 10), "b");
+        assertThrows(org.springframework.dao.DataAccessException.class, () -> notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("100"), BigDecimal.ZERO, LocalDate.of(2026, 11, 10), "b"));
     }
 
     @Test void oneReminderPerHouseholdDateThenArchiveAfterOverdueDebtIsPaidWithoutAudit() {
@@ -70,6 +94,164 @@ class DebtReminderIT {
         assertEquals(0, active.totalElements());
     }
 
+    @Test void qa04_oneReminderCapturesDebtCreditDueDateAndContent() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        var row = jdbc.queryForMap("SELECT title, body, urgent, reminder_debt, reminder_credit, reminder_due_date, created_by FROM notifications WHERE target_household_id=?", household);
+        assertEquals("Nhắc nợ phí", row.get("title"));
+        assertEquals("Còn nợ 1.000.000 VND, trong đó quá hạn 1.000.000 VND. Hạn nộp sớm nhất: 10/11/2026.", row.get("body"));
+        assertEquals(true, row.get("urgent"));
+        assertEquals(0, ((BigDecimal) row.get("reminder_debt")).compareTo(new BigDecimal("1000000")));
+        assertEquals(0, ((BigDecimal) row.get("reminder_credit")).compareTo(BigDecimal.ZERO));
+        assertEquals("2026-11-10", row.get("reminder_due_date").toString());
+        assertNull(row.get("created_by"));
+    }
+
+    @Test void qa05_waitsUntilOverdueThresholdDate() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 14));
+        assertEquals(0, reminderCount(household));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+        assertEquals(1, reminderCount(household));
+    }
+
+    @Test void qa06_repeatsAtThirtyDaysFromPreviousReminder() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        reminders.processHousehold(household, LocalDate.of(2026, 12, 14));
+        assertEquals(1, reminderCount(household));
+        reminders.processHousehold(household, LocalDate.of(2026, 12, 15));
+        assertEquals(2, reminderCount(household));
+    }
+
+    @Test void qa07_usesConfiguredMinimumRepeatAndOverdueDays() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        properties.setRepeatDays(7);
+        properties.setOverdueDays(10);
+
+        for (LocalDate date : List.of(LocalDate.of(2026, 11, 19), LocalDate.of(2026, 11, 20),
+                LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 27))) reminders.processHousehold(household, date);
+
+        assertEquals(2, reminderCount(household));
+        assertEquals(List.of("2026-11-20", "2026-11-27"), jdbc.queryForList(
+                "SELECT CAST(reminder_date AS CHAR) FROM notifications WHERE target_household_id=? ORDER BY reminder_date", String.class, household));
+    }
+
+    @Test void qa08_schedulerUsesVietnamCalendarDateAtUtcBoundary() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        Instant beforeBoundary = Instant.parse("2026-11-14T16:59:00Z");
+        when(clock.instant()).thenReturn(beforeBoundary);
+        org.mockito.Mockito.doAnswer(i -> Clock.fixed(beforeBoundary, i.getArgument(0)))
+                .when(clock).withZone(org.mockito.ArgumentMatchers.any());
+        scheduler.run();
+        assertEquals(0, reminderCount(household));
+
+        Instant afterBoundary = Instant.parse("2026-11-14T17:30:00Z");
+        when(clock.instant()).thenReturn(afterBoundary);
+        org.mockito.Mockito.doAnswer(i -> Clock.fixed(afterBoundary, i.getArgument(0)))
+                .when(clock).withZone(org.mockito.ArgumentMatchers.any());
+        scheduler.run();
+        assertEquals(List.of("2026-11-15"), jdbc.queryForList(
+                "SELECT CAST(reminder_date AS CHAR) FROM notifications WHERE target_household_id=?", String.class, household));
+    }
+
+    @Test void qa09_persistsReminderDatesAsCalendarDates() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        var dates = jdbc.queryForMap("SELECT CAST(reminder_date AS CHAR) AS reminder_date, CAST(reminder_due_date AS CHAR) AS due_date FROM notifications WHERE target_household_id=?", household);
+        assertEquals("2026-11-15", dates.get("reminder_date"));
+        assertEquals("2026-11-10", dates.get("due_date"));
+    }
+
+    @Test void qa10_repeatedRunOnSameDateKeepsOneReminder() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        LocalDate today = LocalDate.of(2026, 11, 15);
+
+        reminders.processHousehold(household, today);
+        reminders.processHousehold(household, today);
+
+        assertEquals(1, reminderCount(household));
+    }
+
+    @Test void qa14_partialReceiptLeavesOnlyRemainingDebtInReminder() {
+        long accountant = user(), household = household();
+        long invoice = invoice(accountant, household, new BigDecimal("1000000"));
+        payments.receipt(invoice, new BigDecimal("400000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        assertEquals(0, ((BigDecimal) jdbc.queryForObject("SELECT reminder_debt FROM notifications WHERE target_household_id=?", BigDecimal.class, household))
+                .compareTo(new BigDecimal("600000")));
+    }
+
+    @Test void qa15_paidReminderIsArchivedWithoutCreatingAnotherReminder() {
+        long accountant = user(), household = household();
+        long invoice = invoice(accountant, household, new BigDecimal("1000000"));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+        payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+
+        reminders.processHousehold(household, LocalDate.of(2026, 12, 15));
+
+        assertEquals(1, reminderCount(household));
+        assertNotNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE target_household_id=?", java.sql.Timestamp.class, household));
+    }
+
+    @Test void qa16_newCurrentDebtDoesNotChangeOverdueAmountOrDueDateInReminder() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        invoice(accountant, household, new BigDecimal("500000"), LocalDate.of(2026, 12, 10));
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        var row = jdbc.queryForMap("SELECT reminder_debt, reminder_due_date, body FROM notifications WHERE target_household_id=?", household);
+        assertEquals(0, ((BigDecimal) row.get("reminder_debt")).compareTo(new BigDecimal("1500000")));
+        assertEquals("2026-11-10", row.get("reminder_due_date").toString());
+        assertTrue(row.get("body").toString().contains("trong đó quá hạn 1.000.000 VND"));
+    }
+
+    @Test void qa24_inactiveHouseholdWithOverdueDebtIsReminded() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+        assertEquals(1, reminderCount(household));
+    }
+
+    @Test void qa26_householdWithoutResidentAccountWithOverdueDebtIsReminded() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE household_id=? AND role_id=(SELECT id FROM roles WHERE code='RESIDENT')", Integer.class, household));
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+        assertEquals(1, reminderCount(household));
+    }
+
+    @Test void qa23_reminderCreateAndArchiveDoNotWriteAuditRows() {
+        long accountant = user(), household = household();
+        long invoice = invoice(accountant, household, new BigDecimal("1000000"));
+        int before = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class);
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+        assertEquals(before, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class));
+        payments.receipt(invoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+        int afterReceipt = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class);
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 16));
+        assertEquals(afterReceipt, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log", Integer.class));
+    }
+
+    private int reminderCount(long household) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE target_household_id=? AND reminder_date IS NOT NULL", Integer.class, household);
+    }
+
     private long user() {
         String username = "reminder-it-" + UUID.randomUUID();
         jdbc.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ACCOUNTANT'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", username);
@@ -83,11 +265,19 @@ class DebtReminderIT {
     }
 
     private long invoice(long actor, long household) {
+        return invoice(actor, household, new BigDecimal("1500000"));
+    }
+
+    private long invoice(long actor, long household, BigDecimal total) {
+        return invoice(actor, household, total, LocalDate.of(2026, 11, 10));
+    }
+
+    private long invoice(long actor, long household, BigDecimal total, LocalDate dueDate) {
         int year = 2100 + Math.floorMod(UUID.randomUUID().hashCode(), 7800);
         String period = String.format("%04d-%02d", year, 1 + Math.floorMod(UUID.randomUUID().hashCode(), 12));
-        jdbc.update("INSERT INTO billing_periods (period, due_date, status, version, revision, receipt_count, created_by, created_at, issued_by, issued_at) VALUES (?, '2026-11-10', 'ISSUED', 0, 1, 0, ?, NOW(6), ?, '2026-11-01 00:00:00')", period, actor, actor);
+        jdbc.update("INSERT INTO billing_periods (period, due_date, status, version, revision, receipt_count, created_by, created_at, issued_by, issued_at) VALUES (?, ?, 'ISSUED', 0, 1, 0, ?, NOW(6), ?, '2026-11-01 00:00:00')", period, dueDate, actor, actor);
         long periodId = jdbc.queryForObject("SELECT id FROM billing_periods WHERE period=?", Long.class, period);
-        jdbc.update("INSERT INTO invoices (period_id, household_id, household_code, apartment_code, due_date, total, status, issued_at) VALUES (?, ?, 'TEST', 'TEST', '2026-11-10', 1500000, 'ISSUED', '2026-11-01 00:00:00')", periodId, household);
+        jdbc.update("INSERT INTO invoices (period_id, household_id, household_code, apartment_code, due_date, total, status, issued_at) VALUES (?, ?, 'TEST', 'TEST', ?, ?, 'ISSUED', '2026-11-01 00:00:00')", periodId, household, dueDate, total);
         return jdbc.queryForObject("SELECT id FROM invoices WHERE period_id=?", Long.class, periodId);
     }
 }

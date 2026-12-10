@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +41,7 @@ import vn.edu.se10.bluemoon.common.audit.AuditService;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
 import vn.edu.se10.bluemoon.common.error.NotFoundException;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
+import vn.edu.se10.bluemoon.payment.application.DebtReminderService;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotificationRequest;
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
@@ -51,6 +54,7 @@ class NotificationIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired NotificationService notifications;
     @Autowired NotificationRepository repository;
+    @Autowired DebtReminderService reminderService;
     @Autowired MockMvc mvc;
     @MockitoBean Clock clock;
     @MockitoSpyBean AuditService audit;
@@ -63,6 +67,11 @@ class NotificationIT {
 
     @AfterEach void clean() {
         var userIds = jdbc.queryForList("select id from users where username like ?", Long.class, prefix + "%");
+        var householdIds = jdbc.queryForList("select id from households where household_code like ?", Long.class, prefix + "%");
+        if (!householdIds.isEmpty()) {
+            var marks = String.join(",", java.util.Collections.nCopies(householdIds.size(), "?"));
+            jdbc.update("delete from notifications where target_household_id in (" + marks + ")", householdIds.toArray());
+        }
         if (!userIds.isEmpty()) {
             var marks = String.join(",", java.util.Collections.nCopies(userIds.size(), "?"));
             var notificationIds = jdbc.queryForList("select id from notifications where created_by in (" + marks + ")", Long.class, userIds.toArray());
@@ -73,6 +82,10 @@ class NotificationIT {
                 jdbc.update("delete from notifications where id in (" + idMarks + ")", notificationIds.toArray());
             }
             jdbc.update("delete from users where id in (" + marks + ")", userIds.toArray());
+        }
+        if (!householdIds.isEmpty()) {
+            var marks = String.join(",", java.util.Collections.nCopies(householdIds.size(), "?"));
+            jdbc.update("delete from payment_household_locks where household_id in (" + marks + ")", householdIds.toArray());
         }
         jdbc.update("delete from households where household_code like ?", prefix + "%");
         AuditService target = AopTestUtils.getUltimateTargetObject(audit);
@@ -114,6 +127,118 @@ class NotificationIT {
         assertFalse(jsonA1.contains("createdBy"));
         assertFalse(jsonA1.contains("householdId"));
         assertFalse(jsonA1.contains("userId"));
+    }
+
+    @Test void qa19_residentReminderResponseIsHouseholdScopedAndOmitsPrivateFields() throws Exception {
+        long homeA = household(prefix + "-qa19-a", "ACTIVE"), homeB = household(prefix + "-qa19-b", "ACTIVE");
+        long residentA = user(prefix + "-qa19-ra", "RESIDENT", homeA), residentB = user(prefix + "-qa19-rb", "RESIDENT", homeB);
+        notifications.createReminder(homeA, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa19 reminder A");
+        notifications.createReminder(homeB, LocalDate.of(2026, 11, 15), new BigDecimal("2000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa19 reminder B");
+
+        String jsonA = residentGet(residentA, homeA);
+        var contentA = tools.jackson.databind.json.JsonMapper.builder().build().readTree(jsonA).path("content");
+        assertEquals(1, contentA.size());
+        assertEquals("1000000", contentA.get(0).path("reminder").path("debtAmount").asString());
+        assertFalse(jsonA.contains("qa19 reminder B"));
+        assertFalse(jsonA.contains("createdBy"));
+        assertFalse(jsonA.contains("userId"));
+        assertFalse(jsonA.contains("householdId"));
+        var contentB = tools.jackson.databind.json.JsonMapper.builder().build().readTree(residentGet(residentB, homeB)).path("content");
+        assertEquals(1, contentB.size());
+        assertEquals("2000000", contentB.get(0).path("reminder").path("debtAmount").asString());
+    }
+
+    @Test void qa20_adminResponseIncludesNullableCreatorAndReminderMetadata() throws Exception {
+        long admin = user(prefix + "-qa20-admin", "ADMIN", null), home = household(prefix + "-qa20-home", "ACTIVE");
+        notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa20 reminder");
+        send(admin, "ALL", null, null, "qa20 manual", "body", false);
+
+        var result = mvc.perform(get("/api/v1/notifications").with(authentication(auth(admin, "ADMIN", null))))
+                .andExpect(status().isOk()).andReturn();
+        var content = tools.jackson.databind.json.JsonMapper.builder().build().readTree(result.getResponse().getContentAsString()).path("content");
+        var reminder = java.util.stream.StreamSupport.stream(content.spliterator(), false)
+                .filter(item -> item.path("title").asString().equals("Nhắc nợ phí")).findFirst().orElseThrow();
+        assertTrue(reminder.get("createdBy").isNull());
+        assertFalse(reminder.get("reminder").isNull());
+        var manual = java.util.stream.StreamSupport.stream(content.spliterator(), false)
+                .filter(item -> item.path("title").asString().equals("qa20 manual")).findFirst().orElseThrow();
+        assertTrue(manual.get("reminder").isNull());
+    }
+
+    @Test void qa22_notificationEndpointsEnforceAuthenticationAndRoles() throws Exception {
+        long home = household(prefix + "-qa22-home", "ACTIVE");
+        long resident = user(prefix + "-qa22-resident", "RESIDENT", home), accountant = user(prefix + "-qa22-accountant", "ACCOUNTANT", null);
+        mvc.perform(get("/api/v1/notifications")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/notifications").with(authentication(auth(accountant, "ACCOUNTANT", null)))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/notifications").with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/resident/notifications").param("archived", "true")
+                .with(authentication(auth(user(prefix + "-qa22-admin", "ADMIN", null), "ADMIN", null)))).andExpect(status().isForbidden());
+    }
+
+    @Test void qa21_adminCanRevokeReminderAndResidentsNoLongerSeeIt() throws Exception {
+        long home = household(prefix + "-qa21-home", "ACTIVE"), admin = user(prefix + "-qa21-admin", "ADMIN", null);
+        long resident = user(prefix + "-qa21-resident", "RESIDENT", home);
+        var reminder = notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa21 reminder");
+        long id = reminder.getId();
+
+        mvc.perform(post("/api/v1/notifications/{id}/revoke", id).with(authentication(auth(admin, "ADMIN", null))).with(csrf()))
+                .andExpect(status().isOk());
+        assertEquals(1, count("select count(*) from audit_log where action='NOTIFICATION_REVOKED' and entity_type='Notification' and entity_id=?", Long.toString(id)));
+        for (String archived : List.of("true", "false")) {
+            var response = mvc.perform(get("/api/v1/resident/notifications").param("archived", archived)
+                    .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+            assertFalse(response.getResponse().getContentAsString().contains("qa21 reminder"));
+        }
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 16));
+        assertEquals(1, count("select count(*) from notifications where id=?", id));
+    }
+
+    @Test void qa32_residentSeesUnpersistedArchiveStateAndCanFilterBothLists() throws Exception {
+        long home = household(prefix + "-qa32-home", "ACTIVE"), resident = user(prefix + "-qa32-resident", "RESIDENT", home);
+        var reminder = notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa32 reminder");
+
+        var all = mvc.perform(get("/api/v1/resident/notifications").with(authentication(auth(resident, "RESIDENT", home))))
+                .andExpect(status().isOk()).andReturn();
+        var archived = mvc.perform(get("/api/v1/resident/notifications").param("archived", "true")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        var active = mvc.perform(get("/api/v1/resident/notifications").param("archived", "false")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        assertTrue(all.getResponse().getContentAsString().contains("qa32 reminder"));
+        assertTrue(archived.getResponse().getContentAsString().contains("qa32 reminder"));
+        assertFalse(active.getResponse().getContentAsString().contains("qa32 reminder"));
+        assertTrue(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE id=?", java.sql.Timestamp.class, reminder.getId()) == null);
+    }
+
+    @Test void qa33_jobWritesArchiveTimestampForAHouseholdWithNoOverdueDebt() {
+        long home = household(prefix + "-qa33-home", "ACTIVE");
+        var reminder = notifications.createReminder(home, LocalDate.of(2026, 11, 15), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 11, 10), "qa33 reminder");
+
+        reminderService.processHousehold(home, LocalDate.of(2026, 11, 16));
+
+        assertNotNull(jdbc.queryForObject("SELECT reminder_archived_at FROM notifications WHERE id=?", java.sql.Timestamp.class, reminder.getId()));
+    }
+
+    @Test void qa36_residentArchiveFilterPaginatesMixedRowsAndRejectsUnknownValue() throws Exception {
+        long home = household(prefix + "-qa36-home", "ACTIVE"), resident = user(prefix + "-qa36-resident", "RESIDENT", home), admin = user(prefix + "-qa36-admin", "ADMIN", null);
+        for (int day = 1; day <= 25; day++) notifications.createReminder(home, LocalDate.of(2026, 11, day), new BigDecimal("1000000"), BigDecimal.ZERO,
+                LocalDate.of(2026, 10, 1), "qa36 reminder " + day);
+        send(admin, "HOUSEHOLD", home, null, "qa36 manual", "manual", false);
+
+        var archived = mvc.perform(get("/api/v1/resident/notifications").param("archived", "true").param("size", "10")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        var active = mvc.perform(get("/api/v1/resident/notifications").param("archived", "false").param("size", "10")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isOk()).andReturn();
+        var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        assertEquals(25, mapper.readTree(archived.getResponse().getContentAsString()).path("totalElements").asInt());
+        assertEquals(1, mapper.readTree(active.getResponse().getContentAsString()).path("totalElements").asInt());
+        mvc.perform(get("/api/v1/resident/notifications").param("archived", "abc")
+                .with(authentication(auth(resident, "RESIDENT", home)))).andExpect(status().isBadRequest());
     }
 
     @Test void idempotencyIsPerAdminAndIncludesAllPayloadFields() throws Exception {
