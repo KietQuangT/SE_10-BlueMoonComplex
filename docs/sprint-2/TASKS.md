@@ -29,7 +29,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
 | ☑ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
 | ☑ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
-| ☐ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
+| ☑ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☐ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☐ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
 | ☐ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai | V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; thử lỗi; PR frontend riêng |
@@ -68,7 +68,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-09 — Hợp đồng phí mới
 - [x] V2-10 — Phương tiện và phí xe
 - [x] V2-11 — Import điện, nước, internet
-- [ ] V2-20 — QR động
+- [x] V2-20 — QR động
 - [ ] V2-21 — Đối soát mô phỏng
 - [ ] V2-22 — Biên lai PDF
 - [ ] V2-23 — UI QR và biên lai
@@ -165,4 +165,16 @@ Người nhận đầu ra: Sơn; UI và demo điện thoại thật thuộc Ki�
 Xác nhận quyết định: Sơn duyệt G1 hợp đồng V2-30 ngày 09/12/2026 (gồm V14, ACCOUNTANT 403, Q-12 tick phần backend) và cho thêm vòng sửa 3 ngày 10/12/2026; D39
 Chưa kiểm, lỗi còn lại: chưa demo điện thoại thật (V2-60); `CurrentAccountService.exists` ngoài danh sách file hợp đồng và `?page=abc` trả `VALIDATION` thay vì `INVALID_FILTER` (ghi D39, không chặn); `target_type` chưa `ascii_bin`; kiểm đích không khóa; Jackson với thuộc tính lạ chưa xác minh; hiệu năng câu OR (V2-70); chưa thử nâng cấp trên DB có dữ liệu V13; chưa có xác nhận bằng văn bản của Kiệt về UI thông báo
 Kết luận: tick phần backend theo bằng chứng trên và Q-12, kèm các điểm chưa kiểm
+```
+
+```text
+Task: V2-20 (WBS 3.1.1.2) — Yêu cầu thanh toán và QR mô phỏng (backend)
+Commit/PR: b618e54, f49e176, ee001ca (mã); 3b9b4b2 (test QA); PR nhánh hhoangsonnw/feat-v2-20-qr
+Lệnh và kết quả: JDK 21, `-Pintegration verify` trên MySQL 8.4 dùng một lần, SHA 3b9b4b2 (verifier chạy lại 10/12/2026): 516 test unit và 258 integration, 0 lỗi, 0 bỏ qua; Flyway lên V15, chỉ thêm V15.
+AC: tổng nợ và một hóa đơn tính ở server; payload QR có số tiền, mã hộ, STK giả, nhãn mô phỏng; số dư thừa 409; một PENDING mỗi hộ; hết hạn 24 giờ; chỉ hộ mình (QA-01–QA-23 PASS, `PaymentRequestIT` 24/24).
+QA: worker Codex gpt-6-luna 23/23 PASS; review Opus đạt kèm lưu ý, không lỗi chặn. Một số ca assert yếu hơn mô tả (QA-03, 10, 13, 20; nhiều ca gọi service trong transaction của test).
+Người nhận đầu ra: Quân (V2-21), Kiệt (V2-23).
+Xác nhận quyết định: Sơn duyệt G1 ngày 10/12/2026, D40.
+Chưa kiểm, lỗi còn lại: nâng cấp DB V14 có dữ liệu; deadlock giữa tạo yêu cầu và phát hành kỳ; quét QR bằng điện thoại (V2-23); N+1 khi dựng danh sách item. Chờ Sơn chốt: replay tạo trả lại QR cũ; nợ quay về đúng snapshot thì QR hiện lại.
+Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm chưa kiểm.
 ```

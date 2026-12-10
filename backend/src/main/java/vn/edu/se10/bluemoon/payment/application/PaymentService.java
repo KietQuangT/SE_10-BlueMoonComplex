@@ -222,7 +222,7 @@ public class PaymentService {
         BigDecimal paid = jdbc.queryForObject("SELECT COALESCE((SELECT SUM(applied_amount) FROM payment_receipts WHERE invoice_id=? AND status='POSTED'),0) + COALESCE((SELECT SUM(amount) FROM payment_credit_allocations WHERE invoice_id=? AND status='ACTIVE'),0)", BigDecimal.class, invoiceId, invoiceId);
         return total.subtract(paid);
     }
-    private void lockHousehold(long householdId) {
+    void lockHousehold(long householdId) {
         jdbc.update("INSERT INTO payment_household_locks (household_id) VALUES (?) ON DUPLICATE KEY UPDATE household_id=payment_household_locks.household_id", householdId);
         jdbc.queryForObject("SELECT household_id FROM payment_household_locks WHERE household_id=? FOR UPDATE", Long.class, householdId);
     }
@@ -249,7 +249,7 @@ public class PaymentService {
         }, holder);
         return holder.getKey().longValue();
     }
-    private <T> T command(String key, List<?> payload, Class<T> type, Supplier<T> action) {
+    <T> T command(String key, List<?> payload, Class<T> type, Supplier<T> action) {
         String canonicalKey;
         try { canonicalKey = UUID.fromString(key).toString(); if (!canonicalKey.equalsIgnoreCase(key)) throw new IllegalArgumentException(); }
         catch (RuntimeException ex) { throw new BadRequestException("INVALID_IDEMPOTENCY_KEY"); }
