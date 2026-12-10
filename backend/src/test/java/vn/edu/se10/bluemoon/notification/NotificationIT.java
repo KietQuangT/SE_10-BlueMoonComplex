@@ -208,7 +208,11 @@ class NotificationIT {
         String jsonA = residentGet(residentA, homeA);
         var contentA = tools.jackson.databind.json.JsonMapper.builder().build().readTree(jsonA).path("content");
         assertEquals(1, contentA.size());
-        assertEquals("1000000", contentA.get(0).path("reminder").path("debtAmount").asString());
+        var residentReminder = contentA.get(0).path("reminder");
+        assertEquals("1000000", residentReminder.path("debtAmount").asString());
+        assertEquals("0", residentReminder.path("creditAmount").asString());
+        assertEquals("2026-11-10", residentReminder.path("dueDate").asString());
+        assertTrue(residentReminder.path("qrAvailable").asBoolean());
         assertFalse(jsonA.contains("qa19 reminder B"));
         assertFalse(jsonA.contains("createdBy"));
         assertFalse(jsonA.contains("userId"));
@@ -231,6 +235,10 @@ class NotificationIT {
                 .filter(item -> item.path("title").asString().equals("Nhắc nợ phí")).findFirst().orElseThrow();
         assertTrue(reminder.get("createdBy").isNull());
         assertFalse(reminder.get("reminder").isNull());
+        assertEquals("1000000", reminder.path("reminder").path("debtAmount").asString());
+        assertEquals("0", reminder.path("reminder").path("creditAmount").asString());
+        assertEquals("2026-11-10", reminder.path("reminder").path("dueDate").asString());
+        assertTrue(reminder.path("reminder").path("qrAvailable").asBoolean());
         var manual = java.util.stream.StreamSupport.stream(content.spliterator(), false)
                 .filter(item -> item.path("title").asString().equals("qa20 manual")).findFirst().orElseThrow();
         assertTrue(manual.get("reminder").isNull());
