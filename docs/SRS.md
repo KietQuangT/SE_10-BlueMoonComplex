@@ -115,6 +115,9 @@ Mỗi yêu cầu có mã ổn định để liên kết với test và task.
 | FR-PAY-004 | Ngăn giao dịch duplicate và xử lý cạnh tranh bằng unique/idempotency/transaction phù hợp | Hệ thống | Must |
 | FR-PAY-005 | Thu thiếu, thu thừa, sửa và hủy chỉ được thực hiện theo quy tắc đã phê duyệt | ACCOUNTANT | Blocked |
 | FR-PAY-006 | Trạng thái khoản phải thu phản ánh đúng `UNPAID`, `PARTIALLY_PAID`, `PAID` hoặc `CANCELLED` | Hệ thống | Must |
+| FR-NTF-001 | ADMIN gửi thông báo văn bản thuần tới tất cả cư dân, một hộ ACTIVE hoặc một account RESIDENT ACTIVE; có cờ khẩn và Idempotency-Key theo ADMIN | ADMIN | Must |
+| FR-NTF-002 | ADMIN xem danh sách thông báo, thu hồi thông báo đang hiệu lực và có audit cùng transaction; nội dung không được ghi vào audit | ADMIN | Must |
+| FR-NTF-003 | RESIDENT xem thông báo đang hiệu lực thuộc tất cả cư dân, hộ hiện tại hoặc account của mình; thông báo cũ hơn 12 tháng bị ẩn, người gửi/đích không được lộ | RESIDENT | Must |
 
 ### 4.5. Reporting và data sharing
 
@@ -220,6 +223,7 @@ nợ bắt buộc, export đúng whitelist và CI unit/integration đạt.
 | FR-RES-* | BR-02; PBI-006–008, 010; NFR-001–003, 009, 010 |
 | FR-BIL-* | BR-03; PBI-011–013; NFR-007 |
 | FR-PAY-* | BR-04; PBI-015; NFR-003, 007 |
+| FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 |
 | FR-REP-* | BR-05; PBI-021–023; NFR-001, 004, 009 |
 | NFR-SEC-* | NFR-001–003 |
 | NFR-PERF-* | NFR-004 |
