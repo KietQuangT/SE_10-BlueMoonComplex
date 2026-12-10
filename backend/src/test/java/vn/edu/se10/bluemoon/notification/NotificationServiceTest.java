@@ -13,12 +13,14 @@ import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotifica
 import vn.edu.se10.bluemoon.notification.application.NotificationService;
 import vn.edu.se10.bluemoon.notification.application.NotificationWriter;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
+import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
+import vn.edu.se10.bluemoon.billing.application.PaymentInvoiceAccess;
 
 class NotificationServiceTest {
     @Test void rejectsNonCanonicalKeysAndInvalidTargets() {
         var repo = mock(NotificationRepository.class);
         var writer = mock(NotificationWriter.class);
-        var service = new NotificationService(repo, writer, mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        var service = new NotificationService(repo, writer, mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), new ReminderProperties(), mock(PaymentInvoiceAccess.class));
         assertEquals("INVALID_IDEMPOTENCY_KEY", assertThrows(BadRequestException.class,
                 () -> service.send(1, "1-1-1-1-1", new SendNotificationRequest("t", "b", false, "ALL", null, null))).code());
         assertEquals("VALIDATION", assertThrows(BadRequestException.class,
@@ -28,7 +30,7 @@ class NotificationServiceTest {
 
     @Test void titleLengthUsesUnicodeCodePoints() {
         var service = new NotificationService(mock(NotificationRepository.class), mock(NotificationWriter.class),
-                mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+                mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), new ReminderProperties(), mock(PaymentInvoiceAccess.class));
         var tooLong = new SendNotificationRequest("😀".repeat(201), "body", false, "ALL", null, null);
         assertEquals("VALIDATION", assertThrows(BadRequestException.class,
                 () -> service.send(1, "8ec43468-417a-4cc1-9be7-e2021be248fd", tooLong)).code());
@@ -37,7 +39,7 @@ class NotificationServiceTest {
     @Test void fingerprintUsesFieldBoundaries() {
         var repo = mock(NotificationRepository.class);
         var writer = mock(NotificationWriter.class);
-        var service = new NotificationService(repo, writer, mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        var service = new NotificationService(repo, writer, mock(vn.edu.se10.bluemoon.residency.application.HouseholdLookup.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), new ReminderProperties(), mock(PaymentInvoiceAccess.class));
         var first = new SendNotificationRequest("x\ny", "z", false, "ALL", null, null);
         var second = new SendNotificationRequest("x", "y\nz", false, "ALL", null, null);
         when(writer.send(anyLong(), anyString(), any(), anyString())).thenThrow(new IllegalStateException("stop after capture"));
