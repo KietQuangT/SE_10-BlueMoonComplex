@@ -84,6 +84,7 @@ Khai báo tạm trú không thuộc luồng S06 đã duyệt. Trạng thái nhâ
 | FR-PAY-004 | Mỗi lệnh thay đổi dùng UUID idempotency duy nhất toàn hệ thống; cùng actor/key/payload trả kết quả cũ, khác actor hoặc payload với cùng key trả xung đột. | D27 |
 | FR-PAY-005 | Phiếu sai được hủy có lý do rồi nhập lại, không sửa/xóa trực tiếp. Phải đảo hết phân bổ liên quan trước khi hủy phiếu tạo credit đã dùng; đảo phân bổ khôi phục nợ và credit. Hoàn tiền mặt thực tế ngoài phạm vi S09. | D27 |
 | FR-PAY-006 | Số đã thanh toán và số còn nợ phản ánh receipt còn hiệu lực và phân bổ credit đang hiệu lực; trạng thái và lịch sử hóa đơn/phiếu theo hợp đồng S08–S10. | D26–D27 |
+| FR-PAY-007 | RESIDENT tạo yêu cầu thanh toán cho một hóa đơn hoặc tổng nợ hóa đơn ISSUED; server tính số tiền, từ chối khi hộ có credit, mỗi hộ có tối đa một yêu cầu PENDING trong 24 giờ. Yêu cầu trả payload QR mô phỏng; chỉ account cùng hộ xem/hủy được; dữ liệu nợ thay đổi thì không trả payload QR. | D40 |
 
 ### 3.5. Báo cáo và chia sẻ dữ liệu
 
