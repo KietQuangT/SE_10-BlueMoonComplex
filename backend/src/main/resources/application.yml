@@ -40,6 +40,10 @@ management:
       probes:
         enabled: true
 app:
+  reminder:
+    enabled: ${APP_REMINDER_ENABLED:true}
+    overdue-days: ${APP_REMINDER_OVERDUE_DAYS:5}
+    repeat-days: ${APP_REMINDER_REPEAT_DAYS:30}
   cors:
     allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
 logging:

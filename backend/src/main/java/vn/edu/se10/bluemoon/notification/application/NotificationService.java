@@ -4,7 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -18,9 +21,11 @@ import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.notification.persistence.Notification;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.AdminNotificationResponse;
+import vn.edu.se10.bluemoon.notification.api.NotificationController;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.ResidentNotificationResponse;
 import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotificationRequest;
 import vn.edu.se10.bluemoon.residency.application.HouseholdLookup;
+import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
 
 @Service
 public class NotificationService {
@@ -29,12 +34,21 @@ public class NotificationService {
     private final NotificationWriter writer;
     private final HouseholdLookup households;
     private final Clock clock;
-    public NotificationService(NotificationRepository repository, NotificationWriter writer, HouseholdLookup households, Clock clock) {
-        this.repository = repository; this.writer = writer; this.households = households; this.clock = clock;
+    private final ReminderProperties reminderProperties;
+    public NotificationService(NotificationRepository repository, NotificationWriter writer, HouseholdLookup households, Clock clock,
+                               ReminderProperties reminderProperties) {
+        this.repository = repository; this.writer = writer; this.households = households; this.clock = clock; this.reminderProperties = reminderProperties;
     }
 
     public record SendValues(String title, String body, boolean urgent, String targetType, Long householdId, Long userId) { }
     public record SendResult(Notification notification, boolean created) { }
+
+    public List<Long> unarchivedReminderHouseholds() { return repository.unarchivedReminderHouseholds(); }
+    public LocalDate latestReminderDate(long householdId) { return repository.latestReminderDate(householdId); }
+    public void archiveReminders(long householdId) { writer.archiveReminders(householdId); }
+    public Notification createReminder(long householdId, LocalDate date, BigDecimal debt, BigDecimal credit, LocalDate dueDate, String body) {
+        return writer.reminder(householdId, date, debt, credit, dueDate, body);
+    }
 
     public SendResult send(long actorId, String rawKey, SendNotificationRequest request) {
         String key = normalizeKey(rawKey);
@@ -61,15 +75,24 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public PageResponse<ResidentNotificationResponse> resident(AuthenticatedUser actor, int page, int size) {
+        return resident(actor, page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ResidentNotificationResponse> resident(AuthenticatedUser actor, int page, int size, Boolean archived) {
         if (actor == null || !"RESIDENT".equals(actor.role()) || actor.householdId() == null || actor.householdId() <= 0)
             throw new org.springframework.security.access.AccessDeniedException("Không có quyền truy cập.");
         if (households.findStatus(actor.householdId()).isEmpty())
             throw new org.springframework.security.access.AccessDeniedException("Không có quyền truy cập.");
         validatePaging(page, size);
         var cutoff = clock.instant().atZone(BUSINESS_ZONE).minusMonths(12).toInstant();
-        var result = repository.listResident(cutoff, actor.householdId(), actor.userId(), PageRequest.of(page, size));
+        LocalDate overdueCutoff = LocalDate.now(clock.withZone(BUSINESS_ZONE)).minusDays(reminderProperties.getOverdueDays());
+        int archiveFilter = archived == null ? -1 : archived ? 1 : 0;
+        var result = repository.listResidentFiltered(cutoff, actor.householdId(), actor.userId(), archiveFilter, overdueCutoff, PageRequest.of(page, size));
         return new PageResponse<>(result.getContent().stream().map(n -> new ResidentNotificationResponse(n.getId(), n.getTitle(),
-                n.getBody(), n.isUrgent(), n.getCreatedAt())).toList(), result.getNumber(), result.getSize(),
+                n.getBody(), n.isUrgent(), n.getCreatedAt(), n.isReminder() && repository.isArchivedReminder(n.getId(), overdueCutoff),
+                n.isReminder() ? new NotificationController.Reminder(n.getReminderDebt().toPlainString(), n.getReminderCredit().toPlainString(),
+                        n.getReminderDueDate().toString(), n.getReminderCredit().signum() == 0) : null)).toList(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
     }
 
@@ -108,6 +131,6 @@ public class NotificationService {
     private static AdminNotificationResponse adminResponse(Notification n) {
         return new AdminNotificationResponse(n.getId(), n.getTitle(), n.getBody(), n.isUrgent(), n.getTargetType(),
                 n.getTargetHouseholdId(), n.getTargetUserId(), n.getCreatedAt(), n.getCreatedBy(),
-                n.getRevokedAt() == null ? "ACTIVE" : "REVOKED", n.getRevokedAt(), n.getRevokedBy());
+                n.getRevokedAt() == null ? "ACTIVE" : "REVOKED", n.getRevokedAt(), n.getRevokedBy(), NotificationController.reminder(n));
     }
 }

@@ -2,6 +2,8 @@ package vn.edu.se10.bluemoon.notification.persistence;
 
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "notifications")
@@ -14,12 +16,17 @@ public class Notification {
     @Column(name = "target_type", nullable = false, length = 20) private String targetType;
     @Column(name = "target_household_id") private Long targetHouseholdId;
     @Column(name = "target_user_id") private Long targetUserId;
-    @Column(name = "idempotency_key", nullable = false, length = 36) private String idempotencyKey;
-    @Column(name = "request_fingerprint", nullable = false, length = 64) private String requestFingerprint;
-    @Column(name = "created_by", nullable = false) private Long createdBy;
+    @Column(name = "idempotency_key", length = 36) private String idempotencyKey;
+    @Column(name = "request_fingerprint", length = 64) private String requestFingerprint;
+    @Column(name = "created_by") private Long createdBy;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
     @Column(name = "revoked_by") private Long revokedBy;
     @Column(name = "revoked_at") private Instant revokedAt;
+    @Column(name = "reminder_date") private LocalDate reminderDate;
+    @Column(name = "reminder_debt", precision = 24, scale = 0) private BigDecimal reminderDebt;
+    @Column(name = "reminder_credit", precision = 24, scale = 0) private BigDecimal reminderCredit;
+    @Column(name = "reminder_due_date") private LocalDate reminderDueDate;
+    @Column(name = "reminder_archived_at") private Instant reminderArchivedAt;
 
     protected Notification() { }
     public Notification(String title, String body, boolean urgent, String targetType, Long targetHouseholdId,
@@ -29,7 +36,14 @@ public class Notification {
         this.idempotencyKey = idempotencyKey; this.requestFingerprint = requestFingerprint;
         this.createdBy = createdBy; this.createdAt = createdAt;
     }
+    public Notification(String body, long householdId, LocalDate date, BigDecimal debt, BigDecimal credit,
+                        LocalDate dueDate, Instant createdAt) {
+        this.title = "Nhắc nợ phí"; this.body = body; this.urgent = true; this.targetType = "HOUSEHOLD";
+        this.targetHouseholdId = householdId; this.createdAt = createdAt; this.reminderDate = date;
+        this.reminderDebt = debt; this.reminderCredit = credit; this.reminderDueDate = dueDate;
+    }
     public void revoke(long actorId, Instant at) { revokedBy = actorId; revokedAt = at; }
+    public void archive(Instant at) { reminderArchivedAt = at; }
     public Long getId() { return id; }
     public String getTitle() { return title; }
     public String getBody() { return body; }
@@ -43,4 +57,10 @@ public class Notification {
     public Instant getCreatedAt() { return createdAt; }
     public Long getRevokedBy() { return revokedBy; }
     public Instant getRevokedAt() { return revokedAt; }
+    public LocalDate getReminderDate() { return reminderDate; }
+    public BigDecimal getReminderDebt() { return reminderDebt; }
+    public BigDecimal getReminderCredit() { return reminderCredit; }
+    public LocalDate getReminderDueDate() { return reminderDueDate; }
+    public Instant getReminderArchivedAt() { return reminderArchivedAt; }
+    public boolean isReminder() { return reminderDate != null; }
 }

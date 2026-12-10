@@ -379,3 +379,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `-Pintegration verify` trên MySQL 8.4 dùng một lần, SHA `3b9b4b2`: 516 unit, 258 integration, 0 lỗi, 0 bỏ qua; `PaymentRequestIT` 24/24; Flyway lên V15.
 - QA Codex 23/23 PASS (lời worker, verifier đối chiếu số test). Review Opus: đạt kèm lưu ý, không lỗi chặn.
 - Chưa có: nâng cấp DB V14 có dữ liệu, test deadlock tạo yêu cầu và phát hành kỳ, UI (V2-23). Vài ca QA assert yếu hơn mô tả (QA-03, 10, 13, 20).
+
+### V2-31 — nhắc nợ
+
+- `cd backend && ./mvnw -B -ntp test` trên JDK 21.0.9: 520 test, 0 failure/error/skipped; `DebtReminderServiceTest` 2/2, `DebtReminderScheduleTest` 1/1, `NotificationApiTest` 5/5.
+- `DebtReminderIT` được thêm để kiểm tra ghi V16, chống gửi trùng theo ngày, không audit, và archive sau thanh toán. Chưa chạy integration/MySQL theo ràng buộc task; V16/FK/constraint và SQL phân trang archive chưa được kiểm chứng trên DB thật.
+- Chưa kiểm tra hiệu năng truy vấn reminder, chạy đúng 08:00 trên host, hay UI QR/lưu trữ (V2-60).
