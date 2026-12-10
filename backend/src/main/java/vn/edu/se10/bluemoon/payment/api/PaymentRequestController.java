@@ -2,6 +2,9 @@ package vn.edu.se10.bluemoon.payment.api;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.Enumeration;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,10 +18,12 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.payment.application.PaymentRequestService;
+import vn.edu.se10.bluemoon.common.error.BadRequestException;
 
 @RestController
 @RequestMapping("/api/v1/resident/payment-requests")
 public class PaymentRequestController {
+    private static final Set<String> NO_QUERY_KEYS = Set.of();
     private final PaymentRequestService service;
     public PaymentRequestController(PaymentRequestService service) { this.service = service; }
     public record CreateRequest(Long invoiceId, String idempotencyKey) { }
@@ -31,7 +36,8 @@ public class PaymentRequestController {
     }
 
     @GetMapping("/current")
-    public ResponseEntity<Map<String,Object>> current(@AuthenticationPrincipal AuthenticatedUser actor) {
+    public ResponseEntity<Map<String,Object>> current(@AuthenticationPrincipal AuthenticatedUser actor, HttpServletRequest request) {
+        checkAllowedQueryKeys(request);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body(service.current(actor)));
     }
 
@@ -49,5 +55,12 @@ public class PaymentRequestController {
         result.put("notice",response.notice()); result.put("stale",response.stale()); result.put("createdAt",response.createdAt());
         result.put("expiresAt",response.expiresAt()); result.put("items",response.items());
         return result;
+    }
+
+    private static void checkAllowedQueryKeys(HttpServletRequest request) {
+        Enumeration<String> names = request.getParameterNames();
+        while (names.hasMoreElements()) {
+            if (!NO_QUERY_KEYS.contains(names.nextElement())) throw new BadRequestException("INVALID_FILTER");
+        }
     }
 }

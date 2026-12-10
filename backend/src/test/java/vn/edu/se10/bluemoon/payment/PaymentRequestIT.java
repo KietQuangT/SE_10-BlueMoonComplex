@@ -21,7 +21,7 @@ class PaymentRequestIT {
         long resident = user("RESIDENT");
         long household = household();
         jdbc.update("UPDATE users SET household_id=? WHERE id=?", household, resident);
-        long invoice = invoice(accountant, household, "V220-" + UUID.randomUUID().toString().substring(0,8));
+        long invoice = invoice(accountant, household, "9988-01");
         var actor = new AuthenticatedUser(resident,"resident","Resident","RESIDENT",household,false);
         String key = UUID.randomUUID().toString();
 
