@@ -101,14 +101,14 @@ class DebtReminderIT {
         nonTransactionalInvoice = null;
     }
 
-    @Test void qa01_v16MigrationIsAppliedAndApplicationSchemaValidationStarts() {
+    @Test void qa01_v17MigrationIsAppliedAndApplicationSchemaValidationStarts() {
         String schema = "qa_v231_empty_" + UUID.randomUUID().toString().replace("-", "");
         try {
             Flyway migration = migration(schema, null);
             migration.migrate();
             try (Connection connection = dataSource.getConnection()) {
                 connection.setCatalog(schema);
-                assertEquals("16", new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
+                assertEquals("17", new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
                         .queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
             }
             startApplicationWithSchema(schema);
