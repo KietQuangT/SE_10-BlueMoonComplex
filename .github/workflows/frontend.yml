@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: 22
       - name: Deploy to Vercel
-        run: npx vercel@41 deploy --prod --yes --token="$VERCEL_TOKEN"
+        run: npx vercel@68 deploy --prod --yes --token="$VERCEL_TOKEN"
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
