@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { AmbientBackground } from './art/AmbientBackground';
 import { AppShell } from './components/AppShell';
 import { QaDrawer } from './components/QaDrawer';
 import { SHOW_DEV_TOOLS } from './lib/devTools';
@@ -107,6 +108,7 @@ export function App(): React.ReactElement {
   const residentRouteKey = `${mode}:${user?.username ?? ''}:${user?.householdId ?? ''}`;
   return (
     <BrowserRouter>
+      <AmbientBackground />
       <Routes>
         {/* Public Login Route */}
         <Route path="/login" element={<LoginPage />} />

@@ -1,0 +1,40 @@
+.bm-ambient,
+.bm-login-art {
+  display: block;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.bm-ambient {
+  position: fixed;
+  z-index: 0;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+.bm-login-art {
+  position: absolute;
+}
+
+button.motion-pause {
+  min-width: 36px;
+  min-height: 36px;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.resident-shell .motion-pause {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 680px) {
+  .app-topbar .motion-pause span {
+    display: none;
+  }
+}
