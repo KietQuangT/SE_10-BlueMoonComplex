@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.TimeZone;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
@@ -170,11 +171,16 @@ class DebtReminderIT {
     @Test void qa09_persistsReminderDatesAsCalendarDates() {
         long accountant = user(), household = household();
         invoice(accountant, household, new BigDecimal("1000000"));
-        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
-
-        var dates = jdbc.queryForMap("SELECT CAST(reminder_date AS CHAR) AS reminder_date, CAST(reminder_due_date AS CHAR) AS due_date FROM notifications WHERE target_household_id=?", household);
-        assertEquals("2026-11-15", dates.get("reminder_date"));
-        assertEquals("2026-11-10", dates.get("due_date"));
+        TimeZone previous = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
+            reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+            var dates = jdbc.queryForMap("SELECT CAST(reminder_date AS CHAR) AS reminder_date, CAST(reminder_due_date AS CHAR) AS due_date FROM notifications WHERE target_household_id=?", household);
+            assertEquals("2026-11-15", dates.get("reminder_date"));
+            assertEquals("2026-11-10", dates.get("due_date"));
+        } finally {
+            TimeZone.setDefault(previous);
+        }
     }
 
     @Test void qa10_repeatedRunOnSameDateKeepsOneReminder() {
@@ -193,13 +199,20 @@ class DebtReminderIT {
         try (var pool = Executors.newFixedThreadPool(2)) {
             for (int run = 0; run < 20; run++) {
                 long accountant = user(), household = household();
-                invoice(accountant, household, new BigDecimal("1000000"));
+                long invoice = invoice(accountant, household, new BigDecimal("1000000"));
                 var barrier = new CyclicBarrier(2);
                 var first = pool.submit(() -> { barrier.await(); reminders.processHousehold(household, LocalDate.of(2026, 11, 15)); return null; });
                 var second = pool.submit(() -> { barrier.await(); reminders.processHousehold(household, LocalDate.of(2026, 11, 15)); return null; });
                 first.get(10, TimeUnit.SECONDS);
                 second.get(10, TimeUnit.SECONDS);
                 assertEquals(1, reminderCount(household));
+                long period = jdbc.queryForObject("SELECT period_id FROM invoices WHERE id=?", Long.class, invoice);
+                jdbc.update("DELETE FROM notifications WHERE target_household_id=?", household);
+                jdbc.update("DELETE FROM payment_household_locks WHERE household_id=?", household);
+                jdbc.update("DELETE FROM invoices WHERE id=?", invoice);
+                jdbc.update("DELETE FROM billing_periods WHERE id=?", period);
+                jdbc.update("DELETE FROM users WHERE id=?", accountant);
+                jdbc.update("DELETE FROM households WHERE id=?", household);
             }
         }
     }
@@ -241,7 +254,7 @@ class DebtReminderIT {
     }
 
     @Test void qa24_inactiveHouseholdWithOverdueDebtIsReminded() {
-        long accountant = user(), household = household();
+        long accountant = user(), household = inactiveHousehold();
         invoice(accountant, household, new BigDecimal("1000000"));
         reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
         assertEquals(1, reminderCount(household));
@@ -278,8 +291,16 @@ class DebtReminderIT {
     }
 
     private long household() {
+        return household("ACTIVE");
+    }
+
+    private long inactiveHousehold() {
+        return household("INACTIVE");
+    }
+
+    private long household(String status) {
         String code = "reminder-it-" + UUID.randomUUID();
-        jdbc.update("INSERT INTO households (household_code, apartment_code, area_m2, status, created_at, updated_at) VALUES (?, ?, 30, 'INACTIVE', NOW(6), NOW(6))", code, code);
+        jdbc.update("INSERT INTO households (household_code, apartment_code, area_m2, status, created_at, updated_at) VALUES (?, ?, 30, ?, NOW(6), NOW(6))", code, code, status);
         return jdbc.queryForObject("SELECT id FROM households WHERE household_code=?", Long.class, code);
     }
 
