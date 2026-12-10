@@ -34,7 +34,7 @@ class DebtReminderServiceTest {
         verify(payments).lockHousehold(8);
         verify(notifications).latestReminderDate(8);
         verify(notifications).createReminder(8, LocalDate.of(2026, 11, 15), new BigDecimal("150"), new BigDecimal("25"),
-                LocalDate.of(2026, 11, 10), "Còn nợ 150 VND, trong đó quá hạn 100 VND. Hạn nộp sớm nhất: 2026-11-10. Số dư nộp thừa: 25 VND. Liên hệ kế toán để bù trừ.");
+                LocalDate.of(2026, 11, 10), "Còn nợ 150 VND, trong đó quá hạn 100 VND. Hạn nộp sớm nhất: 10/11/2026. Số dư nộp thừa: 25 VND. Liên hệ kế toán để bù trừ.");
         verifyNoMoreInteractions(notifications);
     }
 

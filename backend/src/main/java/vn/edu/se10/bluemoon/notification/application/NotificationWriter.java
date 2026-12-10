@@ -3,7 +3,6 @@ package vn.edu.se10.bluemoon.notification.application;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,9 +58,7 @@ public class NotificationWriter {
 
     @Transactional
     public void archiveReminders(long householdId) {
-        List<Notification> rows = repository.findAllByTargetHouseholdIdAndReminderDateIsNotNullAndReminderArchivedAtIsNull(householdId);
-        var now = clock.instant();
-        rows.forEach(n -> n.archive(now));
+        repository.archiveReminders(householdId, clock.instant());
     }
 
     private void validateTarget(NotificationService.SendValues values) {

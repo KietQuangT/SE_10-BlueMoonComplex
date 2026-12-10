@@ -47,7 +47,7 @@ class DebtReminderIT {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE target_household_id=? AND reminder_date=?", Integer.class, household, today));
         var reminder = jdbc.queryForMap("SELECT title, body, urgent, reminder_debt, reminder_credit, reminder_due_date, created_by, idempotency_key FROM notifications WHERE target_household_id=?", household);
         assertEquals("Nhắc nợ phí", reminder.get("title"));
-        assertEquals("Còn nợ 1.500.000 VND, trong đó quá hạn 1.500.000 VND. Hạn nộp sớm nhất: 2026-11-10.", reminder.get("body"));
+        assertEquals("Còn nợ 1.500.000 VND, trong đó quá hạn 1.500.000 VND. Hạn nộp sớm nhất: 10/11/2026.", reminder.get("body"));
         assertEquals(1, ((Number) reminder.get("urgent")).intValue());
         assertEquals(0, ((BigDecimal) reminder.get("reminder_credit")).compareTo(BigDecimal.ZERO));
         assertNull(reminder.get("created_by"));

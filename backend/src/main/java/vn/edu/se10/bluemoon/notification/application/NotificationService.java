@@ -26,6 +26,7 @@ import vn.edu.se10.bluemoon.notification.api.NotificationController.ResidentNoti
 import vn.edu.se10.bluemoon.notification.api.NotificationController.SendNotificationRequest;
 import vn.edu.se10.bluemoon.residency.application.HouseholdLookup;
 import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
+import vn.edu.se10.bluemoon.billing.application.PaymentInvoiceAccess;
 
 @Service
 public class NotificationService {
@@ -35,9 +36,11 @@ public class NotificationService {
     private final HouseholdLookup households;
     private final Clock clock;
     private final ReminderProperties reminderProperties;
+    private final PaymentInvoiceAccess billing;
     public NotificationService(NotificationRepository repository, NotificationWriter writer, HouseholdLookup households, Clock clock,
-                               ReminderProperties reminderProperties) {
-        this.repository = repository; this.writer = writer; this.households = households; this.clock = clock; this.reminderProperties = reminderProperties;
+                               ReminderProperties reminderProperties, PaymentInvoiceAccess billing) {
+        this.repository = repository; this.writer = writer; this.households = households; this.clock = clock;
+        this.reminderProperties = reminderProperties; this.billing = billing;
     }
 
     public record SendValues(String title, String body, boolean urgent, String targetType, Long householdId, Long userId) { }
@@ -86,11 +89,14 @@ public class NotificationService {
             throw new org.springframework.security.access.AccessDeniedException("Không có quyền truy cập.");
         validatePaging(page, size);
         var cutoff = clock.instant().atZone(BUSINESS_ZONE).minusMonths(12).toInstant();
-        LocalDate overdueCutoff = LocalDate.now(clock.withZone(BUSINESS_ZONE)).minusDays(reminderProperties.getOverdueDays());
+        LocalDate overdueCutoff = clock.instant().atZone(BUSINESS_ZONE).toLocalDate().minusDays(reminderProperties.getOverdueDays());
+        boolean householdHasOverdue = billing.paymentDebts(actor.householdId()).stream()
+                .anyMatch(invoice -> !invoice.dueDate().isAfter(overdueCutoff));
         int archiveFilter = archived == null ? -1 : archived ? 1 : 0;
-        var result = repository.listResidentFiltered(cutoff, actor.householdId(), actor.userId(), archiveFilter, overdueCutoff, PageRequest.of(page, size));
+        var result = repository.listResidentFiltered(cutoff, actor.householdId(), actor.userId(), archiveFilter,
+                householdHasOverdue, PageRequest.of(page, size));
         return new PageResponse<>(result.getContent().stream().map(n -> new ResidentNotificationResponse(n.getId(), n.getTitle(),
-                n.getBody(), n.isUrgent(), n.getCreatedAt(), n.isReminder() && repository.isArchivedReminder(n.getId(), overdueCutoff),
+                n.getBody(), n.isUrgent(), n.getCreatedAt(), n.isReminder() && (n.getReminderArchivedAt() != null || !householdHasOverdue),
                 n.isReminder() ? new NotificationController.Reminder(n.getReminderDebt().toPlainString(), n.getReminderCredit().toPlainString(),
                         n.getReminderDueDate().toString(), n.getReminderCredit().signum() == 0) : null)).toList(), result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());
