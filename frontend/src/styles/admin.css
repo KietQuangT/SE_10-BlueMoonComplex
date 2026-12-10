@@ -1,0 +1,194 @@
+/* ==========================================================================
+   BlueMoon Complex — Admin Residency & Account Screens (A01–A06)
+   Reuses design tokens and base classes from tokens.css & app.css.
+   ========================================================================== */
+
+/* Shared panel header & form footer matching Midnight Print reference */
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 19px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.panel-head-copy {
+  min-width: 0;
+}
+
+.panel-head p {
+  margin: 3px 0 0;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.panel-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.form-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 19px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.admin-form-wrap {
+  max-width: 780px;
+}
+
+.admin-form-note {
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+
+.admin-footnote {
+  margin: 0 0 18px;
+}
+
+/* Split detail layout columns (A02 HouseholdDetail, A05 AbsenceApprovals) */
+.admin-detail-main,
+.admin-detail-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-detail-side .detail-dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-detail-side .detail-span-2 {
+  grid-column: 1 / -1;
+}
+
+.admin-account-list {
+  padding: 0;
+}
+
+.admin-account-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.admin-account-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.admin-account-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-account-meta strong,
+.admin-account-meta span {
+  display: block;
+}
+
+.admin-account-meta span {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+/* Prevent nested surface borders when StateFrame panels render inside a surface-box */
+.surface-box > .surface-box {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* ApiAbsenceApprovals toolbar & suggestion combobox */
+.admin-absence-filters {
+  width: 100%;
+  align-items: flex-start;
+}
+
+.admin-absence-filters .form-field {
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.admin-decision-form {
+  margin-top: 12px;
+}
+
+.suggestion-overlay .plain-list {
+  padding: 4px;
+  gap: 2px;
+}
+
+.suggestion-overlay [role='option'] {
+  justify-content: flex-start;
+  text-align: left;
+  height: auto;
+  padding: 8px 10px;
+}
+
+/* Wrap long Vietnamese prose cells without stretching narrow tables */
+.ledger-table td.admin-wrap-cell {
+  min-width: 14ch;
+  max-width: 34ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-dev-hint {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-subtle);
+  margin: 0;
+}
+
+/* Responsive adjustments down to 320px */
+@media (max-width: 680px) {
+  .panel-head {
+    padding: 14px;
+  }
+
+  .form-foot {
+    padding: 12px 14px;
+  }
+
+  .admin-absence-filters .form-field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .box-toolbar .inline-field:has(> .select) {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .box-toolbar .inline-field:has(> .select) > .select {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 390px) {
+  .panel-head .btn {
+    white-space: normal;
+  }
+
+  .admin-detail-side .detail-dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .box-toolbar .inline-field:has(> .select) {
+    flex-basis: 100%;
+  }
+}
