@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import vn.edu.se10.bluemoon.common.audit.AuditService;
 import vn.edu.se10.bluemoon.identity.application.LoginAttemptService;
 import vn.edu.se10.bluemoon.identity.application.LoginRateLimiter;
@@ -16,6 +17,31 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class LoginAttemptServiceTest {
+    @Test void invalidUsernameVariantsSkipLookupAndUseUnknownCounter() {
+        UserRepository users=mock(UserRepository.class); Role role=mock(Role.class); AuditService audit=mock(AuditService.class);
+        AuthenticationManager manager=mock(AuthenticationManager.class); PasswordEncoder encoder=mock(PasswordEncoder.class);
+        Instant now=Instant.parse("2026-11-07T00:00:00Z"); Clock clock=Clock.fixed(now,ZoneOffset.UTC);
+        User user=User.create("user","User",null,"hash",role,null,false,now); ReflectionTestUtils.setField(user,"id",1L);
+        when(role.getCode()).thenReturn("ADMIN"); when(users.findByUsernameForUpdate("user")).thenReturn(Optional.of(user));
+        when(encoder.matches(anyString(), anyString())).thenReturn(false);
+        Authentication authenticated=mock(Authentication.class); when(authenticated.isAuthenticated()).thenReturn(true);
+        doReturn(authenticated).when(manager).authenticate(any());
+        LoginAttemptService service=new LoginAttemptService(users,manager,audit,clock,new LoginRateLimiter(clock,1,Duration.ofMinutes(15)),encoder);
+
+        var fullWidth=service.login("ｕｓｅｒ","bad");
+        var softHyphen=service.login("us\u00ADer","bad");
+        verifyNoInteractions(users,manager);
+        when(users.findByUsernameForUpdate("missing")).thenReturn(Optional.empty());
+        when(manager.authenticate(any())).thenThrow(new BadCredentialsException("bad"));
+        var absent=service.login("missing","bad");
+        assertThat(fullWidth).isEqualTo(softHyphen).isEqualTo(absent).isEqualTo(new LoginAttemptService.Result(null,false));
+        doReturn(authenticated).when(manager).authenticate(any());
+        assertThat(service.login("user","good").authenticated()).isTrue();
+        verify(users).findByUsernameForUpdate("user");
+        verify(manager,times(2)).authenticate(any());
+        verify(encoder,times(2)).matches(eq("bad"),anyString());
+    }
+
     @Test void realLoginPreservesEscalationAdminExemptionAndReset() {
         UserRepository users=mock(UserRepository.class); Role role=mock(Role.class); AuditService audit=mock(AuditService.class);
         AuthenticationManager manager=mock(AuthenticationManager.class); Clock clock=mock(Clock.class);
