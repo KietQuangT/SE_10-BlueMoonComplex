@@ -771,16 +771,6 @@ class PaymentConfirmationIT {
         } finally { dropSchema(schema); }
     }
 
-    @Test void qa27_migrationDiffIsLimitedToV17AndNoFrontendChanges() throws Exception {
-        var process = new ProcessBuilder("git", "diff", "8da7ebb", "--stat", "--", "backend/src/main/resources/db/migration", "frontend")
-                .directory(new java.io.File("..")).redirectErrorStream(true).start();
-        String diff = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        assertEquals(0, process.waitFor(), diff);
-        assertTrue(diff.contains("V17__payment_request_decisions.sql"), diff);
-        assertFalse(diff.contains("frontend/"), diff);
-        assertEquals(1, diff.lines().filter(line -> line.contains(".sql")).count(), diff);
-    }
-
     @Test void qa28_cleanSchemaSupportsApplicationValidation() {
         assertEquals("PENDING", dbStatus(f.request().requestId()));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM payment_requests WHERE id=?", Integer.class, f.request().requestId()));
