@@ -27,9 +27,9 @@ notify_once() {
     local sha="$1" key="$2" message="$3" marker
     valid_sha "$sha" || sha="unknown"
     marker="${BM_HOME}/.notice-${sha}-${key}"
+    log "$message"
     [[ -e "$marker" ]] && return 0
     : >"$marker"
-    log "$message"
     osascript -e "display notification \"${message}\" with title \"BlueMoon deploy\"" >/dev/null 2>&1 || true
 }
 
@@ -51,34 +51,47 @@ release_lock() {
 }
 
 api_get() {
-    local url="$1" body code
-    body="$(curl -fsS --connect-timeout 10 --max-time 30 -H 'Accept: application/vnd.github+json' "https://api.github.com${url}")" || return 1
+    local url="${1#/}" body
+    body="$(gh api --method GET "$url")" || return 1
     jq -e . >/dev/null 2>&1 <<<"$body" || return 1
     printf '%s' "$body"
 }
 
 compose() { "${COMPOSE[@]}" "$@"; }
 
-notify_deploy_failure() { notify_once "$1" "$2" "$3"; }
+notify_deploy_failure() {
+    notify_once "$1" "$2" "$3"
+    printf '%s\n' "$3" >&2
+}
 
 deploy_sha() {
-    local sha="$1" container image
+    local sha="$1" manual="${2:-false}" container image health start
     valid_sha "$sha" || { notify_deploy_failure "$sha" bad-sha "Invalid deploy SHA; stopped."; return 1; }
     git -C "$REPO_DIR" checkout --detach "$sha" >>"$LOG" 2>&1 || { notify_deploy_failure "$sha" checkout "Could not check out target commit; stopped."; return 1; }
     container="$(compose ps --status running -q backend 2>/dev/null || true)"
-    [[ "$container" =~ ^[0-9a-f]{12,64}$ ]] || { notify_deploy_failure "$sha" old-container "Could not identify the running backend container; stopped."; return 1; }
-    image="$(docker inspect --format '{{.Image}}' "$container" 2>/dev/null || true)"
-    [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || { notify_deploy_failure "$sha" old-image "Could not identify the running backend image; stopped."; return 1; }
-    docker image tag "$image" bluemoon-public-backend:previous || { notify_deploy_failure "$sha" old-image-tag "Could not save the running image for rollback; stopped."; return 1; }
+    if [[ "$container" =~ ^[0-9a-f]{12,64}$ ]]; then
+        image="$(docker inspect --format '{{.Image}}' "$container" 2>/dev/null || true)"
+        [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]] || { notify_deploy_failure "$sha" old-image "Could not identify the running backend image; stopped."; return 1; }
+        docker image tag "$image" bluemoon-public-backend:previous || { notify_deploy_failure "$sha" old-image-tag "Could not save the running image for rollback; stopped."; return 1; }
+    elif [[ "$manual" == true ]]; then
+        image=""
+        log "No running backend image was available; manual deployment will skip rollback if needed."
+        printf 'No running backend image; rollback will be unavailable.\n' >&2
+    else
+        notify_deploy_failure "$sha" old-container "Could not identify the running backend container; stopped."
+        return 1
+    fi
     if ! compose build backend >>"$LOG" 2>&1; then
         printf '%s\n' "$sha" >"$FAILED"
         notify_deploy_failure "$sha" build "Backend build failed; the running container was left in place."; return 1
     fi
-    if ! compose up -d backend >>"$LOG" 2>&1; then
-        printf '%s\n' "$sha" >"$FAILED"
-        notify_deploy_failure "$sha" startup "Backend failed to start; attempting rollback."
-    else
-        local start=$SECONDS health=""
+    if [[ "$manual" != true ]] && [[ -z "$(compose ps --status running -q backend 2>/dev/null || true)" ]]; then
+        log "Backend stopped during build; automatic deploy did not start it."
+        printf 'Backend stopped during build; automatic deploy was not started.\n' >&2
+        return 1
+    fi
+    if compose up -d backend >>"$LOG" 2>&1; then
+        start=$SECONDS
         while (( SECONDS - start < BM_HEALTH_TIMEOUT )); do
             health="$(curl -fsS --connect-timeout 2 --max-time 4 http://localhost:8080/actuator/health 2>/dev/null || true)"
             if [[ "$(jq -er 'select(type=="object") | .status | select(type=="string")' <<<"$health" 2>/dev/null || true)" == "UP" ]]; then
@@ -89,34 +102,63 @@ deploy_sha() {
             fi
             sleep 2
         done
-        printf '%s\n' "$sha" >"$FAILED"
-        notify_deploy_failure "$sha" health "Backend health did not reach UP in 120 seconds; attempting rollback."
-    fi
-    if docker image tag bluemoon-public-backend:previous bluemoon-public-backend:latest && compose up -d --no-build backend >>"$LOG" 2>&1; then
-        log "Rollback to previous backend image succeeded for ${sha}."
+        notify_deploy_failure "$sha" health "Backend health did not reach UP; attempting rollback."
     else
-        notify_deploy_failure "$sha" rollback "Rollback failed; inspect the backend container immediately."
+        notify_deploy_failure "$sha" startup "Backend failed to start; attempting rollback."
     fi
+    if [[ -z "$image" ]]; then
+        printf '%s\n' "$sha" >"$FAILED"
+        notify_deploy_failure "$sha" rollback "No previous backend image was available; the backend may not be running."
+        return 1
+    fi
+    if ! docker image tag bluemoon-public-backend:previous bluemoon-public-backend:latest; then
+        printf '%s\n' "$sha" >"$FAILED"
+        notify_deploy_failure "$sha" rollback "Could not restore the previous backend image; the backend is not running correctly."
+        return 1
+    fi
+    if [[ -z "$(compose ps --status running -q db 2>/dev/null || true)" ]]; then
+        log "Database stopped before rollback; rollback skipped and failed SHA was not recorded."
+        printf 'Database stopped; rollback was skipped and failed SHA was not recorded.\n' >&2
+        return 1
+    fi
+    if compose up -d --no-build backend >>"$LOG" 2>&1; then
+        start=$SECONDS
+        while (( SECONDS - start < BM_HEALTH_TIMEOUT )); do
+            health="$(curl -fsS --connect-timeout 2 --max-time 4 http://localhost:8080/actuator/health 2>/dev/null || true)"
+            if [[ "$(jq -er 'select(type=="object") | .status | select(type=="string")' <<<"$health" 2>/dev/null || true)" == "UP" ]]; then
+                log "Rollback to previous backend image succeeded for ${sha}."
+                printf '%s\n' "$sha" >"$FAILED"
+                return 1
+            fi
+            sleep 2
+        done
+    fi
+    printf '%s\n' "$sha" >"$FAILED"
+    notify_deploy_failure "$sha" rollback "Rollback failed; the backend is not running correctly."
     return 1
 }
 
 manual_deploy() {
     local target
-    acquire_lock || return 0
-    trap release_lock EXIT INT TERM
+    acquire_lock || { printf 'Another deploy is already running.\n' >&2; return 1; }
+    trap release_lock EXIT
+    trap 'exit 130' INT TERM
     git -C "$REPO_DIR" fetch origin main >>"$LOG" 2>&1 || { notify_deploy_failure unknown fetch "Could not fetch origin/main; stopped."; return 1; }
+    rm -f "${BM_HOME}/.notice-unknown-fetch" "${BM_HOME}/.notice-unknown-bad-target"
     target="$(git -C "$REPO_DIR" rev-parse origin/main 2>/dev/null || true)"
     valid_sha "$target" || { notify_deploy_failure unknown bad-target "origin/main returned an invalid SHA; stopped."; return 1; }
-    deploy_sha "$target"
+    deploy_sha "$target" true
 }
 
 automatic_run() {
     local old target commits sha pulls pr merged infra_changed checks state conclusion path paths_file
     acquire_lock || return 0
-    trap release_lock EXIT INT TERM
+    trap release_lock EXIT
+    trap 'exit 130' INT TERM
     compose ps --status running -q backend >/dev/null 2>&1 || return 0
     [[ -n "$(compose ps --status running -q backend 2>/dev/null || true)" ]] || return 0
     git -C "$REPO_DIR" fetch origin main >>"$LOG" 2>&1 || { notify_deploy_failure unknown fetch "Could not fetch origin/main; stopped."; return 1; }
+    rm -f "${BM_HOME}/.notice-unknown-fetch" "${BM_HOME}/.notice-unknown-bad-target"
     target="$(git -C "$REPO_DIR" rev-parse origin/main 2>/dev/null || true)"
     valid_sha "$target" || { notify_deploy_failure unknown bad-target "origin/main returned an invalid SHA; stopped."; return 1; }
     old=""
@@ -166,18 +208,22 @@ automatic_run() {
 }
 
 install_agent() {
-    local source_dir source_script path_env
+    local source_dir source_script path_env gh_path gh_bin_dir
     source_dir="$(cd "$(dirname "$0")" && pwd -P)"
     source_script="${source_dir}/$(basename "$0")"
+    gh_path="$(command -v gh 2>/dev/null || true)"
+    [[ -n "$gh_path" ]] || { printf 'Error: install requires GitHub CLI (gh) in PATH.\n' >&2; return 1; }
+    gh auth status >/dev/null 2>&1 || { printf 'Error: sign in with `gh auth login` before installing auto-deploy.\n' >&2; return 1; }
     [[ -f .env ]] || { printf 'Error: .env must exist in the current directory.\n' >&2; return 1; }
-    case "$BM_HOME$HOME" in *'&'*|*'<'*|*'>'*|*'"'*) printf 'Error: HOME and BM_HOME must not contain XML special characters.\n' >&2; return 1;; esac
+    gh_bin_dir="${gh_path%/*}"
+    case "$BM_HOME$HOME$gh_bin_dir" in *'&'*|*'<'*|*'>'*|*'"'*) printf 'Error: HOME, BM_HOME, and gh path must not contain XML special characters.\n' >&2; return 1;; esac
     mkdir -p "$REPO_DIR" "$(dirname "$PLIST")" "$(dirname "$LOG")"
     if [[ ! -d "$REPO_DIR/.git" ]]; then git clone --branch main "https://github.com/${BM_REPO}.git" "$REPO_DIR"; fi
     cp .env "$ENV_FILE"
     chmod 600 "$ENV_FILE"
     cp "$source_script" "$SCRIPT_COPY"
     chmod 700 "$SCRIPT_COPY"
-    path_env="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    path_env="${gh_bin_dir}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     cat >"$PLIST" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -189,6 +235,7 @@ install_agent() {
 <key>StandardOutPath</key><string>${LOG}</string><key>StandardErrorPath</key><string>${LOG}</string>
 </dict></plist>
 EOF
+    if launchctl list "$LABEL" >/dev/null 2>&1; then launchctl unload -w "$PLIST"; fi
     if ! "$SCRIPT_COPY" deploy; then return 1; fi
     launchctl load -w "$PLIST"
 }
