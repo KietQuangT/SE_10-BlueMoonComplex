@@ -1,6 +1,9 @@
 package vn.edu.se10.bluemoon.notification.application;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,19 @@ public class NotificationWriter {
         n.revoke(actorId, clock.instant());
         audit.record(actorId, "NOTIFICATION_REVOKED", "Notification", Long.toString(id), Map.of("status", "REVOKED"));
         return n;
+    }
+
+    @Transactional
+    public Notification reminder(long householdId, LocalDate date, BigDecimal debt, BigDecimal credit, LocalDate dueDate,
+                                 String body) {
+        return repository.saveAndFlush(new Notification(body, householdId, date, debt, credit, dueDate, clock.instant()));
+    }
+
+    @Transactional
+    public void archiveReminders(long householdId) {
+        List<Notification> rows = repository.findAllByTargetHouseholdIdAndReminderDateIsNotNullAndReminderArchivedAtIsNull(householdId);
+        var now = clock.instant();
+        rows.forEach(n -> n.archive(now));
     }
 
     private void validateTarget(NotificationService.SendValues values) {

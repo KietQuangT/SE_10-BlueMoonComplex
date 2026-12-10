@@ -155,8 +155,13 @@ public class PaymentService {
     public Balance creditBalance(long householdId) {
         Long found = jdbc.queryForObject("SELECT COUNT(*) FROM households WHERE id=?", Long.class, householdId);
         if (found == null || found == 0) throw new NotFoundException("HOUSEHOLD_NOT_FOUND");
-        BigDecimal amount = jdbc.queryForObject("SELECT COALESCE(SUM(r.credit_amount - COALESCE((SELECT SUM(s.amount) FROM payment_credit_allocation_sources s JOIN payment_credit_allocations a ON a.id=s.allocation_id WHERE s.receipt_id=r.id AND a.status='ACTIVE'),0)),0) FROM payment_receipts r WHERE r.household_id=? AND r.status='POSTED'", BigDecimal.class, householdId);
+        BigDecimal amount = credit(householdId);
         return new Balance(householdId, amount.toPlainString());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    public BigDecimal credit(long householdId) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(r.credit_amount - COALESCE((SELECT SUM(s.amount) FROM payment_credit_allocation_sources s JOIN payment_credit_allocations a ON a.id=s.allocation_id WHERE s.receipt_id=r.id AND a.status='ACTIVE'),0)),0) FROM payment_receipts r WHERE r.household_id=? AND r.status='POSTED'", BigDecimal.class, householdId);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
