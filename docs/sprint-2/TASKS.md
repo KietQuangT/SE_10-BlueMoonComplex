@@ -39,7 +39,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☑ | V2-30 | M | Sơn | 3.2.1.1, PBI-016: thông báo khẩn, chung và theo hộ | Q2-09 | ADMIN gửi cho tất cả, hộ hoặc account; đánh dấu khẩn; thu hồi có audit; cư dân chỉ thấy tin của mình; gửi lại cùng UUID không nhân đôi; demo trên điện thoại thật; AC chung |
-| ☐ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
+| ☑ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
 | ☐ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☐ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
 | ☐ | V2-40 | S | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
@@ -165,6 +165,20 @@ Người nhận đầu ra: Sơn; UI và demo điện thoại thật thuộc Ki�
 Xác nhận quyết định: Sơn duyệt G1 hợp đồng V2-30 ngày 09/12/2026 (gồm V14, ACCOUNTANT 403, Q-12 tick phần backend) và cho thêm vòng sửa 3 ngày 10/12/2026; D39
 Chưa kiểm, lỗi còn lại: chưa demo điện thoại thật (V2-60); `CurrentAccountService.exists` ngoài danh sách file hợp đồng và `?page=abc` trả `VALIDATION` thay vì `INVALID_FILTER` (ghi D39, không chặn); `target_type` chưa `ascii_bin`; kiểm đích không khóa; Jackson với thuộc tính lạ chưa xác minh; hiệu năng câu OR (V2-70); chưa thử nâng cấp trên DB có dữ liệu V13; chưa có xác nhận bằng văn bản của Kiệt về UI thông báo
 Kết luận: tick phần backend theo bằng chứng trên và Q-12, kèm các điểm chưa kiểm
+```
+
+```text
+Task: V2-31 (WBS 3.2.1.1, PBI-020) — Nhắc nợ phí kèm cờ QR (backend)
+Commit/PR: be22bee (4abe4e1 mã; 125a084, 89cc233 merge main; d2ba0d8 và 6325756 sửa lỗi; 31eb67f test QA); nhánh hhoangsonnw/feat-v2-31-debt-reminder; chưa push, chưa PR
+Lệnh và kết quả (be22bee, 10/12/2026, MySQL 8.4 dùng một lần, DB sạch, TZ=UTC): `./mvnw -B -ntp -Pintegration verify` đạt; 529 unit và 291 integration, 0 failure/error, 2 skip
+AC: quá hạn 5 ngày (qa05); lặp 30 ngày và tối thiểu 7 (qa06, qa07, qa28); số nợ và hạn (qa04, qa16); số dư nộp thừa (qa17, qa18); chạy trùng không gửi đôi (qa10, qa11); trả xong không nhắc, chuyển lưu trữ (qa13, qa15, qa32–qa36); cờ qrAvailable true/false (NotificationIT, qa18); test bằng Clock giả
+Review: Opus 5.5 trên 6c6842b đạt, không lỗi chặn (sau đó chỉ đổi test)
+QA: worker Codex gpt-6-luna tại 31eb67f: 31 đạt, 3 lỗi, 2 bị chặn. QA-09 sửa ở 6325756; QA-30 xanh ở lượt trên; QA-31 lỗi do mốc diff cũ (so với main chỉ thêm V16, không đổi frontend)
+QA-01/02: 2 skip vì user DB không có CREATE DATABASE. QA-02 chạy tay: V15 có 2 tin cũ, áp V16, cột cũ không đổi, cột mới NULL. QA-01 phủ gián tiếp: Flyway tới V16 trên DB trống, ddl-auto=validate
+Đầu ra giao cho: Kiệt (V2-60: nút QR, mục lưu trữ; hợp đồng mục UI); Quân (V16 đã dùng)
+Assumption đã xác nhận: D43 (R1–R10), Sơn duyệt G1 ngày 10/12/2026; nút QR và mục lưu trữ chuyển V2-60
+Chưa kiểm, lỗi còn lại: chưa chạy nhiều instance thật; chưa quan sát job lúc 08:00 trên host; chưa đo hiệu năng (V2-70); rollback image sau khi đã có tin nhắc làm GET danh sách admin của bản cũ trả 500; profile restore-cleanup cần schema đã ở V16
+Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm chưa kiểm
 ```
 
 ```text
