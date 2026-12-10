@@ -38,7 +38,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| ☐ | V2-30 | M | Sơn | 3.2.1.1, PBI-016: thông báo khẩn, chung và theo hộ | Q2-09 | ADMIN gửi cho tất cả, hộ hoặc account; đánh dấu khẩn; thu hồi có audit; cư dân chỉ thấy tin của mình; gửi lại cùng UUID không nhân đôi; demo trên điện thoại thật; AC chung |
+| ☑ | V2-30 | M | Sơn | 3.2.1.1, PBI-016: thông báo khẩn, chung và theo hộ | Q2-09 | ADMIN gửi cho tất cả, hộ hoặc account; đánh dấu khẩn; thu hồi có audit; cư dân chỉ thấy tin của mình; gửi lại cùng UUID không nhân đôi; demo trên điện thoại thật; AC chung |
 | ☐ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
 | ☐ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☐ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
@@ -72,7 +72,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-21 — Đối soát mô phỏng
 - [ ] V2-22 — Biên lai PDF
 - [ ] V2-23 — UI QR và biên lai
-- [ ] V2-30 — Thông báo khẩn
+- [x] V2-30 — Thông báo khẩn
 - [ ] V2-31 — Nhắc nợ
 - [ ] V2-32 — Phản ánh kèm ảnh
 - [ ] V2-33 — Tiến độ phản ánh
@@ -153,4 +153,16 @@ Người nhận đầu ra: Quân (chủ task), Tuấn kiểm; UI xe thuộc Ki�
 Xác nhận quyết định: Sơn duyệt G1 và D38 (09/12/2026), chốt Q-A (từ chối ký tự ngoài ASCII sau viết hoa) và Q-B (xe vẫn tính phí khi hộ ACTIVE) ở G2; Quân xác nhận D37 theo lời Sơn
 Chưa kiểm, lỗi còn lại: kế hoạch thực thi (EXPLAIN) và deadlock NS-1 chưa tái hiện trên code cũ (test đua chỉ chứng minh code mới không chu trình); FR chưa vào docs/SRS.md; chưa chạy thật seed-demo.mjs; chưa thử nâng cấp trên DB có dữ liệu V12; chưa có văn bản xác nhận D38 của Quân, Tuấn, Kiệt; UI xe và import chờ V2-60. Ghi chú nhỏ của review: L1 (câu đếm xe đọc households theo snapshot, đúng hiện tại), NBSP trong biển bị từ chối
 Kết luận: tick theo bằng chứng trên và quyết định của Sơn ở G2, kèm các điểm chưa kiểm
+```
+
+```text
+Task: V2-30 (WBS 3.2.1.1) — Thông báo khẩn, chung và theo hộ (phần backend)
+Commit/PR: ae94b0fd3045523d209e5b03fe535e8af9d264df; nhánh hhoangsonnw/feat-v2-30-notif (c63b54f feat, thêm 1d0919f, 3ed66c9, ae94b0f chỉ đổi test); chưa push, chưa tạo PR
+Lệnh và kết quả: worker `./mvnw -B -ntp verify` JDK 21: 512 unit, 0 lỗi, BUILD SUCCESS. QA Codex vòng 4 cùng SHA: 512 unit, 234 integration, 0 lỗi, 0 bỏ qua. Verifier chạy lại cùng SHA, JDK 21: `verify` 512 unit 0/0/0 BUILD SUCCESS; `-Pintegration verify` trên MySQL 8.4 dùng một lần: 512 unit, 234 integration, 0 lỗi, 0 bỏ qua, BUILD SUCCESS, Flyway tới V14 (mốc V2-10 504/223, cộng 8 unit và 11 NotificationIT)
+AC: gửi ALL/HOUSEHOLD/ACCOUNT và từ chối đích không hợp lệ (QA-55, 56, 63); đánh dấu khẩn (QA-55, 57, 64); thu hồi có audit cùng transaction, không ghi nội dung (QA-59, 61); cư dân chỉ thấy tin của mình, ẩn sau 12 tháng, hộ INACTIVE vẫn xem (QA-55, 56, 60, 65); gửi lại cùng UUID không nhân đôi, kể cả đồng thời (QA-57, 58); AC chung: 401/403/CSRF (QA-55), PII không vào log, audit, lỗi (QA-62), migration chỉ thêm V14 (QA-53, 54), không đụng billing/payment/frontend (QA-66); demo trên điện thoại thật chưa đạt, chuyển V2-60 theo Q-12 của hợp đồng V2-30
+QA: QA Codex gpt-6-luna ở ae94b0f: QA-53 đến QA-67 đều PASS (vòng 1: 2 PASS 13 FAIL; vòng 2: 10/5; vòng 3: 3/12 do lỗi teardown; vòng 4: 15/15; ba vòng sửa chỉ đổi test). Review Opus 5.5 ở ae94b0f: ĐẠT KÈM LƯU Ý, 0 lỗi chặn
+Người nhận đầu ra: Sơn; UI và demo điện thoại thật thuộc Kiệt (V2-60)
+Xác nhận quyết định: Sơn duyệt G1 hợp đồng V2-30 ngày 09/12/2026 (gồm V14, ACCOUNTANT 403, Q-12 tick phần backend) và cho thêm vòng sửa 3 ngày 10/12/2026; D39
+Chưa kiểm, lỗi còn lại: chưa demo điện thoại thật (V2-60); `CurrentAccountService.exists` ngoài danh sách file hợp đồng và `?page=abc` trả `VALIDATION` thay vì `INVALID_FILTER` (ghi D39, không chặn); `target_type` chưa `ascii_bin`; kiểm đích không khóa; Jackson với thuộc tính lạ chưa xác minh; hiệu năng câu OR (V2-70); chưa thử nâng cấp trên DB có dữ liệu V13; chưa có xác nhận bằng văn bản của Kiệt về UI thông báo
+Kết luận: tick phần backend theo bằng chứng trên và Q-12, kèm các điểm chưa kiểm
 ```
