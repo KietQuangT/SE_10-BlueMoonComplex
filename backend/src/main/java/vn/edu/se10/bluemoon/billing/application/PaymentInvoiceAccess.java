@@ -5,6 +5,7 @@ import java.time.Instant;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import vn.edu.se10.bluemoon.billing.persistence.BillingPeriodRepository;
 import vn.edu.se10.bluemoon.billing.persistence.BillingReadStore;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
@@ -24,6 +25,23 @@ public class PaymentInvoiceAccess {
     }
 
     public record Invoice(long id, long periodId, long householdId, BigDecimal total, Instant issuedAt, String status) { }
+    public record PaymentDebtInvoice(long id, long householdId, String period, String invoiceStatus,
+                                     String periodStatus, BigDecimal total, BigDecimal debt) { }
+
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public PaymentDebtInvoice paymentDebtInvoice(long invoiceId) {
+        var row = invoices.paymentDebtInvoice(invoiceId);
+        return paymentDebtInvoice(row);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public List<PaymentDebtInvoice> paymentDebts(long householdId) {
+        return invoices.paymentDebts(householdId).stream().map(PaymentInvoiceAccess::paymentDebtInvoice).toList();
+    }
+
+    private static PaymentDebtInvoice paymentDebtInvoice(BillingReadStore.PaymentDebtInvoice row) {
+        return new PaymentDebtInvoice(row.id(), row.householdId(), row.period(), row.invoiceStatus(), row.periodStatus(), row.total(), row.debt());
+    }
 
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public Invoice read(long invoiceId) {
