@@ -382,6 +382,7 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 
 ### V2-31 — nhắc nợ
 
+- Quyết định nghiệp vụ: D42.
 - `cd backend && ./mvnw -B -ntp test` trên JDK 21.0.9: 520 test, 0 failure/error/skipped; `DebtReminderServiceTest` 2/2, `DebtReminderScheduleTest` 1/1, `NotificationApiTest` 5/5.
 - `DebtReminderIT` được thêm để kiểm tra ghi V16, chống gửi trùng theo ngày, không audit, và archive sau thanh toán. Chưa chạy integration/MySQL theo ràng buộc task; V16/FK/constraint và SQL phân trang archive chưa được kiểm chứng trên DB thật.
 - Chưa kiểm tra hiệu năng truy vấn reminder, chạy đúng 08:00 trên host, hay UI QR/lưu trữ (V2-60).
