@@ -14,7 +14,7 @@ export function BillingPeriodsPage() {
   const shown = forcedUiState === 'empty' ? [] : invoices.filter((invoice) => invoice.period === period);
   const header = <ScreenHeader screenCode="M-24" contract="assumed" title="Kỳ thu bắt buộc"
     description="Xem lịch sử kỳ thu trong Demo. Lập nháp, trình duyệt và phát hành thực hiện ở chế độ Backend thật." />;
-  return <div className="wayfinding-page">
+  return <div className="wayfinding-page finance-page">
     {header}
     {SHOW_DEV_TOOLS && (
       <div className="notice-box notice-info mb-6">
@@ -33,7 +33,7 @@ export function BillingPeriodsPage() {
             </select></label>
             <span className="topbar-meta">{shown.length} hóa đơn · Tổng {formatVnd(sumVndStrings(shown.map((invoice) => invoice.total)))}</span>
           </div>
-          <div className="table-scroll"><table className="ledger-table">
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Hóa đơn theo kỳ"><table className="ledger-table">
             <caption className="sr-only">Hóa đơn kỳ {formatPeriod(period)}</caption>
             <thead><tr><th scope="col">Căn hộ</th><th scope="col">Hạn nộp</th><th scope="col" className="align-right">Tổng hóa đơn</th><th scope="col">Thanh toán</th></tr></thead>
             <tbody>{shown.map((invoice) => <tr key={invoice.id}>

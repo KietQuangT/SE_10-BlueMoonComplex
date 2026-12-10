@@ -1,6 +1,5 @@
 import { FormDialog } from '../../components/FormDialog';
-import { CampaignCard } from '../s08/CampaignCard';
-import '../s08/s08.css';
+import { CampaignLedger } from '../s08/CampaignCard';
 import { useState } from 'react';
 import { OpenQuestions, ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
@@ -36,7 +35,7 @@ export function VoluntaryAdminPage() {
 
   if (forcedUiState === 'loading') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-17"
           contract="assumed"
@@ -51,7 +50,7 @@ export function VoluntaryAdminPage() {
 
   if (forcedUiState === 'error') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-17"
           contract="assumed"
@@ -66,7 +65,7 @@ export function VoluntaryAdminPage() {
 
 
   return (
-    <div className="wayfinding-page">
+    <div className="wayfinding-page finance-page">
       <ScreenHeader
           screenCode="M-17"
           contract="assumed"
@@ -96,18 +95,18 @@ export function VoluntaryAdminPage() {
         </div>
       )}
 
-      <div className="s08-campaign-list">
-        {forcedUiState === 'empty' || voluntaryCampaigns.length === 0 ? <EmptyStatePanel
-          title="Chưa có đợt vận động tự nguyện nào"
-          description="Chọn Tạo đợt vận động mới để nhập nội dung và thời gian."
-        /> : voluntaryCampaigns.map((camp) => <CampaignCard key={camp.id}
-          campaign={{ ...camp, postedCount: camp.contributionsCount, totalCollected: camp.totalCollectedDisplay.replace(/\./g, '') }}
-          resident={false}
-          selected={selectedId === camp.id}
-          disabled={false}
-          onSelect={() => setSelectedId((prev) => (prev === camp.id ? null : camp.id))}
-        />)}
-      </div>
+      {forcedUiState === 'empty' || voluntaryCampaigns.length === 0 ? <EmptyStatePanel
+        title="Chưa có đợt vận động tự nguyện nào"
+        description="Chọn Tạo đợt vận động mới để nhập nội dung và thời gian."
+      /> : <CampaignLedger
+        campaigns={voluntaryCampaigns.map((camp) => ({
+          ...camp,
+          postedCount: camp.contributionsCount,
+          totalCollected: camp.totalCollectedDisplay.replace(/\./g, ''),
+        }))}
+        selectedId={selectedId ?? undefined}
+        onSelect={(camp) => setSelectedId((prev) => (prev === camp.id ? null : camp.id))}
+      />}
 
       {selectedId ? (() => {
         const selected = voluntaryCampaigns.find((c) => c.id === selectedId);

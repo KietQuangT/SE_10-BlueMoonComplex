@@ -243,7 +243,7 @@ export function ReportPackagesPage(): React.ReactElement {
       contract={mode === 'api' ? 'api-live' : 'db-ready'}
       tierLabel="Mức C"
       title="Gói dữ liệu cơ quan"
-      description="BQT tạo, kiểm tra và kiểm soát việc bàn giao gói dữ liệu. Cơ quan không đăng nhập hoặc truy vấn trực tiếp hệ thống."
+      description="Tạo bản nháp, xét duyệt và ghi nhận bàn giao gói dữ liệu ngoài hệ thống."
       actions={mode === 'api' ? <button type="button" className="btn btn-primary" onClick={() => { setError(null); setCreateOpen(true); }}>Tạo gói dữ liệu</button> : undefined}
       showMockNote={false}
     />
@@ -251,7 +251,7 @@ export function ReportPackagesPage(): React.ReactElement {
 
   if (mode !== 'api') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         {header}
         <div className="notice-box notice-warning">
           Màn hình nhạy cảm này chỉ khả dụng ở chế độ Backend thật để bảo đảm kiểm soát phạm vi và ghi nhận kiểm toán tại máy chủ. Chuyển sang API mode để tiếp tục.
@@ -260,18 +260,20 @@ export function ReportPackagesPage(): React.ReactElement {
     );
   }
 
-  if (loading && !pageData) return <div className="wayfinding-page">{header}<SkeletonRows rows={5} /></div>;
-  if (error && !pageData) return <div className="wayfinding-page">{header}<ErrorRetryPanel message={error.message} requestId={error.requestId} onRetry={() => setRefreshKey((value) => value + 1)} /></div>;
+  if (loading && !pageData) return <div className="wayfinding-page finance-page">{header}<SkeletonRows rows={5} /></div>;
+  if (error && !pageData) return <div className="wayfinding-page finance-page">{header}<ErrorRetryPanel message={error.message} requestId={error.requestId} onRetry={() => setRefreshKey((value) => value + 1)} /></div>;
 
   const list = pageData?.content ?? [];
   const actionCopy = pendingAction ? ACTION_COPY[pendingAction] : null;
 
   return (
-    <div className="wayfinding-page">
+    <div className="wayfinding-page finance-page">
       {header}
 
+      <p className="notice-box notice-info">Kiểm tra giấy phép trước khi tạo gói. Cơ quan chức năng không có tài khoản trong hệ thống.</p>
+
       {SHOW_DEV_TOOLS && (
-        <section className="notice-box notice-warning mb-6" aria-label="Quy trình xử lý yêu cầu cơ quan">
+        <section className="notice-box notice-warning" aria-label="Quy trình xử lý yêu cầu cơ quan">
           <strong>Quy trình BQT:</strong> nhận yêu cầu và kiểm tra giấy phép bên ngoài hệ thống, tạo gói trong phạm vi hộ, xem trước rồi nhờ ADMIN khác duyệt. BQT tải tệp và bàn giao ngoài hệ thống; ứng dụng chỉ lưu mã tham chiếu tối thiểu.
         </section>
       )}
@@ -401,8 +403,8 @@ export function ReportPackagesPage(): React.ReactElement {
         </section>
       )}
 
-      <section className="surface-box surface-box-pad mb-6" aria-labelledby="package-list-title">
-        <div className="box-toolbar">
+      <section className="surface-box" aria-labelledby="package-list-title">
+        <div className="box-toolbar finance-package-toolbar">
           <h2 id="package-list-title" className="box-title">Các gói dữ liệu</h2>
           <div className="filter-row"><button type="button" className="btn btn-secondary btn-sm" disabled={loading} onClick={() => setRefreshKey((value) => value + 1)}>Tải lại</button>
             <label className="inline-field"><span className="field-hint">Trạng thái</span>
@@ -415,16 +417,16 @@ export function ReportPackagesPage(): React.ReactElement {
         {loading ? <SkeletonRows rows={3} /> : list.length === 0 ? (
           <EmptyStatePanel title="Chưa có gói dữ liệu" description="Tạo bản nháp sau khi BQT đã tiếp nhận yêu cầu và kiểm tra giấy phép ngoài hệ thống." actionLabel="Tạo gói dữ liệu" onAction={() => setCreateOpen(true)} />
         ) : (
-          <div className="overflow-x-auto"><table className="ledger-table">
+          <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="package-list-title"><table className="ledger-table">
             <thead><tr><th>Mã gói</th><th>Trạng thái</th><th className="align-right">Hộ</th><th className="align-right">Nhân khẩu</th><th>Tạo lúc</th><th>Hạn tải / xóa</th><th className="align-right">Thao tác</th></tr></thead>
             <tbody>{list.map((pkg) => <tr key={pkg.id}>
               <td className="font-mono">#{pkg.id}</td><td><StatusBadge tone={pkg.status === 'APPROVED' ? 'paid' : pkg.status === 'DRAFT' ? 'pending' : 'neutral'} label={STATUS_LABEL[pkg.status] || pkg.status} /></td><td className="align-right tabular">{pkg.householdCount}</td><td className="align-right tabular">{pkg.residentCount}</td>
               <td className="tabular">{formatInstantVn(pkg.createdAt)}</td><td className="tabular">{formatInstantVn(latestExpiration(pkg))}</td>
-              <td className="align-right"><button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadDetail(pkg.id)}>Xem chi tiết</button></td>
+              <td className="align-right"><button type="button" className="link-btn" onClick={() => void loadDetail(pkg.id)}>Xem chi tiết</button></td>
             </tr>)}</tbody>
           </table></div>
         )}
-        {pageData && pageData.totalPages > 1 && <nav className="filter-row justify-between mt-4" aria-label="Phân trang gói dữ liệu">
+        {pageData && pageData.totalPages > 1 && <nav className="pagination-bar" aria-label="Phân trang gói dữ liệu">
           <span>Trang {pageData.page + 1}/{pageData.totalPages} · {pageData.totalElements} gói</span>
           <div className="filter-row"><button type="button" className="btn btn-secondary btn-sm" disabled={pageIndex === 0} onClick={() => setPageIndex((value) => value - 1)}>Trước</button><button type="button" className="btn btn-secondary btn-sm" disabled={pageIndex + 1 >= pageData.totalPages} onClick={() => setPageIndex((value) => value + 1)}>Sau</button></div>
         </nav>}

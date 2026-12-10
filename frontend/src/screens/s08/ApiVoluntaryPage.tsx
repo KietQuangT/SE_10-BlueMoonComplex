@@ -9,9 +9,8 @@ import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components
 import { formatBusinessDate, formatVndDecimal } from '../../lib/format';
 import { SHOW_DEV_TOOLS } from '../../lib/devTools';
 import { useAppState } from '../../state/AppStateContext';
-import { CampaignCard, campaignStatus } from './CampaignCard';
+import { CampaignCard, CampaignLedger, campaignStatus } from './CampaignCard';
 import { Pager } from './Pager';
-import './s08.css';
 
 const blank = { name: '', description: '', opensOn: '', closesOn: '' };
 type SavedDraft = {
@@ -190,28 +189,36 @@ export function ApiVoluntaryPage() {
     : dialog === 'publish' ? 'Cư dân sẽ xem được đợt vận động này. Sau khi công bố, nội dung và thời gian không thể sửa.'
       : 'Đợt vận động sẽ kết thúc. Chỉ được ghi nhận muộn khoản tiền đã thu trong thời gian hợp lệ, kèm lý do.';
 
-  return <div className="wayfinding-page s08-page">
+  return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode={resident ? 'M-34' : 'M-17'} contract="api-live"
       title={admin ? 'Quản lý đợt vận động tự nguyện' : 'Đóng góp tự nguyện'}
-      description={resident ? 'Các đợt vận động Ban quản trị đã công bố. Đóng góp bằng tiền mặt tại Văn phòng Ban quản lý.' : 'Tạo, công bố và theo dõi các đợt vận động trong chung cư.'}
+      description={resident ? 'Các đợt vận động tự nguyện không cộng vào công nợ. Đóng góp bằng tiền mặt tại Văn phòng Ban quản lý.' : 'Theo dõi các đợt vận động tách riêng khỏi công nợ bắt buộc.'}
       actions={admin ? <button type="button" className="btn btn-primary" disabled={busy} onClick={openCreate}>Tạo đợt vận động mới</button> : undefined} />
 
     {SHOW_DEV_TOOLS && (
-      <aside className="notice-box notice-warning s08-voluntary-note" aria-label="Quy tắc đóng góp tự nguyện">
+      <aside className="notice-box notice-warning" aria-label="Quy tắc đóng góp tự nguyện">
         <strong>Đóng góp tự nguyện, không tính vào công nợ</strong>
         <p>Các khoản ủng hộ được theo dõi riêng, không cộng vào khoản phải đóng của hộ gia đình.</p>
       </aside>
     )}
     {success && <div className="notice-box notice-success" role="status">{success}</div>}
-    {error && !modalError && data && <div className="notice-box notice-warning s08-feedback" role="alert"><p>{error}</p><button type="button" className="btn btn-secondary" disabled={busy} onClick={reload}>Tải lại</button></div>}
+    {error && !modalError && data && <div className="notice-box notice-warning" role="alert"><p>{error}</p><button type="button" className="btn btn-secondary" disabled={busy} onClick={reload}>Tải lại</button></div>}
 
     {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={reload} /> : data.content.length === 0
       ? <EmptyStatePanel title="Chưa có đợt đóng góp" description={admin ? 'Chọn Tạo đợt vận động mới để lập nháp. Chỉ khi công bố, cư dân mới xem được.' : 'Khi Ban quản trị công bố đợt vận động, thông tin sẽ hiển thị tại đây.'} />
-      : <section aria-label="Danh sách đợt vận động" className="s08-campaign-list">
-        {data.content.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} resident={resident}
-          selected={selected?.id === campaign.id} disabled={busy || locked} onSelect={() => openCampaign(campaign)} />)}
+      : resident ? <>
+        {['Đang mở', 'Sắp bắt đầu', 'Đã kết thúc', 'Nháp'].map((status) => {
+          const campaigns = data.content.filter((campaign) => campaignStatus(campaign) === status);
+          if (!campaigns.length) return null;
+          return <section className="surface-box" key={status} aria-label={status}>
+            <h2 className="box-title finance-panel-heading">{status === 'Đang mở' ? 'Đang diễn ra' : status}</h2>
+            {campaigns.map((campaign) => <CampaignCard key={campaign.id} campaign={campaign} />)}
+          </section>;
+        })}
         <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang đợt vận động" disabled={busy || locked} />
-      </section>}
+      </> : <CampaignLedger campaigns={data.content} selectedId={selected?.id} disabled={busy || locked} onSelect={openCampaign}>
+        <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang đợt vận động" disabled={busy || locked} />
+      </CampaignLedger>}
 
     {selected && !resident && <section id="campaign-details" className="surface-box s08-details" aria-labelledby="campaign-detail-title">
       <div className="box-toolbar">
