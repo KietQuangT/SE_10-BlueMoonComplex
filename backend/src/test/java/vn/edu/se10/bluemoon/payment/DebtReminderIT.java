@@ -23,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderService;
 import vn.edu.se10.bluemoon.payment.application.DebtReminderScheduler;
+import vn.edu.se10.bluemoon.payment.application.PaymentRequestService;
 import vn.edu.se10.bluemoon.payment.application.PaymentService;
 import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
@@ -34,6 +35,7 @@ class DebtReminderIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired DebtReminderService reminders;
     @Autowired PaymentService payments;
+    @Autowired PaymentRequestService paymentRequests;
     @Autowired DebtReminderScheduler scheduler;
     @Autowired ReminderProperties properties;
     @Autowired NotificationService notifications;
@@ -217,6 +219,22 @@ class DebtReminderIT {
         }
     }
 
+    @Test void qa13_paidCancelledAndUnissuedInvoicesDoNotTriggerReminders() {
+        long accountant = user();
+        long paidHousehold = household(), cancelledHousehold = household(), draftHousehold = household();
+        long paidInvoice = invoice(accountant, paidHousehold, new BigDecimal("1000000"));
+        long cancelledInvoice = invoice(accountant, cancelledHousehold, new BigDecimal("1000000"));
+        long draftInvoice = invoice(accountant, draftHousehold, new BigDecimal("1000000"));
+        payments.receipt(paidInvoice, new BigDecimal("1000000"), LocalDate.of(2026, 11, 15), null, UUID.randomUUID().toString(), accountant);
+        jdbc.update("UPDATE invoices SET status='CANCELLED' WHERE id=?", cancelledInvoice);
+        long period = jdbc.queryForObject("SELECT period_id FROM invoices WHERE id=?", Long.class, draftInvoice);
+        jdbc.update("UPDATE billing_periods SET status='DRAFT' WHERE id=?", period);
+
+        for (long home : List.of(paidHousehold, cancelledHousehold, draftHousehold)) reminders.processHousehold(home, LocalDate.of(2026, 11, 15));
+
+        assertEquals(0, reminderCount(paidHousehold) + reminderCount(cancelledHousehold) + reminderCount(draftHousehold));
+    }
+
     @Test void qa14_partialReceiptLeavesOnlyRemainingDebtInReminder() {
         long accountant = user(), household = household();
         long invoice = invoice(accountant, household, new BigDecimal("1000000"));
@@ -258,6 +276,21 @@ class DebtReminderIT {
         invoice(accountant, household, new BigDecimal("1000000"));
         reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
         assertEquals(1, reminderCount(household));
+    }
+
+    @Test void qa25_pendingPaymentRequestDoesNotSuppressDebtReminder() {
+        long accountant = user(), household = household();
+        invoice(accountant, household, new BigDecimal("1000000"));
+        long resident = user();
+        jdbc.update("UPDATE users SET role_id=(SELECT id FROM roles WHERE code='RESIDENT'), household_id=? WHERE id=?", household, resident);
+        var actor = new AuthenticatedUser(resident, "resident", "Resident", "RESIDENT", household, false);
+        var request = paymentRequests.create(null, UUID.randomUUID().toString(), actor);
+        assertEquals("PENDING", request.status());
+
+        reminders.processHousehold(household, LocalDate.of(2026, 11, 15));
+
+        assertEquals(1, reminderCount(household));
+        assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM payment_requests WHERE id=?", String.class, request.requestId()));
     }
 
     @Test void qa26_householdWithoutResidentAccountWithOverdueDebtIsReminded() {
