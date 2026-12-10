@@ -61,8 +61,26 @@ class NotificationIT {
     private String prefix;
 
     @BeforeEach void setup() {
+        cleanReminderFixturesFromEarlierRuns();
         prefix = "ntf-" + UUID.randomUUID();
         when(clock.instant()).thenAnswer(i -> Instant.now());
+    }
+
+    private void cleanReminderFixturesFromEarlierRuns() {
+        var homes = jdbc.queryForList("SELECT id FROM households WHERE household_code LIKE 'reminder-it-%'", Long.class);
+        if (homes.isEmpty()) return;
+        var marks = String.join(",", java.util.Collections.nCopies(homes.size(), "?"));
+        Object[] args = homes.toArray();
+        var periods = jdbc.queryForList("SELECT DISTINCT period_id FROM invoices WHERE household_id IN (" + marks + ")", Long.class, args);
+        jdbc.update("DELETE FROM notifications WHERE target_household_id IN (" + marks + ")", args);
+        jdbc.update("DELETE FROM payment_household_locks WHERE household_id IN (" + marks + ")", args);
+        jdbc.update("DELETE FROM invoices WHERE household_id IN (" + marks + ")", args);
+        if (!periods.isEmpty()) {
+            var periodMarks = String.join(",", java.util.Collections.nCopies(periods.size(), "?"));
+            jdbc.update("DELETE FROM billing_periods WHERE id IN (" + periodMarks + ")", periods.toArray());
+        }
+        jdbc.update("DELETE FROM users WHERE username LIKE 'reminder-it-%'");
+        jdbc.update("DELETE FROM households WHERE id IN (" + marks + ")", args);
     }
 
     @AfterEach void clean() {
