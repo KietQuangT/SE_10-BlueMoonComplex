@@ -5,6 +5,7 @@ import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -18,6 +19,7 @@ import vn.edu.se10.bluemoon.notification.application.NotificationService;
 @Service
 public class DebtReminderService {
     private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter DUE_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final PaymentService payments;
     private final PaymentInvoiceAccess billing;
     private final NotificationService notifications;
@@ -56,7 +58,7 @@ public class DebtReminderService {
         if (credit.compareTo(debt) >= 0) return;
         BigDecimal overdueDebt = overdue.stream().map(PaymentInvoiceAccess.PaymentDebtInvoice::debt).reduce(BigDecimal.ZERO, BigDecimal::add);
         LocalDate dueDate = overdue.stream().map(PaymentInvoiceAccess.PaymentDebtInvoice::dueDate).min(LocalDate::compareTo).orElseThrow();
-        String body = "Còn nợ " + vnd(debt) + " VND, trong đó quá hạn " + vnd(overdueDebt) + " VND. Hạn nộp sớm nhất: " + dueDate + ".";
+        String body = "Còn nợ " + vnd(debt) + " VND, trong đó quá hạn " + vnd(overdueDebt) + " VND. Hạn nộp sớm nhất: " + dueDate.format(DUE_DATE_FORMAT) + ".";
         if (credit.signum() > 0) body += " Số dư nộp thừa: " + vnd(credit) + " VND. Liên hệ kế toán để bù trừ.";
         notifications.createReminder(householdId, today, debt, credit, dueDate, body);
     }

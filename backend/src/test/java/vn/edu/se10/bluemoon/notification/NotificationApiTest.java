@@ -23,6 +23,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.se10.bluemoon.config.SecurityConfig;
+import vn.edu.se10.bluemoon.billing.application.PaymentInvoiceAccess;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.identity.application.CurrentAccountService;
 import vn.edu.se10.bluemoon.notification.api.NotificationController;
@@ -42,12 +43,13 @@ class NotificationApiTest {
     @MockitoBean NotificationRepository repository;
     @MockitoBean HouseholdLookup households;
     @MockitoBean Clock clock;
+    @MockitoBean PaymentInvoiceAccess billing;
     @MockitoBean CurrentAccountService accounts;
 
     @TestConfiguration static class ServiceConfig {
         @Bean NotificationService notificationService(NotificationRepository repository, NotificationWriter writer,
-                HouseholdLookup households, Clock clock, ReminderProperties reminderProperties) {
-            return new NotificationService(repository, writer, households, clock, reminderProperties);
+                HouseholdLookup households, Clock clock, ReminderProperties reminderProperties, PaymentInvoiceAccess billing) {
+            return new NotificationService(repository, writer, households, clock, reminderProperties, billing);
         }
         @Bean ReminderProperties reminderProperties() { return new ReminderProperties(); }
     }
