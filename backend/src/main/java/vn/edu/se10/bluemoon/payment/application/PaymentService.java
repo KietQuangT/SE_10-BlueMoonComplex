@@ -48,7 +48,7 @@ public class PaymentService {
     public record Summary(long invoiceId, String total, String settled, String remaining, String status) { }
     public record ReceiptHistory(long receiptId, long invoiceId, String paidOn, String amount, String appliedAmount,
                                  String creditAmount, String debtAfter, String status, String recordedAt, long recordedBy,
-                                 boolean hasLateReason, Long voidedBy, String voidedAt, boolean hasVoidReason,
+                                 String method, boolean hasLateReason, Long voidedBy, String voidedAt, boolean hasVoidReason,
                                  long activeAllocationCount, boolean canVoid) { }
     public record Page(List<ReceiptHistory> content, int page, int size, long totalElements, int totalPages) { }
     public record AllocationSource(long receiptId, String amount) { }
@@ -71,13 +71,7 @@ public class PaymentService {
             if (paidOn.isBefore(invoice.issuedAt().atZone(VIETNAM).toLocalDate()) || paidOn.isAfter(today)) throw new BadRequestException("INVALID_PAID_ON");
             if (paidOn.isBefore(today) && reason == null) throw new BadRequestException("LATE_REASON_REQUIRED");
             lockHousehold(invoice.householdId());
-            var split = ReceiptAmounts.apply(debt(invoice.id(), invoice.total()), value);
-            var now = clock.instant();
-            long id = insert("INSERT INTO payment_receipts (invoice_id, household_id, amount, applied_amount, credit_amount, debt_after, paid_on, late_reason, status, recorded_by, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'POSTED', ?, ?)",
-                    invoice.id(), invoice.householdId(), value, split.applied(), split.credit(), split.remaining(), paidOn, reason, actor, Timestamp.from(now));
-            billing.incrementReceiptCount(invoice.periodId());
-            audit.record(actor, "RECEIPT_RECORDED", "PaymentReceipt", Long.toString(id), Map.of("invoiceId", Long.toString(invoiceId), "amount", value.toPlainString()));
-            return new Receipt(id, invoiceId, paidOn.toString(), value.toPlainString(), split.applied().toPlainString(), split.credit().toPlainString(), split.remaining().toPlainString(), "POSTED", now.toString(), reason != null, false);
+            return recordReceipt(invoice, value, paidOn, reason, actor, null);
         });
     }
 
@@ -175,7 +169,7 @@ public class PaymentService {
         billing.read(invoiceId);
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM payment_receipts WHERE invoice_id=?", Long.class, invoiceId);
         List<ReceiptHistory> rows = jdbc.query("""
-                SELECT r.id, r.invoice_id, r.paid_on, r.amount, r.applied_amount, r.credit_amount, r.debt_after,
+                SELECT r.id, r.invoice_id, r.paid_on, r.amount, r.applied_amount, r.credit_amount, r.debt_after, r.method,
                        r.status, r.recorded_at, r.recorded_by, r.voided_by, r.voided_at,
                        r.late_reason IS NOT NULL AS has_late_reason, r.void_reason IS NOT NULL AS has_void_reason,
                        (SELECT COUNT(*) FROM payment_credit_allocation_sources s
@@ -187,8 +181,8 @@ public class PaymentService {
                     return new ReceiptHistory(rs.getLong("id"), rs.getLong("invoice_id"), rs.getDate("paid_on").toLocalDate().toString(),
                             rs.getBigDecimal("amount").toPlainString(), rs.getBigDecimal("applied_amount").toPlainString(),
                             rs.getBigDecimal("credit_amount").toPlainString(), rs.getBigDecimal("debt_after").toPlainString(),
-                            status, timestamp(rs.getTimestamp("recorded_at")), rs.getLong("recorded_by"), rs.getBoolean("has_late_reason"),
-                            rs.getObject("voided_by", Long.class), timestamp(rs.getTimestamp("voided_at")), rs.getBoolean("has_void_reason"),
+                            status, timestamp(rs.getTimestamp("recorded_at")), rs.getLong("recorded_by"), rs.getString("method"),
+                            rs.getBoolean("has_late_reason"), rs.getObject("voided_by", Long.class), timestamp(rs.getTimestamp("voided_at")), rs.getBoolean("has_void_reason"),
                             active, "POSTED".equals(status) && active == 0);
                 }, invoiceId, size, (long) page * size);
         return new Page(rows, page, size, total, pages(total, size));
@@ -226,6 +220,16 @@ public class PaymentService {
     private BigDecimal debt(long invoiceId, BigDecimal total) {
         BigDecimal paid = jdbc.queryForObject("SELECT COALESCE((SELECT SUM(applied_amount) FROM payment_receipts WHERE invoice_id=? AND status='POSTED'),0) + COALESCE((SELECT SUM(amount) FROM payment_credit_allocations WHERE invoice_id=? AND status='ACTIVE'),0)", BigDecimal.class, invoiceId, invoiceId);
         return total.subtract(paid);
+    }
+    Receipt recordReceipt(PaymentInvoiceAccess.Invoice invoice, BigDecimal amount, LocalDate paidOn, String reason, long actor, Long requestId) {
+        var split = ReceiptAmounts.apply(debt(invoice.id(), invoice.total()), amount);
+        if (requestId != null && (split.credit().signum() != 0 || split.remaining().signum() != 0)) throw new ConflictException("STALE");
+        var now = clock.instant();
+        String sql = "INSERT INTO payment_receipts (invoice_id, household_id, amount, applied_amount, credit_amount, debt_after, paid_on, late_reason, status, recorded_by, recorded_at, method, payment_request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'POSTED', ?, ?, ?, ?)";
+        long id = insert(sql, invoice.id(), invoice.householdId(), amount, split.applied(), split.credit(), split.remaining(), paidOn, reason, actor, Timestamp.from(now), requestId == null ? "CASH" : "QR_SIM", requestId);
+        billing.incrementReceiptCount(invoice.periodId());
+        audit.record(actor, "RECEIPT_RECORDED", "PaymentReceipt", Long.toString(id), Map.of("invoiceId", Long.toString(invoice.id()), "amount", amount.toPlainString()));
+        return new Receipt(id, invoice.id(), paidOn.toString(), amount.toPlainString(), split.applied().toPlainString(), split.credit().toPlainString(), split.remaining().toPlainString(), "POSTED", now.toString(), reason != null, false);
     }
     void lockHousehold(long householdId) {
         jdbc.update("INSERT INTO payment_household_locks (household_id) VALUES (?) ON DUPLICATE KEY UPDATE household_id=payment_household_locks.household_id", householdId);

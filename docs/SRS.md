@@ -79,19 +79,20 @@ Khai báo tạm trú không thuộc luồng S06 đã duyệt. Trạng thái nhâ
 | ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
 |---|---|---|
 | FR-PAY-001 | ACCOUNTANT tra cứu hóa đơn và tổng phải thu, đã thanh toán, còn nợ; ADMIN được đọc, RESIDENT chỉ dùng luồng tài chính hộ mình. | PBI-015, D27–D28 |
-| FR-PAY-002 | ACCOUNTANT ghi nhận tiền mặt VND nguyên dương, một phiếu gắn một hóa đơn; cho phép nhiều lần thu, kể cả sau khi hóa đơn hết nợ. Ngày thực thu không trước phát hành hoặc sau hôm nay; nhập lùi ngày cần lý do. | D27 |
+| FR-PAY-002 | ACCOUNTANT ghi nhận tiền mặt VND nguyên dương, một phiếu gắn một hóa đơn; server đặt method `CASH`, không nhận phương thức từ request. Cho phép nhiều lần thu, kể cả sau khi hóa đơn hết nợ. Ngày thực thu không trước phát hành hoặc sau hôm nay; nhập lùi ngày cần lý do. | D27, D44 |
 | FR-PAY-003 | Thu vượt tạo số dư có của hộ; ACCOUNTANT chủ động phân bổ vào hóa đơn `ISSUED` cùng hộ, dùng nguồn credit FIFO. Thu, phân bổ/đảo và audit được xử lý nhất quán trong transaction, có khóa chống cạnh tranh. | D27 |
 | FR-PAY-004 | Mỗi lệnh thay đổi dùng UUID idempotency duy nhất toàn hệ thống; cùng actor/key/payload trả kết quả cũ, khác actor hoặc payload với cùng key trả xung đột. | D27 |
 | FR-PAY-005 | Phiếu sai được hủy có lý do rồi nhập lại, không sửa/xóa trực tiếp. Phải đảo hết phân bổ liên quan trước khi hủy phiếu tạo credit đã dùng; đảo phân bổ khôi phục nợ và credit. Hoàn tiền mặt thực tế ngoài phạm vi S09. | D27 |
 | FR-PAY-006 | Số đã thanh toán và số còn nợ phản ánh receipt còn hiệu lực và phân bổ credit đang hiệu lực; trạng thái và lịch sử hóa đơn/phiếu theo hợp đồng S08–S10. | D26–D27 |
 | FR-PAY-007 | RESIDENT tạo yêu cầu thanh toán cho một hóa đơn hoặc tổng nợ hóa đơn ISSUED; server tính số tiền, từ chối khi hộ có credit, mỗi hộ có tối đa một yêu cầu PENDING trong 24 giờ. Yêu cầu trả payload QR mô phỏng; chỉ account cùng hộ xem/hủy được; dữ liệu nợ thay đổi thì không trả payload QR. | D40 |
+| FR-PAY-008 | ACCOUNTANT xác nhận hoặc từ chối yêu cầu QR mô phỏng còn `PENDING` và chưa hết hạn; ADMIN chỉ đọc danh sách yêu cầu đang chờ. Xác nhận ghi một receipt `QR_SIM` cho mỗi hóa đơn trong cùng transaction và cùng idempotency command; nếu snapshot nợ đổi thì trả `STALE` và giữ yêu cầu `PENDING`. Lý do từ chối chỉ lưu trong DB, không trả qua API. | D44 |
 
 ### 3.5. Báo cáo và chia sẻ dữ liệu
 
 | ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
 |---|---|---|
 | FR-REP-001 | Báo cáo thu theo kỳ chỉ tính invoice `ISSUED` của kỳ: đã thanh toán = phần áp dụng của receipt `POSTED` + allocation `ACTIVE`; còn nợ = phải thu − đã thanh toán; tỷ lệ = tổng đã thanh toán/tổng phải thu, HALF_UP hai chữ số, mẫu số 0 hiển thị “—”. Không tính tự nguyện. | PBI-021, D29 |
-| FR-REP-002 | Báo cáo tiền mặt cộng receipt `POSTED` theo ngày thực thu `paidOn` trong khoảng bao gồm hai đầu; gồm tiền nộp thừa, không cộng allocation, loại receipt `VOIDED`. Các tổng phải đối chiếu được với dữ liệu cùng snapshot đọc, tránh nhân đôi. | D29 |
+| FR-REP-002 | Báo cáo tiền mặt chỉ cộng receipt `POSTED` có method `CASH` theo ngày thực thu `paidOn` trong khoảng bao gồm hai đầu; gồm tiền nộp thừa, không cộng allocation, loại receipt `VOIDED` và không tính `QR_SIM`. Các tổng phải đối chiếu được với dữ liệu cùng snapshot đọc, tránh nhân đôi. | D29, D44 |
 | FR-REP-003 | Export cư trú hiện tại chỉ gồm hộ ACTIVE, người `RESIDING` hoặc `TEMPORARILY_ABSENT`; chỉ xuất mã hộ, căn hộ, họ tên, trạng thái. | PBI-022, D29 |
 | FR-REP-004 | BQT kiểm tra yêu cầu/giấy phép ngoài hệ thống. ADMIN tạo gói cho danh sách hộ ACTIVE tường minh, ADMIN khác người tạo duyệt; gói chỉ chứa các trường và đối tượng cư trú được phép. Snapshot giữ 30 ngày từ tạo; tải hết hạn ở mốc sớm hơn giữa duyệt + 7 ngày và tạo + 30 ngày; ADMIN được thu hồi lượt tải tiếp theo. Metadata và audit tối thiểu không PII giữ 5 năm theo D13; không lưu giấy phép hoặc nội dung gói trong audit. | PBI-023, D13 |
 | FR-REP-005 | API/report chỉ trả DTO hoặc projection có whitelist; không cấp truy cập dữ liệu thô hay role/API cơ quan trong S12. | NFR-002, NFR-009, D13 |

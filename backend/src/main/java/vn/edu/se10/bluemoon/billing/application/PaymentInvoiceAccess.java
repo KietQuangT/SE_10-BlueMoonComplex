@@ -25,7 +25,7 @@ public class PaymentInvoiceAccess {
     }
 
     public record Invoice(long id, long periodId, long householdId, BigDecimal total, Instant issuedAt, String status) { }
-    public record PaymentDebtInvoice(long id, long householdId, String period, java.time.LocalDate dueDate, String invoiceStatus,
+    public record PaymentDebtInvoice(long id, long householdId, long periodId, String period, java.time.LocalDate dueDate, String invoiceStatus,
                                      String periodStatus, BigDecimal total, BigDecimal debt) { }
 
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
@@ -40,7 +40,7 @@ public class PaymentInvoiceAccess {
     }
 
     private static PaymentDebtInvoice paymentDebtInvoice(BillingReadStore.PaymentDebtInvoice row) {
-        return new PaymentDebtInvoice(row.id(), row.householdId(), row.period(), row.dueDate(), row.invoiceStatus(), row.periodStatus(), row.total(), row.debt());
+        return new PaymentDebtInvoice(row.id(), row.householdId(), row.periodId(), row.period(), row.dueDate(), row.invoiceStatus(), row.periodStatus(), row.total(), row.debt());
     }
 
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)

@@ -30,7 +30,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
 | ☑ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
 | ☑ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
-| ☐ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
+| ☑ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☐ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
 | ☐ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai | V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; thử lỗi; PR frontend riêng |
 
@@ -69,7 +69,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-10 — Phương tiện và phí xe
 - [x] V2-11 — Import điện, nước, internet
 - [x] V2-20 — QR động
-- [ ] V2-21 — Đối soát mô phỏng
+- [x] V2-21 — Đối soát mô phỏng
 - [ ] V2-22 — Biên lai PDF
 - [ ] V2-23 — UI QR và biên lai
 - [x] V2-30 — Thông báo khẩn
@@ -191,4 +191,18 @@ Người nhận đầu ra: Quân (V2-21), Kiệt (V2-23).
 Xác nhận quyết định: Sơn duyệt G1 ngày 10/12/2026, D40.
 Chưa kiểm, lỗi còn lại: nâng cấp DB V14 có dữ liệu; deadlock giữa tạo yêu cầu và phát hành kỳ; quét QR bằng điện thoại (V2-23); N+1 khi dựng danh sách item. Chờ Sơn chốt: replay tạo trả lại QR cũ; nợ quay về đúng snapshot thì QR hiện lại.
 Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm chưa kiểm.
+```
+
+```text
+Task: V2-21 (WBS 3.1.1.2) — Kế toán xác nhận hoặc từ chối yêu cầu thanh toán QR mô phỏng (backend)
+Commit: code 41fd579; test QA 3a33703
+Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần):
+  - `-Pintegration verify`, user DB như CI: 533 unit, 319 integration, 0 failure/error, 3 skip (PaymentConfirmationIT.qa26, DebtReminderIT.qa01/qa02: user thiếu CREATE DATABASE).
+  - `-Pintegration -Dit.test=PaymentConfirmationIT verify`, user có quyền trên qa_*: 28/28, 0 skip (gồm nâng V16 có dữ liệu lên V17).
+AC: mỗi hóa đơn một phiếu trong một transaction, 401/403, gửi lặp và đồng thời không trừ nợ hai lần, STALE, đua với thu tiền mặt không deadlock, báo cáo tiền mặt không gồm QR_SIM: qa01–qa26 trong PaymentConfirmationIT; phạm vi migration/frontend (QA-27) verifier kiểm bằng git diff.
+Sau tick: c2534a9 bỏ test qa27 (chạy git diff trong test, CI checkout nông không có commit nền); số integration ở trên đo trước khi bỏ.
+Đầu ra giao cho: Quân, Tuấn, V2-22 (Sơn), V2-23 (Kiệt)
+Quyết định đã xác nhận: D31, D40, D44.
+Chưa đạt, chưa kiểm: hợp đồng đòi cả bộ 0 skip, thực tế 3 skip (Sơn đồng ý tick ngày 10/12/2026); cả bộ đỏ 6 failure và 4 error khi user DB có quyền tạo schema, kể cả không có test V2-21 (nghi do DebtReminderIT.qa01/qa02, chưa sửa); ca đua mới chạy, chưa đo lặp; chưa có UI cho kế toán xác nhận/từ chối.
+Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
 ```

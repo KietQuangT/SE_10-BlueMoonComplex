@@ -64,9 +64,9 @@ class ResidentInvoicePrivacyTest {
         @SuppressWarnings("unchecked") var lines = (List<Map<String,Object>>) detail.get("lines");
         assertEquals(Set.of("feeTypeCode","feeTypeName","calculationMethod","quantity","unit","areaM2","unitPrice","amount"), lines.getFirst().keySet());
         assertNull(lines.getFirst().get("areaM2"));
-        when(service.receipts(any(),any(),any(),anyInt(),anyInt())).thenReturn(new PageResponse<>(List.of(new ResidentReceipt(1,42,"2026-11","2026-11-01","2026-11-02T00:00:00Z",large,large,"0","POSTED",null,true,false)),0,20,1,1));
+        when(service.receipts(any(),any(),any(),anyInt(),anyInt())).thenReturn(new PageResponse<>(List.of(new ResidentReceipt(1,42,"2026-11","2026-11-01","2026-11-02T00:00:00Z",large,large,"0","CASH","POSTED",null,true,false)),0,20,1,1));
         page = json("/api/v1/resident/receipts"); envelope(page);
-        var receipt = first(page); assertEquals(Set.of("receiptId","invoiceId","period","paidOn","recordedAt","amount","appliedAmount","creditAmount","status","voidedAt","hasLateReason","hasVoidReason"),receipt.keySet());
+        var receipt = first(page); assertEquals(Set.of("receiptId","invoiceId","period","paidOn","recordedAt","amount","appliedAmount","creditAmount","method","status","voidedAt","hasLateReason","hasVoidReason"),receipt.keySet());
         assertEquals(large, receipt.get("amount")); assertInstanceOf(String.class, receipt.get("amount"));
         when(service.creditAllocations(any(),any(),any(),anyInt(),anyInt())).thenReturn(new PageResponse<>(List.of(new ResidentAllocation(1,42,"2026-11",large,"ACTIVE","2026-11-02T00:00:00Z",null,false)),0,20,1,1));
         page = json("/api/v1/resident/credit-allocations"); envelope(page);

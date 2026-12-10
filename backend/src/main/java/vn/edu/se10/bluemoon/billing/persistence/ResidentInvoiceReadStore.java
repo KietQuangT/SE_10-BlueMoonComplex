@@ -251,7 +251,7 @@ public class ResidentInvoiceReadStore {
 
         List<ResidentReceipt> rows = jdbc.query(
                 "SELECT r.id, r.invoice_id, p.period, r.paid_on, r.recorded_at, r.amount, " +
-                "r.applied_amount, r.credit_amount, r.status, r.voided_at, " +
+                "r.applied_amount, r.credit_amount, r.method, r.status, r.voided_at, " +
                 "r.late_reason IS NOT NULL AS has_late_reason, " +
                 "r.void_reason IS NOT NULL AS has_void_reason " +
                 base + " ORDER BY r.id DESC LIMIT :size OFFSET :offset",
@@ -265,6 +265,7 @@ public class ResidentInvoiceReadStore {
                         rs.getBigDecimal("amount").toPlainString(),
                         rs.getBigDecimal("applied_amount").toPlainString(),
                         rs.getBigDecimal("credit_amount").toPlainString(),
+                        rs.getString("method"),
                         rs.getString("status"),
                         instantString(rs.getTimestamp("voided_at")),
                         rs.getBoolean("has_late_reason"),

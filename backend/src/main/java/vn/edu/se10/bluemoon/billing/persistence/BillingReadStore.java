@@ -28,7 +28,7 @@ public class BillingReadStore {
                        BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
     public record InvoiceRow(long id, long periodId, long householdId, String householdCode, String apartmentCode,
                              String period, LocalDate dueDate, String status, Instant issuedAt, Instant cancelledAt, BigDecimal total) { }
-    public record PaymentDebtInvoice(long id, long householdId, String period, LocalDate dueDate, String invoiceStatus,
+    public record PaymentDebtInvoice(long id, long householdId, long periodId, String period, LocalDate dueDate, String invoiceStatus,
                                      String periodStatus, BigDecimal total, BigDecimal debt) { }
     public record InvoiceLine(long invoiceId, String code, String name, CalculationMethod method, BigDecimal quantity,
                               BigDecimal areaM2, BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
@@ -91,13 +91,13 @@ public class BillingReadStore {
 
     public PaymentDebtInvoice paymentDebtInvoice(long id) {
         var rows = jdbc.query("""
-                SELECT i.id, i.household_id, p.period, i.due_date, i.status invoice_status, p.status period_status, i.total,
+                SELECT i.id, i.household_id, i.period_id, p.period, i.due_date, i.status invoice_status, p.status period_status, i.total,
                        i.total - COALESCE(r.paid, 0) - COALESCE(a.paid, 0) debt
                 FROM invoices i JOIN billing_periods p ON p.id=i.period_id
                 LEFT JOIN (SELECT invoice_id, SUM(applied_amount) paid FROM payment_receipts WHERE status='POSTED' GROUP BY invoice_id) r ON r.invoice_id=i.id
                 LEFT JOIN (SELECT invoice_id, SUM(amount) paid FROM payment_credit_allocations WHERE status='ACTIVE' GROUP BY invoice_id) a ON a.invoice_id=i.id
                 WHERE i.id=?
-                """, (rs, row) -> new PaymentDebtInvoice(rs.getLong("id"), rs.getLong("household_id"), rs.getString("period"), rs.getDate("due_date").toLocalDate(),
+                """, (rs, row) -> new PaymentDebtInvoice(rs.getLong("id"), rs.getLong("household_id"), rs.getLong("period_id"), rs.getString("period"), rs.getDate("due_date").toLocalDate(),
                 rs.getString("invoice_status"), rs.getString("period_status"), rs.getBigDecimal("total"), rs.getBigDecimal("debt")), id);
         if (rows.isEmpty()) throw new NotFoundException("INVOICE_NOT_FOUND");
         return rows.getFirst();
@@ -105,7 +105,7 @@ public class BillingReadStore {
 
     public List<PaymentDebtInvoice> paymentDebts(long householdId) {
         return jdbc.query("""
-                SELECT i.id, i.household_id, p.period, i.due_date, i.status invoice_status, p.status period_status, i.total,
+                SELECT i.id, i.household_id, i.period_id, p.period, i.due_date, i.status invoice_status, p.status period_status, i.total,
                        i.total - COALESCE(r.paid, 0) - COALESCE(a.paid, 0) debt
                 FROM invoices i JOIN billing_periods p ON p.id=i.period_id
                 LEFT JOIN (SELECT invoice_id, SUM(applied_amount) paid FROM payment_receipts WHERE status='POSTED' GROUP BY invoice_id) r ON r.invoice_id=i.id
@@ -113,7 +113,7 @@ public class BillingReadStore {
                 WHERE i.household_id=? AND i.status='ISSUED' AND p.status='ISSUED'
                   AND i.total > COALESCE(r.paid, 0) + COALESCE(a.paid, 0)
                 ORDER BY p.period, i.id
-                """, (rs, row) -> new PaymentDebtInvoice(rs.getLong("id"), rs.getLong("household_id"), rs.getString("period"), rs.getDate("due_date").toLocalDate(),
+                """, (rs, row) -> new PaymentDebtInvoice(rs.getLong("id"), rs.getLong("household_id"), rs.getLong("period_id"), rs.getString("period"), rs.getDate("due_date").toLocalDate(),
                 rs.getString("invoice_status"), rs.getString("period_status"), rs.getBigDecimal("total"), rs.getBigDecimal("debt")), householdId);
     }
 
