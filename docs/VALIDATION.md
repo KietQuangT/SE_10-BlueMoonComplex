@@ -379,3 +379,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `-Pintegration verify` trên MySQL 8.4 dùng một lần, SHA `3b9b4b2`: 516 unit, 258 integration, 0 lỗi, 0 bỏ qua; `PaymentRequestIT` 24/24; Flyway lên V15.
 - QA Codex 23/23 PASS (lời worker, verifier đối chiếu số test). Review Opus: đạt kèm lưu ý, không lỗi chặn.
 - Chưa có: nâng cấp DB V14 có dữ liệu, test deadlock tạo yêu cầu và phát hành kỳ, UI (V2-23). Vài ca QA assert yếu hơn mô tả (QA-03, 10, 13, 20).
+
+### V2-31 — tick, 10/12/2026
+
+- Quyết định nghiệp vụ: D43. Commit `be22bee`.
+- `TZ=UTC ./mvnw -B -ntp -Pintegration verify` (JDK 21, MySQL 8.4 dùng một lần, DB sạch): 529 unit, 291 integration, 0 failure/error, 2 skip.
+- 2 skip (QA-01/02) do user DB thiếu quyền `CREATE DATABASE`. Nâng V15 có dữ liệu lên V16 đã chạy tay: dòng cũ không đổi.
+- Chưa kiểm: nhiều instance thật, job lúc 08:00 trên host, hiệu năng truy vấn, UI QR/lưu trữ (V2-60).

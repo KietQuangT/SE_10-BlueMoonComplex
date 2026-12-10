@@ -23,6 +23,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import vn.edu.se10.bluemoon.config.SecurityConfig;
+import vn.edu.se10.bluemoon.billing.application.PaymentInvoiceAccess;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 import vn.edu.se10.bluemoon.identity.application.CurrentAccountService;
 import vn.edu.se10.bluemoon.notification.api.NotificationController;
@@ -30,6 +31,7 @@ import vn.edu.se10.bluemoon.notification.application.NotificationService;
 import vn.edu.se10.bluemoon.notification.application.NotificationWriter;
 import vn.edu.se10.bluemoon.notification.persistence.Notification;
 import vn.edu.se10.bluemoon.notification.persistence.NotificationRepository;
+import vn.edu.se10.bluemoon.payment.application.ReminderProperties;
 import vn.edu.se10.bluemoon.residency.application.HouseholdLookup;
 
 @WebMvcTest(NotificationController.class)
@@ -41,13 +43,15 @@ class NotificationApiTest {
     @MockitoBean NotificationRepository repository;
     @MockitoBean HouseholdLookup households;
     @MockitoBean Clock clock;
+    @MockitoBean PaymentInvoiceAccess billing;
     @MockitoBean CurrentAccountService accounts;
 
     @TestConfiguration static class ServiceConfig {
         @Bean NotificationService notificationService(NotificationRepository repository, NotificationWriter writer,
-                HouseholdLookup households, Clock clock) {
-            return new NotificationService(repository, writer, households, clock);
+                HouseholdLookup households, Clock clock, ReminderProperties reminderProperties, PaymentInvoiceAccess billing) {
+            return new NotificationService(repository, writer, households, clock, reminderProperties, billing);
         }
+        @Bean ReminderProperties reminderProperties() { return new ReminderProperties(); }
     }
 
     private static final String KEY = "8ec43468-417a-4cc1-9be7-e2021be248fd";
@@ -55,6 +59,7 @@ class NotificationApiTest {
 
     @BeforeEach void setup() {
         when(clock.instant()).thenReturn(Instant.parse("2026-12-09T00:00:00Z"));
+        when(clock.withZone(any())).thenReturn(clock);
         when(households.findStatus(11L)).thenReturn(Optional.of("ACTIVE"));
         when(accounts.refresh(anyLong())).thenAnswer(i ->
                 (AuthenticatedUser) org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal());
@@ -125,6 +130,9 @@ class NotificationApiTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILTER"));
         for (String query : List.of("?householdId=2", "?size=0", "?size=101"))
             mvc.perform(get("/api/v1/resident/notifications" + query).with(authentication(auth("RESIDENT"))))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILTER"));
+        for (String value : List.of("abc", "TRUE", "1"))
+            mvc.perform(get("/api/v1/resident/notifications?archived=" + value).with(authentication(auth("RESIDENT"))))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_FILTER"));
         var noHousehold = UsernamePasswordAuthenticationToken.authenticated(
                 new AuthenticatedUser(7, "test", "Test", "RESIDENT", null, false), null,

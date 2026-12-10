@@ -59,7 +59,7 @@ public class PaymentRequestService {
             }
             if (rows.isEmpty()) throw new ConflictException(invoiceId == null ? "NOTHING_TO_PAY" : "INVOICE_NOT_PAYABLE");
             BigDecimal total = rows.stream().map(PaymentInvoiceAccess.PaymentDebtInvoice::debt).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal credit = credit(household);
+            BigDecimal credit = payments.credit(household);
             if (credit.signum() > 0) throw new ConflictException("HOUSEHOLD_HAS_CREDIT");
             var now = clock.instant(); var expiry = now.plus(Duration.ofHours(24));
             expireOrCancelPending(household, now, actor.userId());
@@ -112,9 +112,8 @@ public class PaymentRequestService {
             if (!expired) audit.record(actor, "PAYMENT_REQUEST_CANCELLED", "PaymentRequest", row[0].toString(), Map.of("householdId",Long.toString(household),"amount",((BigDecimal)row[1]).toPlainString(),"itemCount",row[2].toString()));
         }
     }
-    private BigDecimal credit(long household) { return jdbc.queryForObject("SELECT COALESCE(SUM(r.credit_amount-COALESCE((SELECT SUM(s.amount) FROM payment_credit_allocation_sources s JOIN payment_credit_allocations a ON a.id=s.allocation_id WHERE s.receipt_id=r.id AND a.status='ACTIVE'),0)),0) FROM payment_receipts r WHERE r.household_id=? AND r.status='POSTED'",BigDecimal.class,household); }
     private boolean isStale(RequestRow request,List<Item> stored) {
-        if (credit(request.householdId()).signum()>0) return true;
+        if (payments.credit(request.householdId()).signum()>0) return true;
         List<PaymentInvoiceAccess.PaymentDebtInvoice> now = billing.paymentDebts(request.householdId());
         Map<Long,BigDecimal> current = new java.util.HashMap<>(); now.forEach(r->current.put(r.id(),r.debt()));
         Map<Long,BigDecimal> saved = new java.util.HashMap<>(); stored.forEach(i->saved.put(i.invoiceId(),new BigDecimal(i.amount())));
