@@ -11,6 +11,37 @@ import org.springframework.core.env.MapPropertySource;
 import java.util.Map;
 
 class DebtReminderScheduleTest {
+    @Test void qa28_rejectsInvalidThresholdsAndAcceptsMinimumValues() {
+        var invalid = new ReminderProperties();
+        invalid.setRepeatDays(6);
+        invalid.setOverdueDays(0);
+        var valid = new ReminderProperties();
+        valid.setRepeatDays(7);
+        valid.setOverdueDays(1);
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            assertEquals(2, factory.getValidator().validate(invalid).size());
+            assertEquals(0, factory.getValidator().validate(valid).size());
+        }
+    }
+
+    @Test void qa29_schedulerRunsAtEightVietnamTimeAndRestoreProfileDisablesIt() throws Exception {
+        Scheduled schedule = DebtReminderScheduler.class.getMethod("run").getAnnotation(Scheduled.class);
+        assertEquals("0 0 8 * * *", schedule.cron());
+        assertEquals("Asia/Ho_Chi_Minh", schedule.zone());
+        var next = org.springframework.scheduling.support.CronExpression.parse(schedule.cron())
+                .next(java.time.LocalDateTime.of(2026, 12, 9, 8, 0));
+        assertEquals("2026-12-10T01:00:00Z", next.atZone(ZoneId.of(schedule.zone())).toInstant().toString());
+        var yaml = new org.springframework.boot.env.YamlPropertySourceLoader().load(
+                "restore-cleanup", new org.springframework.core.io.ClassPathResource("application-restore-cleanup.yml"));
+        assertEquals(false, Boolean.parseBoolean(yaml.getFirst().getProperty("app.reminder.enabled").toString()));
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test", Map.of("app.reminder.enabled", "false")));
+            context.register(DebtReminderScheduler.class);
+            context.refresh();
+            assertEquals(false, context.containsBean("debtReminderScheduler"));
+        }
+    }
+
     @Test void runsAtEightInVietnamAndUsesValidatedThresholds() throws Exception {
         Scheduled schedule = DebtReminderScheduler.class.getMethod("run").getAnnotation(Scheduled.class);
         assertEquals("0 0 8 * * *", schedule.cron());
