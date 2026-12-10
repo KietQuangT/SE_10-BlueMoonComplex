@@ -28,7 +28,10 @@ public class GlobalExceptionHandler {
             ConstraintViolationException.class})
     ProblemDetail validation(Exception exception, jakarta.servlet.http.HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
-        if (request.getRequestURI().matches("/api/v1/households/[^/]+/vehicles")) problem.setProperty("code", "VALIDATION");
+        if (request.getRequestURI().matches("/api/v1/households/[^/]+/vehicles")
+                || request.getRequestURI().matches("/api/v1/resident/payment-requests(?:/current|/[^/]+/cancel)?")) {
+            problem.setProperty("code", "VALIDATION");
+        }
         return problem;
     }
 
