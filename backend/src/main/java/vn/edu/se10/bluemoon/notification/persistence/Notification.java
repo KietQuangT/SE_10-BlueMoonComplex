@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "notifications")
@@ -22,9 +24,11 @@ public class Notification {
     @Column(name = "created_at", nullable = false) private Instant createdAt;
     @Column(name = "revoked_by") private Long revokedBy;
     @Column(name = "revoked_at") private Instant revokedAt;
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     @Column(name = "reminder_date") private LocalDate reminderDate;
     @Column(name = "reminder_debt", precision = 24, scale = 0) private BigDecimal reminderDebt;
     @Column(name = "reminder_credit", precision = 24, scale = 0) private BigDecimal reminderCredit;
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     @Column(name = "reminder_due_date") private LocalDate reminderDueDate;
     @Column(name = "reminder_archived_at") private Instant reminderArchivedAt;
 
