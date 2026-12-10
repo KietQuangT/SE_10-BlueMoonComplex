@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiHttpError } from '../../api/client';
 import { createPeriod, listBillingPeriods, periodAction, periodPreview, periodInvoices, periodSubmission, updatePeriod, type Invoice, type Page, type Period, type Submission } from '../../api/billing';
 import { StatusBadge } from '../../components/Badge';
-import './s08.css';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Pager } from './Pager';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -30,10 +29,32 @@ export function ApiBillingPage() {
   function failure(e: unknown) { if (e instanceof ApiHttpError && e.problem.code === 'STALE_VERSION') { setSelected(null); setHistory(false); } if (e instanceof ApiHttpError && e.problem.status === 401 && user) savedDraft = { username: user.username, period, dueDate, selected, reason, action: ['RETURN', 'CANCEL'].includes(action) ? action : '' }; if (e instanceof ApiHttpError && e.problem.code === 'BILLING_INPUT_CHANGED') { handleCallFailure(e); setSelected(null); setError('Dữ liệu tính phí đã thay đổi. Kế toán cần rút và trình lại kỳ thu.'); } else setError(handleCallFailure(e)); }
   async function save(e: React.FormEvent<HTMLFormElement>) { e.preventDefault(); if (busy) return; if (!dueDate || !e.currentTarget.checkValidity()) { setError('Ngày hạn nộp chưa hợp lệ. Kiểm tra rồi thử lại.'); return; } setBusy(true); setError(''); try { if (selected && selected.allowedActions.includes('UPDATE')) await updatePeriod(selected.id, dueDate, selected.version); else await createPeriod(period, dueDate); savedDraft = null; setSelected(null); setGeneration((n) => n + 1); } catch (err) { failure(err); } finally { setBusy(false); } }
   async function execute() { if (!selected || busy) return; if (['RETURN', 'CANCEL'].includes(action) && !reason.trim()) { setError('Nhập lý do trước khi xác nhận.'); return; } setBusy(true); setError(''); try { const body = action === 'ISSUE' ? { version: selected.version, revision: selected.latestRevision } : ['RETURN', 'CANCEL'].includes(action) ? { version: selected.version, reason: reason.trim() } : { version: selected.version }; await periodAction(selected.id, action.toLowerCase(), body); savedDraft = null; setAction(''); setReason(''); setSelected(null); setGeneration((n) => n + 1); } catch (e) { failure(e); setAction(''); } finally { setBusy(false); } }
-  return <div className="wayfinding-page s08-page"><ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi và duyệt kỳ thu theo tháng." />
+  return <div className="wayfinding-page finance-page"><ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
+    actions={user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE'))
+      ? <a className="btn btn-primary" href="#billing-draft">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</a> : undefined} />
     {error && data && <div role="alert" className="notice-box notice-warning">{error} <button type="button" className="btn btn-secondary" onClick={() => setGeneration((n) => n + 1)}>Tải lại</button></div>}
+    {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
+      ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
+      : <section className="surface-box" aria-labelledby="period-list-title">
+        <h2 id="period-list-title" className="box-title finance-panel-heading">Danh sách kỳ thu</h2>
+        <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="period-list-title">
+          <table className="ledger-table">
+            <thead><tr><th scope="col">Kỳ thu</th><th scope="col">Hạn nộp</th><th scope="col" className="align-right">Số hộ</th><th scope="col" className="align-right">Tổng tiền</th><th scope="col">Trạng thái</th></tr></thead>
+            <tbody>{data.content.map((p) => <tr key={p.id} className={selected?.id === p.id ? 'selected-row' : undefined}>
+              <td><button type="button" className="link-btn tabular" disabled={busy} aria-expanded={selected?.id === p.id} onClick={() => {
+                setPreview(null); setHistory(false); setRevision(p.latestRevision || 1); setSelected(p); setDueDate(p.dueDate); setPeriod(p.period); setPreviewPage(0); setError('');
+              }}>{p.period}</button></td>
+              <td className="tabular">{formatBusinessDate(p.dueDate)}</td>
+              <td className="align-right tabular">{p.householdCount ?? '—'}</td>
+              <td className="align-right tabular">{p.total == null ? '—' : formatVndDecimal(p.total)}</td>
+              <td><div className="badge-stack"><StatusBadge label={status[p.status] ?? p.status} tone={p.status === 'ISSUED' ? 'paid' : p.status === 'PENDING_APPROVAL' ? 'pending' : 'neutral'} />{p.expired && <span className="field-hint">Đã hết tháng · Chỉ xem</span>}</div></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang kỳ thu" disabled={busy} />
+      </section>}
     {user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE')) && (
-      <form className="surface-box surface-box-pad stack-form" onSubmit={save}>
+      <form id="billing-draft" tabIndex={-1} className="surface-box surface-box-pad stack-form" onSubmit={save}>
         <h2 className="box-title">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</h2>
         <p className="field-hint">Kỳ thu gồm toàn bộ hộ đang hoạt động, với phí quản lý và phí rác. Kế toán trình, Ban quản trị duyệt phát hành.</p>
         <fieldset className="form-grid s08-fieldset" disabled={busy}>
@@ -44,20 +65,7 @@ export function ApiBillingPage() {
         <div className="s08-actions"><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : selected ? 'Lưu hạn nộp' : 'Tạo kỳ thu'}</button></div>
       </form>
     )}
-    {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
-      ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
-      : <section className="surface-box surface-box-pad" aria-labelledby="period-list-title">
-        <h2 id="period-list-title" className="box-title">Danh sách kỳ thu</h2>
-        <div className="s08-period-list">{data.content.map((p) => <div key={p.id} className="s08-period-row">
-          <button type="button" className="btn btn-secondary" disabled={busy} aria-expanded={selected?.id === p.id} onClick={() => {
-            setPreview(null); setHistory(false); setRevision(p.latestRevision || 1); setSelected(p); setDueDate(p.dueDate); setPeriod(p.period); setPreviewPage(0); setError('');
-          }}>{p.period}</button>
-          <span className="field-hint">Hạn nộp {formatBusinessDate(p.dueDate)}</span>
-          <div className="s08-title-row"><StatusBadge label={status[p.status] ?? p.status} tone={p.status === 'ISSUED' ? 'paid' : p.status === 'PENDING_APPROVAL' ? 'pending' : 'neutral'} />{p.expired && <span className="badge badge-neutral">Đã hết tháng · Chỉ xem</span>}</div>
-        </div>)}</div>
-        <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang kỳ thu" disabled={busy} />
-      </section>}
-    {selected && <section className="surface-box surface-box-pad" aria-labelledby="period-detail-title">
+    {selected && <section className="surface-box surface-box-pad s08-period-detail" aria-labelledby="period-detail-title">
       <div className="s08-title-row"><h2 id="period-detail-title" className="box-title">Kỳ {selected.period}</h2><StatusBadge label={status[selected.status]} tone={selected.status === 'ISSUED' ? 'paid' : 'neutral'} /></div>
       <p className="s08-description">Hạn nộp {formatBusinessDate(selected.dueDate)}{selected.expired ? '. Kỳ cũ chỉ tra cứu, không thể thay đổi.' : ''}</p>
       {selected.returnReason && <p className="notice-box notice-warning">Lý do trả lại: {selected.returnReason}</p>}

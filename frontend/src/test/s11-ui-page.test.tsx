@@ -62,11 +62,12 @@ describe('S11-UI ReportDownloadsPage Component', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tải báo cáo' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Thu theo kỳ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Danh mục báo cáo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Thu theo kỳ' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Tiền mặt theo ngày thực thu' }),
+      screen.getByRole('heading', { level: 3, name: 'Tiền mặt theo ngày thực thu' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Cư trú hiện tại' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Cư trú hiện tại' })).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Tải thu theo kỳ' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Tải tiền mặt theo ngày' })).toBeInTheDocument();
@@ -88,12 +89,12 @@ describe('S11-UI ReportDownloadsPage Component', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Thu theo kỳ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Thu theo kỳ' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Tiền mặt theo ngày thực thu' }),
+      screen.getByRole('heading', { level: 3, name: 'Tiền mặt theo ngày thực thu' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('heading', { level: 2, name: 'Cư trú hiện tại' }),
+      screen.queryByRole('heading', { level: 3, name: 'Cư trú hiện tại' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Tải cư trú hiện tại' }),
@@ -110,6 +111,7 @@ describe('S11-UI ReportDownloadsPage Component', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'Tải báo cáo' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Danh mục báo cáo' })).not.toBeInTheDocument();
     expect(screen.getByText('Kết nối backend để tải báo cáo.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tải thu theo kỳ' })).not.toBeInTheDocument();
   });

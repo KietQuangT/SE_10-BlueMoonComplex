@@ -110,11 +110,11 @@ export function ReportDownloadsPage(): React.ReactElement {
   // Demo mode per Contract 4.5 & 12.1
   if (mode !== 'api') {
     return (
-      <div className="workspace-page">
+      <div className="wayfinding-page finance-page">
         <header className="screen-header">
           <div>
             <h1 className="screen-title">Tải báo cáo</h1>
-            <p className="screen-subtitle">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
+            <p className="screen-desc">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
           </div>
         </header>
         <section className="panel p-6 mt-4">
@@ -391,11 +391,11 @@ export function ReportDownloadsPage(): React.ReactElement {
   };
 
   return (
-    <div className="workspace-page">
+    <div className="wayfinding-page finance-page">
       <header className="screen-header">
         <div>
           <h1 className="screen-title">Tải báo cáo</h1>
-          <p className="screen-subtitle">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
+          <p className="screen-desc">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
         </div>
       </header>
 
@@ -433,42 +433,45 @@ export function ReportDownloadsPage(): React.ReactElement {
         </div>
       )}
 
-      <div className="reports-grid mt-6 stack-form">
+      <section className="surface-box" aria-labelledby="report-catalog-title">
+        <h2 id="report-catalog-title" className="box-title finance-panel-heading">Danh mục báo cáo</h2>
         {/* Block 1: Thu theo kỳ hóa đơn */}
         <section
-          className="panel p-6"
+          className="finance-report-row surface-box-pad"
           aria-busy={activeReport === 'fee-collection'}
           aria-labelledby="heading-fee-collection"
         >
-          <h2 id="heading-fee-collection" className="text-xl font-bold mb-2">
-            Thu theo kỳ
-          </h2>
-          <p className="text-secondary mb-2 text-sm">
-            Hóa đơn đã phát hành trong kỳ. Đã thanh toán gồm tiền áp dụng trực tiếp và bù trừ; tỷ lệ
-            tính theo tổng số tiền phải thu. Không gồm đóng góp tự nguyện.
-          </p>
-          <p className="text-muted text-xs mb-4">
-            Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
-          </p>
+          <div>
+            <h3 id="heading-fee-collection" className="box-title">
+              Thu theo kỳ
+            </h3>
+            <p className="finance-report-description field-hint">
+              Hóa đơn đã phát hành trong kỳ. Đã thanh toán gồm tiền áp dụng trực tiếp và bù trừ; tỷ lệ
+              tính theo tổng số tiền phải thu. Không gồm đóng góp tự nguyện.
+            </p>
+            <p className="field-hint">
+              Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
+            </p>
 
-          <details className="report-schema-details mb-4 text-xs text-secondary">
-            <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
-              Cột dữ liệu trong tệp Excel
-            </summary>
-            <div className="mt-2 pl-3 border-l-2 border-hairline">
-              <p className="font-semibold text-ink">Sheet TongHop:</p>
-              <p className="mb-2">
-                Kỳ, Thời điểm xuất, Số invoice ISSUED, Tổng phải thu, Đã thanh toán, Còn nợ, Tỷ lệ %
-              </p>
-              <p className="font-semibold text-ink">Sheet HoaDon:</p>
-              <p>
-                Mã hóa đơn, Mã hộ, Căn hộ, Hạn nộp, Phải thu, Đã thanh toán, Còn nợ, Trạng thái
-                thanh toán
-              </p>
-            </div>
-          </details>
+            <details className="report-schema-details text-xs text-secondary">
+              <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
+                Cột dữ liệu trong tệp Excel
+              </summary>
+              <div className="mt-2 pl-3 border-l-2 border-hairline">
+                <p className="font-semibold text-ink">Sheet TongHop:</p>
+                <p className="mb-2">
+                  Kỳ, Thời điểm xuất, Số invoice ISSUED, Tổng phải thu, Đã thanh toán, Còn nợ, Tỷ lệ %
+                </p>
+                <p className="font-semibold text-ink">Sheet HoaDon:</p>
+                <p>
+                  Mã hóa đơn, Mã hộ, Căn hộ, Hạn nộp, Phải thu, Đã thanh toán, Còn nợ, Trạng thái
+                  thanh toán
+                </p>
+              </div>
+            </details>
+          </div>
 
-          <form onSubmit={handleDownloadFeeCollection} noValidate className="stack-form max-w-md">
+          <form onSubmit={handleDownloadFeeCollection} noValidate className="stack-form finance-report-controls">
             <div className="form-field">
               <label htmlFor="period-input" className="field-label">
                 Kỳ thu <span className="field-hint">(YYYY-MM)</span>
@@ -495,7 +498,7 @@ export function ReportDownloadsPage(): React.ReactElement {
               )}
             </div>
 
-            <div className="form-actions justify-start">
+            <div className="finance-report-actions">
               <button
                 type="submit"
                 className="btn btn-primary"
@@ -516,39 +519,41 @@ export function ReportDownloadsPage(): React.ReactElement {
 
         {/* Block 2: Tiền mặt theo ngày thực thu */}
         <section
-          className="panel p-6"
+          className="finance-report-row surface-box-pad"
           aria-busy={activeReport === 'cash-receipts'}
           aria-labelledby="heading-cash-receipts"
         >
-          <h2 id="heading-cash-receipts" className="text-xl font-bold mb-2">
-            Tiền mặt theo ngày thực thu
-          </h2>
-          <p className="text-secondary mb-2 text-sm">
-            Phiếu thu còn hiệu lực theo ngày thực thu, gồm phần tiền dư ban đầu; không cộng bù trừ,
-            không gồm phiếu đã hủy hoặc đóng góp tự nguyện.
-          </p>
-          <p className="text-muted text-xs mb-4">
-            Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
-          </p>
+          <div>
+            <h3 id="heading-cash-receipts" className="box-title">
+              Tiền mặt theo ngày thực thu
+            </h3>
+            <p className="finance-report-description field-hint">
+              Phiếu thu còn hiệu lực theo ngày thực thu, gồm phần tiền dư ban đầu; không cộng bù trừ,
+              không gồm phiếu đã hủy hoặc đóng góp tự nguyện.
+            </p>
+            <p className="field-hint">
+              Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
+            </p>
 
-          <details className="report-schema-details mb-4 text-xs text-secondary">
-            <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
-              Cột dữ liệu trong tệp Excel
-            </summary>
-            <div className="mt-2 pl-3 border-l-2 border-hairline">
-              <p className="font-semibold text-ink">Sheet TongHop:</p>
-              <p className="mb-2">
-                Từ ngày, Đến ngày, Thời điểm xuất, Số receipt POSTED, Tổng tiền mặt nhận
-              </p>
-              <p className="font-semibold text-ink">Sheet PhieuThu:</p>
-              <p>
-                Mã receipt, Kỳ hóa đơn nguồn, Mã hộ, Căn hộ, Ngày thực thu paidOn, Tiền nhận, Phần
-                áp dụng trực tiếp, Credit phát sinh ban đầu
-              </p>
-            </div>
-          </details>
+            <details className="report-schema-details text-xs text-secondary">
+              <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
+                Cột dữ liệu trong tệp Excel
+              </summary>
+              <div className="mt-2 pl-3 border-l-2 border-hairline">
+                <p className="font-semibold text-ink">Sheet TongHop:</p>
+                <p className="mb-2">
+                  Từ ngày, Đến ngày, Thời điểm xuất, Số receipt POSTED, Tổng tiền mặt nhận
+                </p>
+                <p className="font-semibold text-ink">Sheet PhieuThu:</p>
+                <p>
+                  Mã receipt, Kỳ hóa đơn nguồn, Mã hộ, Căn hộ, Ngày thực thu paidOn, Tiền nhận, Phần
+                  áp dụng trực tiếp, Credit phát sinh ban đầu
+                </p>
+              </div>
+            </details>
+          </div>
 
-          <form onSubmit={handleDownloadCashReceipts} noValidate className="stack-form max-w-lg">
+          <form onSubmit={handleDownloadCashReceipts} noValidate className="stack-form finance-report-controls">
             <div className="form-grid">
               <div className="form-field">
                 <label htmlFor="from-date-input" className="field-label">
@@ -607,7 +612,7 @@ export function ReportDownloadsPage(): React.ReactElement {
               Bao gồm cả ngày đầu và ngày cuối.
             </p>
 
-            <div className="form-actions justify-start">
+            <div className="finance-report-actions">
               <button
                 type="submit"
                 className="btn btn-primary"
@@ -629,33 +634,35 @@ export function ReportDownloadsPage(): React.ReactElement {
         {/* Block 3: Cư trú hiện tại (ADMIN only) */}
         {isAdmin && (
           <section
-            className="panel p-6"
+            className="finance-report-row surface-box-pad"
             aria-busy={activeReport === 'residency'}
             aria-labelledby="heading-residency"
           >
-            <h2 id="heading-residency" className="text-xl font-bold mb-2">
-              Cư trú hiện tại
-            </h2>
-            <p className="text-secondary mb-2 text-sm">
-              Danh sách hiện tại: hộ đang hoạt động, người đang cư trú hoặc tạm vắng. Gồm mã hộ, căn
-              hộ, họ tên và trạng thái.
-            </p>
-            <p className="text-muted text-xs mb-4">
-              Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
-            </p>
+            <div>
+              <h3 id="heading-residency" className="box-title">
+                Cư trú hiện tại
+              </h3>
+              <p className="finance-report-description field-hint">
+                Danh sách hiện tại: hộ đang hoạt động, người đang cư trú hoặc tạm vắng. Gồm mã hộ, căn
+                hộ, họ tên và trạng thái.
+              </p>
+              <p className="field-hint">
+                Nếu không có dữ liệu phù hợp, tệp vẫn có tiêu đề và tổng bằng 0.
+              </p>
 
-            <details className="report-schema-details mb-4 text-xs text-secondary">
-              <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
-                Cột dữ liệu trong tệp Excel
-              </summary>
-              <div className="mt-2 pl-3 border-l-2 border-hairline">
-                <p className="font-semibold text-ink">Sheet CuTru:</p>
-                <p>Mã hộ, Căn hộ, Họ tên, Trạng thái</p>
-              </div>
-            </details>
+              <details className="report-schema-details text-xs text-secondary">
+                <summary className="cursor-pointer font-semibold text-muted hover:text-primary">
+                  Cột dữ liệu trong tệp Excel
+                </summary>
+                <div className="mt-2 pl-3 border-l-2 border-hairline">
+                  <p className="font-semibold text-ink">Sheet CuTru:</p>
+                  <p>Mã hộ, Căn hộ, Họ tên, Trạng thái</p>
+                </div>
+              </details>
+            </div>
 
-            <form onSubmit={handleDownloadResidency} className="stack-form max-w-md">
-              <div className="form-actions justify-start">
+            <form onSubmit={handleDownloadResidency} className="stack-form finance-report-controls">
+              <div className="finance-report-actions">
                 <button
                   type="submit"
                   className="btn btn-primary"
@@ -678,7 +685,7 @@ export function ReportDownloadsPage(): React.ReactElement {
             </form>
           </section>
         )}
-      </div>
+      </section>
     </div>
   );
 }

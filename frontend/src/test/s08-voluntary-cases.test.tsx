@@ -83,9 +83,9 @@ it('shows an administrator the ledger and close action but never a record form o
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([posted]));
   vi.mocked(voluntary.campaignAction).mockResolvedValue({ ...open, status: 'CLOSED', version: 2 });
   render(<ApiVoluntaryPage />);
-  const card = await screen.findByRole('article', { name: open.name });
-  expect(within(card).getByText('Tổng thu đợt này')).toBeInTheDocument();
-  expect(within(card).getByText('200.000 đ')).toBeInTheDocument();
+  const row = (await screen.findByText(open.name)).closest('tr')!;
+  expect(screen.getByRole('columnheader', { name: 'Tổng thu đợt này' })).toBeInTheDocument();
+  expect(within(row).getByText('200.000 đ')).toBeInTheDocument();
   await openDetail();
   expect(await screen.findByText('Người kiểm thử')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Ghi nhận đóng góp' })).not.toBeInTheDocument();
@@ -240,8 +240,8 @@ it('shows an 18-digit total and ledger amount without rounding', async () => {
   vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ ...open, totalCollected: big }]));
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([{ ...posted, amount: big }]));
   render(<ApiVoluntaryPage />);
-  const card = await screen.findByRole('article', { name: open.name });
-  expect(within(card).getByText('999.999.999.999.999.999 đ')).toBeInTheDocument();
+  const campaignRow = (await screen.findByText(open.name)).closest('tr')!;
+  expect(within(campaignRow).getByText('999.999.999.999.999.999 đ')).toBeInTheDocument();
   await openDetail();
   const row = (await screen.findByText('Người kiểm thử')).closest('tr')!;
   expect(within(row).getByText('999.999.999.999.999.999 đ')).toBeInTheDocument();
