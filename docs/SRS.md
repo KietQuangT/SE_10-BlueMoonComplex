@@ -1,250 +1,175 @@
-# Software Requirements Specification (SRS)
+# Đặc tả yêu cầu phần mềm (SRS) — BlueMoon Complex
 
-**Dự án:** SE_10 — BlueMoon Complex  
-**Phiên bản:** 0.1 — Draft for Review  
-**Ngày:** 06/11/2026  
-**Trạng thái:** Chưa phê duyệt baseline
+**Phiên bản:** 0.2 — dự thảo rà soát
 
-## 1. Mục đích và phạm vi
+**Ngày đối chiếu:** 12/11/2026
 
-SRS chuyển các yêu cầu nghiệp vụ trong [BRD](./BRD.md) thành yêu cầu hệ
-thống có thể thiết kế, lập trình và kiểm thử. Tài liệu này chỉ đặc tả
-phạm vi v1 đã chọn; nội dung `TBD` hoặc `Blocked` phải được quyết định
-trước khi trở thành acceptance criteria.
+**Trạng thái:** Chưa phê duyệt baseline; không đồng nghĩa đã nghiệm thu v1.
 
-Hệ thống là ứng dụng web Spring Boot/Java 21, lưu dữ liệu trên MySQL 8.4,
-sử dụng session server-side, phục vụ Ban quản trị, Kế toán, Cư dân và
-người nhận dữ liệu được phê duyệt.
+## 1. Mục đích, phạm vi và cách đọc
 
-## 2. Tài liệu tham chiếu
+Tài liệu đặc tả yêu cầu v1 của hệ thống quản lý chung cư BlueMoon và làm căn cứ thiết kế, triển khai, kiểm thử và nghiệm thu. Yêu cầu mô tả **đích cần đạt**; sự hiện diện của endpoint hoặc mã nguồn không tự chứng minh yêu cầu đã được nghiệm thu. Trạng thái thực hiện và bằng chứng được theo dõi tại [TASKS](./sprint-1/TASKS.md) và [VALIDATION](./VALIDATION.md).
 
-- [BRD.md](./BRD.md)
-- [REQUIREMENTS.md](./REQUIREMENTS.md)
-- [ARCHITECTURE.md](./ARCHITECTURE.md)
-- [DECISIONS.md](./DECISIONS.md)
-- [SOURCE_REVIEW.md](./SOURCE_REVIEW.md)
-- [uc1.drawio](../uc1.drawio)
-- [uc2.drawio](../uc2.drawio)
-- [uc3.drawio](../uc3.drawio)
+Phạm vi v1 theo WBS đã chọn gồm PBI-001–004, 006–008, 010–013, 015, 021–023, cùng CRUD hộ/nhân khẩu, kỳ thu và audit cần cho các luồng này. Các tính năng QR/VNeID, phí xe/tiện ích, ticket/phản ánh, khách thăm, mượn đồ, thông báo riêng và công khai quỹ không thuộc v1 theo WBS. Không coi nhãn v1 trong backlog cũ là quyết định mở rộng phạm vi.
 
-## 3. Mô tả tổng quan
+Nguồn ưu tiên: [DECISIONS](./DECISIONS.md) cho quyết định đã xác nhận; [REQUIREMENTS](./REQUIREMENTS.md), [ARCHITECTURE](./ARCHITECTURE.md), [kế hoạch Sprint 1](./sprint-1/PLAN.md), hợp đồng từng task và bằng chứng triển khai. [SOURCE_REVIEW](./SOURCE_REVIEW.md) ghi các mâu thuẫn trong nguồn: mã US/RAW/traceability cũ không được ghép theo số thứ tự một cách máy móc. Khi tài liệu nguồn cũ chưa cập nhật sau quyết định mới, dùng quyết định mới đã duyệt và nêu rõ điểm chưa xác nhận.
 
-### 3.1. Actor
+## 2. Bối cảnh và vai trò
 
-| Actor | Quyền/nhiệm vụ trong v1 |
+Ứng dụng web gồm frontend React/TypeScript, backend Java 21/Spring Boot, Maven, MySQL 8.4; backend tổ chức monolith theo tính năng. Session được lưu phía server qua JDBC. Môi trường local dùng Docker Compose; frontend có chế độ Demo với dữ liệu giả, vì vậy kết quả Demo không phải bằng chứng dữ liệu hay giao dịch backend thật.
+
+| Vai trò | Phạm vi chính |
 |---|---|
-| ADMIN/Ban quản trị | Quản lý account, hộ/nhân khẩu, duyệt cư trú, cấu hình phí, báo cáo |
-| ACCOUNTANT/Kế toán | Cấu hình phí/kỳ thu, ghi nhận thanh toán, xem báo cáo tài chính |
-| RESIDENT/Cư dân | Xem dữ liệu của hộ được gắn, gửi khai báo, xem hóa đơn |
-| Cơ quan chức năng | Bên nhận ngoài hệ thống; S12 không cấp account/API/role đăng nhập. BQT xử lý yêu cầu/giấy phép ngoài hệ thống, ADMIN tạo gói cư trú theo danh sách hộ ACTIVE tường minh, ADMIN thứ hai duyệt rồi BQT chuyển. Gói chỉ có mã hộ, căn hộ, họ tên, trạng thái của người RESIDING/TEMPORARILY_ABSENT; snapshot giữ 30 ngày từ lúc tạo, tải đến mốc sớm hơn giữa duyệt+7 ngày và tạo+30 ngày; ADMIN có thể thu hồi lượt tải tiếp theo. Metadata/audit tối thiểu không PII giữ 5 năm; không lưu tệp giấy phép, nội dung gói hoặc PII trong audit. |
+| `ADMIN` (Ban quản trị) | Cấp và quản lý account; quản lý hộ, nhân khẩu và duyệt tạm vắng; duyệt kỳ thu; quản lý đợt tự nguyện; xuất báo cáo và xử lý gói dữ liệu cơ quan. |
+| `ACCOUNTANT` (Kế toán) | Quản lý đơn giá; lập/trình kỳ thu; ghi và hủy thu, phân bổ số dư; ghi nhận đóng góp; xem dữ liệu và xuất báo cáo tài chính theo quyền. |
+| `RESIDENT` (Cư dân) | Xem thành viên, đơn và thông tin tài chính của hộ được gán; gửi khai báo tạm vắng; xem thông tin đợt tự nguyện đã công bố. |
+| Cơ quan chức năng | Bên nhận ngoài hệ thống; S12 không tạo role, account hoặc API đăng nhập cho cơ quan. BQT xử lý yêu cầu và kiểm tra giấy phép ngoài hệ thống. |
 
-### 3.2. Kiến trúc logic
+Một account cư dân thuộc đúng một hộ; server xác định hộ từ danh tính đã xác thực, không tin `householdId` do client tự đưa ra để chứng minh quyền. Account nhân sự không cần gắn hộ. Việc một người thuộc nhiều hộ chưa được chấp thuận trong mô hình hiện tại (D15).
 
-```text
-Client
-  -> Security/session/CSRF
-  -> REST controller + DTO
-  -> Application service + transaction
-  -> Repository
-  -> MySQL (business data, audit, session)
-```
+## 3. Yêu cầu chức năng
 
-Controller không gọi repository trực tiếp. Entity không được trả thẳng ra
-API. Các thao tác ghi có audit phải ghi thay đổi và audit trong cùng
-transaction.
+Các mã FR được giữ ổn định khi sửa nội dung. Quyền trong bảng là quyền nghiệp vụ; quyền cụ thể của từng thao tác tuân theo quyết định và hợp đồng task tương ứng.
 
-### 3.3. Quy ước chung
+### 3.1. Tài khoản, xác thực và audit
 
-- API prefix: `/api/v1`.
-- JSON field: `camelCase`; SQL: `snake_case`.
-- Danh sách phải phân trang, page size tối đa đề xuất là 100.
-- Ngày nghiệp vụ dùng `LocalDate`; thời điểm audit dùng UTC `Instant`.
-- Tiền dùng `BigDecimal`/`DECIMAL`; không dùng `float` hoặc `double`.
-- Không log body, cookie, secret, CCCD, email hoặc số điện thoại.
-
-## 4. Yêu cầu chức năng
-
-Mỗi yêu cầu có mã ổn định để liên kết với test và task.
-
-### 4.1. Identity và authorization
-
-| ID | Yêu cầu | Actor | Ưu tiên |
-|---|---|---|---|
-| FR-ACC-001 | ADMIN tạo account với email/username và role hợp lệ; từ chối giá trị trùng bằng lỗi 409 | ADMIN | Must |
-| FR-ACC-002 | Hệ thống sinh mật khẩu tạm, chỉ gửi qua kênh email mô phỏng; không lưu plaintext | ADMIN | Must |
-| FR-ACC-003 | Account mới phải đổi mật khẩu; mật khẩu mới tối thiểu 8 ký tự và theo quy tắc mạnh đã duyệt | Mọi user | Must |
-| FR-ACC-004 | Đăng nhập đúng tạo session mới; sai thông tin trả cùng dạng lỗi 401 | Mọi user | Must |
-| FR-ACC-005 | Server kiểm tra role và ownership ở từng request; chưa login trả 401, thiếu quyền trả 403 | Mọi user | Must |
-| FR-ACC-006 | ADMIN vô hiệu account; request mới và session liên quan không được tiếp tục dùng quyền | ADMIN | Must |
-| FR-ACC-007 | Ghi audit cho cấp account, đăng nhập, thất bại đăng nhập, khóa account và đổi dữ liệu quan trọng | Hệ thống | Must |
-
-### 4.2. Hộ và cư trú
-
-| ID | Yêu cầu | Actor | Ưu tiên |
-|---|---|---|---|
-| FR-RES-001 | ADMIN tạo, xem, sửa và chuyển trạng thái hộ theo quyền | ADMIN | Must |
-| FR-RES-002 | Hệ thống quản lý nhiều resident trong một household và liên kết account với household theo quyết định được duyệt | ADMIN | Must |
-| FR-RES-003 | Tra cứu hộ/nhân khẩu theo trường được cho phép, có phân trang | ADMIN | Must |
-| FR-RES-004 | Resident chỉ xem danh sách thành viên và dữ liệu của household được server xác định | RESIDENT | Must |
-| FR-RES-005 | Resident gửi khai báo tạm vắng/tạm trú trong phạm vi được cấp; bản ghi bắt đầu ở trạng thái `PENDING` | RESIDENT | Must |
-| FR-RES-006 | ADMIN duyệt hoặc từ chối khai báo; lưu người duyệt, thời gian, lý do và trạng thái | ADMIN | Must |
-| FR-RES-007 | Chuyển đi dùng trạng thái/xóa mềm; không xóa lịch sử cư trú và không hiển thị trong danh sách hiện tại | ADMIN | Must |
-| FR-RES-008 | Mọi thay đổi hộ/nhân khẩu/cư trú quan trọng có audit cùng transaction | Hệ thống | Must |
-
-### 4.3. Billing
-
-| ID | Yêu cầu | Actor | Ưu tiên |
-|---|---|---|---|
-| FR-BIL-001 | Tạo và quản lý loại khoản thu, phân biệt `MANDATORY` và `VOLUNTARY` | ADMIN, ACCOUNTANT | Must |
-| FR-BIL-002 | Quản lý đơn giá theo thời gian hiệu lực; không sửa lịch sử đã áp dụng | ACCOUNTANT | Must |
-| FR-BIL-003 | Tính khoản phí theo công thức đã duyệt, gồm diện tích × đơn giá khi áp dụng | ACCOUNTANT | Must |
-| FR-BIL-004 | Theo D26: ACCOUNTANT lập nháp/trình, ADMIN duyệt kỳ tháng hiện tại cho toàn bộ hộ ACTIVE, gồm hai loại phí D25 và hạn nộp chung trong tháng; trả lại có lý do, rút trình để sửa | ACCOUNTANT lập/trình; ADMIN duyệt/trả lại | Must |
-| FR-BIL-005 | Một kỳ chưa hủy mỗi tháng kể cả nháp; chống trùng invoice/hộ/loại, kiểm cạnh tranh. ADMIN chỉ hủy cả kỳ chưa từng có khoản thu trong tháng hiện tại, giữ lịch sử để lập lại theo D26 | Hệ thống; ADMIN hủy | Must |
-| FR-BIL-006 | Lưu revision khi trình; chặn duyệt nếu hộ/diện tích/đơn giá áp dụng đổi; phát hành snapshot hóa đơn bất biến và audit nguyên tử. Hộ ACTIVE sau phát hành tính từ kỳ sau, tạm vắng không giảm phí | Hệ thống | Must |
-| FR-BIL-007 | ADMIN quản lý đợt, ACCOUNTANT ghi/hủy đóng góp theo D26; nguyên VND dương, idempotency, ngày thực thu riêng ngày nhập, nhập muộn có lý do; giữ lịch sử và không cộng nợ bắt buộc | ADMIN quản lý đợt; ACCOUNTANT ghi/hủy | Must |
-| FR-BIL-008 | Resident xem chi tiết và lịch sử hóa đơn của đúng household, có lọc/phân trang | RESIDENT | Must |
-| FR-BIL-009 | S08: cư dân chỉ xem tên, mô tả, thời gian và trạng thái đợt tự nguyện đã công bố; không danh sách người đóng hoặc tổng/số tiền đóng góp | RESIDENT | Must |
-
-### 4.4. Payment
-
-| ID | Yêu cầu | Actor | Ưu tiên |
-|---|---|---|---|
-| FR-PAY-001 | ACCOUNTANT tìm khoản phải thu theo household/kỳ và xem tổng, đã thu, còn nợ | ACCOUNTANT | Must |
-| FR-PAY-002 | Ghi nhận thanh toán tiền mặt hoặc phương thức được phê duyệt | ACCOUNTANT | Must |
-| FR-PAY-003 | Payment, paid amount, remaining debt và audit được cập nhật trong một transaction | Hệ thống | Must |
-| FR-PAY-004 | Ngăn giao dịch duplicate và xử lý cạnh tranh bằng unique/idempotency/transaction phù hợp | Hệ thống | Must |
-| FR-PAY-005 | Thu thiếu, thu thừa, sửa và hủy chỉ được thực hiện theo quy tắc đã phê duyệt | ACCOUNTANT | Blocked |
-| FR-PAY-006 | Trạng thái khoản phải thu phản ánh đúng `UNPAID`, `PARTIALLY_PAID`, `PAID` hoặc `CANCELLED` | Hệ thống | Must |
-| FR-NTF-001 | ADMIN gửi thông báo văn bản thuần tới tất cả cư dân, một hộ ACTIVE hoặc một account RESIDENT ACTIVE; có cờ khẩn và Idempotency-Key theo ADMIN | ADMIN | Must |
-| FR-NTF-002 | ADMIN xem danh sách thông báo, thu hồi thông báo đang hiệu lực và có audit cùng transaction; nội dung không được ghi vào audit | ADMIN | Must |
-| FR-NTF-003 | RESIDENT xem thông báo đang hiệu lực thuộc tất cả cư dân, hộ hiện tại hoặc account của mình; thông báo cũ hơn 12 tháng bị ẩn, người gửi/đích không được lộ | RESIDENT | Must |
-
-### 4.5. Reporting và data sharing
-
-| ID | Yêu cầu | Actor | Ưu tiên |
-|---|---|---|---|
-| FR-REP-001 | Xuất công nợ theo kỳ hóa đơn (settled/total, không gồm tự nguyện) và tiền mặt theo khoảng `paidOn`; tách tiền thực nhận khỏi phân bổ credit | ADMIN, ACCOUNTANT | Must |
-| FR-REP-002 | Tổng báo cáo khớp dữ liệu DB trên cùng read snapshot; không nhân đôi tiền khi tổng hợp receipts/allocations | Hệ thống | Must |
-| FR-REP-003 | Xuất danh sách hiện tại của hộ ACTIVE, nhân khẩu RESIDING hoặc TEMPORARILY_ABSENT; chỉ gồm mã hộ, căn hộ, họ tên, trạng thái | ADMIN | Must |
-| FR-REP-004 | BQT tiếp nhận yêu cầu/kiểm tra giấy phép ngoài hệ thống; ADMIN tạo gói cho danh sách hộ ACTIVE tường minh, ADMIN thứ hai duyệt snapshot; người tạo được tự từ chối gói DRAFT nhưng không tự duyệt. Chỉ chuyển ngoài hệ thống gói cư trú có mã hộ, căn hộ, họ tên, trạng thái cho người RESIDING/TEMPORARILY_ABSENT. Không cấp account/API/role đăng nhập cho cơ quan; không xuất trường ngoài allowlist. Snapshot mọi trạng thái giữ 30 ngày từ lúc tạo; tải hết hạn ở mốc sớm hơn giữa duyệt+7 ngày và tạo+30 ngày; ADMIN có thể thu hồi lượt tải tiếp theo. Audit tạo/duyệt/từ chối/cho tải/chuyển/thu hồi ghi actor, thời điểm, packageId/version, template, số hộ/người và tham chiếu recipient, không chứa PII/nội dung/giấy phép; metadata giữ 5 năm từ createdAt, audit từ occurredAt UTC. Cleanup chạy mỗi 60 giây, quyền tải hết đúng hạn độc lập với job; audit cleanup fixed action AGENCY_PACKAGE_RETENTION_CLEANUP, actor NULL, RetentionBatch, batchId/thời điểm/count, cùng transaction. Không yêu cầu xác nhận/thông báo cư dân qua hệ thống | ADMIN/BQT | Must |
-| FR-REP-005 | Không expose entity hoặc dữ liệu thô ra API báo cáo | Hệ thống | Must |
-| FR-REP-006 | Ba file XLSX `ThuTheoKy`, `TienMatTheoNgay`, `CuTruHienTai` phải mở được và đúng sheet/cột/tổng tại D29 | ADMIN, ACCOUNTANT (cư trú chỉ ADMIN) | Must |
-
-## 5. Hợp đồng API mức khái niệm
-
-URI và schema chi tiết phải được chốt trong API contract trước khi frontend
-triển khai. Các nhóm endpoint dự kiến:
-
-| Resource | Operations v1 |
-|---|---|
-| `/api/v1/auth` | CSRF, login, logout, me |
-| `/api/v1/accounts` | ADMIN tạo account |
-| `/api/v1/households` | CRUD, tra cứu, thành viên |
-| `/api/v1/residency-declarations` | Tạo, duyệt, từ chối |
-| `/api/v1/fee-types` | Danh mục và phân loại |
-| `/api/v1/fee-rates` | Đơn giá và hiệu lực |
-| `/api/v1/billing-periods` | Tạo/mở/đóng kỳ thu |
-| `/api/v1/charges` | Tạo bảng kê, xem chi tiết/công nợ |
-| `/api/v1/payments` | Ghi nhận và xem giao dịch |
-| `/api/v1/reports/fee-collection.xlsx` | Export công nợ theo `period=YYYY-MM` |
-| `/api/v1/reports/cash-receipts.xlsx` | Export tiền mặt theo khoảng ngày `from`/`to` (`paidOn`, inclusive) |
-| `/api/v1/reports/residency.xlsx` | Export danh sách cư trú hiện tại theo whitelist D29 |
-
-Quy tắc HTTP:
-
-- `400`: request sai hoặc thiếu trường bắt buộc.
-- `401`: chưa xác thực.
-- `403`: xác thực nhưng không đủ quyền/ownership.
-- `404`: tài nguyên không tồn tại hoặc không được phép tiết lộ.
-- `409`: trùng hoặc xung đột nghiệp vụ.
-- `500`: lỗi nội bộ; không trả stack trace/secret.
-
-Write request phải có CSRF token và dùng session cookie HttpOnly. CORS chỉ
-cho origin cấu hình.
-
-## 6. Mô hình dữ liệu logic
-
-Các aggregate chính:
-
-```text
-User -> Role
-Household -> Resident -> ResidencyChange
-FeeType -> FeeRate
-BillingPeriod -> HouseholdCharge -> ChargeDetail
-HouseholdCharge -> Payment
-Any business write -> AuditLog
-```
-
-Ràng buộc tối thiểu:
-
-- Mã household, username/email và mã loại phí không trùng.
-- Resident giữ lịch sử khi chuyển đi.
-- `FeeRate` có thời gian hiệu lực hợp lệ.
-- Charge lưu snapshot giá/diện tích.
-- Voluntary contribution không làm tăng mandatory debt.
-- Tổng payment không vượt charge nếu quy tắc thu thừa chưa được duyệt.
-- Foreign key và transaction bảo vệ tính toàn vẹn.
-
-## 7. Yêu cầu phi chức năng
-
-| ID | Yêu cầu kiểm chứng |
-|---|---|
-| NFR-SEC-001 | Session JDBC, cookie HttpOnly/SameSite=Lax, đổi session ID sau login; Secure khi HTTPS |
-| NFR-SEC-002 | CSRF bật cho write; deny-by-default; kiểm thử 401/403 và truy cập chéo household |
-| NFR-SEC-003 | Password chỉ lưu hash; không log secret/PII; audit không chứa PII thô ngoài whitelist |
-| NFR-PERF-001 | Tra cứu hồ sơ hoặc danh sách khoản thu ≤3 giây với 10.000 hồ sơ; ghi rõ máy, query, pagination, warm-up và tải đo |
-| NFR-DATA-001 | Tiền chính xác bằng BigDecimal/DECIMAL; kết quả báo cáo đối chiếu được |
-| NFR-DATA-002 | Audit thành công/rollback nhất quán với transaction nghiệp vụ |
-| NFR-AVAIL-001 | Có backup định kỳ và diễn tập restore; volume Docker không được coi là backup |
-| NFR-RET-001 | Không purge dữ liệu trước khi thời hạn retention được phê duyệt |
-| NFR-API-001 | Response lỗi dùng ProblemDetail, code ổn định, không chứa giá trị nhạy cảm |
-| NFR-MAINT-001 | Migration versioned bằng Flyway; không sửa migration đã chia sẻ |
-
-## 8. Tiêu chí kiểm thử và Definition of Done
-
-Một yêu cầu chỉ đạt khi có:
-
-1. Unit/integration/API test phù hợp.
-2. Test quyền và ownership nếu có dữ liệu hộ.
-3. Test dữ liệu không hợp lệ và xung đột nếu có write.
-4. Test audit và rollback nếu là thay đổi nghiệp vụ.
-5. Bằng chứng chạy trên MySQL cho migration/query quan trọng.
-6. Cập nhật tài liệu/API contract khi shape thay đổi.
-
-Sprint v1 chỉ hoàn thành khi luồng hộ → phí → kỳ thu → khoản phải thu →
-thanh toán → công nợ → báo cáo chạy được, dữ liệu tự nguyện tách khỏi công
-nợ bắt buộc, export đúng whitelist và CI unit/integration đạt.
-
-## 9. Traceability
-
-| SRS | BRD/PBI/NFR |
-|---|---|
-| FR-ACC-* | BR-01; PBI-001–004; NFR-001–003 |
-| FR-RES-* | BR-02; PBI-006–008, 010; NFR-001–003, 009, 010 |
-| FR-BIL-* | BR-03; PBI-011–013; NFR-007 |
-| FR-PAY-* | BR-04; PBI-015; NFR-003, 007 |
-| FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 |
-| FR-REP-* | BR-05; PBI-021–023; NFR-001, 004, 009 |
-| NFR-SEC-* | NFR-001–003 |
-| NFR-PERF-* | NFR-004 |
-| NFR-DATA-* | NFR-007 |
-| NFR-AVAIL-* | NFR-008 |
-| NFR-RET-* | NFR-010 |
-
-## 10. Vấn đề cần quyết định trước khi code
-
-| Mã | Quyết định cần có | Ảnh hưởng |
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
 |---|---|---|
-| SRS-TBD-01 | Ma trận role/quyền và account–household–resident | Identity, residency, API ownership |
-| SRS-TBD-02 | Rounding và hiệu lực đơn giá | Billing, invoice, report |
-| SRS-TBD-03 | Thu thiếu/thừa, sửa/hủy và idempotency key | Payment, transaction, audit |
-| SRS-TBD-04 | ĐÃ GIẢI QUYẾT tại D29: công thức tỷ lệ, cohort, ba mẫu XLSX và cột export S11 | Reporting |
-| SRS-TBD-05 | Đã giải quyết: phạm vi và hợp đồng endpoint/schema/format/storage/error mapping S12 được Sơn duyệt G1 ngày 11/11/2026; implementation và kiểm chứng thuộc G2 | Reporting, privacy |
-| SRS-TBD-06 | Backup schedule, restore evidence và retention | Operations, compliance |
-| SRS-TBD-07 | Kênh thông báo kết quả duyệt | Residency |
+| FR-ACC-001 | Chỉ ADMIN cấp account ADMIN, ACCOUNTANT hoặc RESIDENT; username/email hợp lệ, không trùng; RESIDENT phải được gán hộ. | PBI-001, D14–D15, D19 |
+| FR-ACC-002 | Sinh mật khẩu tạm và gửi qua email mô phỏng, không log mật khẩu; mật khẩu đăng nhập được lưu dưới dạng hash. Kênh mô phỏng lưu nội dung thư tạm thời trong `mock_emails`, cần bảo vệ quyền truy cập và xử lý nội dung theo hợp đồng S02/S03. | PBI-001, D19, D23 |
+| FR-ACC-003 | Account mới phải đổi mật khẩu. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, có chữ hoa, chữ thường, số và ký tự không phải chữ/số; không trùng mật khẩu hiện tại. Đổi thành công hủy mọi session và yêu cầu đăng nhập lại. | PBI-002, D23 |
+| FR-ACC-004 | Đăng nhập hợp lệ đổi session ID; sai thông tin xác thực trả lỗi không tiết lộ account. Thực hiện khóa tạm theo D17–D18; ADMIN không bị khóa tự động. ADMIN có thể mở khóa thủ công theo D22. | PBI-003, D17–D18, D22 |
+| FR-ACC-005 | Server thực thi role, trạng thái account và quyền theo hộ cho mỗi request; chưa xác thực trả 401, thiếu quyền trả 403, trừ trường hợp hợp đồng dùng 404 để không tiết lộ tài nguyên. | PBI-003, NFR-001–002 |
+| FR-ACC-006 | ADMIN vô hiệu account và hủy các session liên quan; giữ lịch sử. Account bị vô hiệu không tiếp tục truy cập; quy trình mở lại theo hợp đồng S04. | PBI-004 |
+| FR-ACC-007 | Ghi audit hành động bảo mật và thay đổi nghiệp vụ quan trọng; audit thay đổi dữ liệu cùng transaction với thay đổi. Không ghi secret hoặc PII thô vào audit; bootstrap ADMIN local và cleanup S12 là các ngoại lệ actor NULL đã xác định. | NFR-003, D12 |
 
-## 11. Trạng thái tài liệu
+Bootstrap ADMIN đầu tiên bằng lệnh local riêng, không có account mặc định trong migration; lệnh không dùng được khi đã có ADMIN (D16).
 
-SRS này là bản dự thảo. Không dùng các mục `Blocked`/`TBD` làm căn cứ
-để tự tạo schema, endpoint hoặc acceptance criteria mới. Khi các quyết định
-được phê duyệt, cập nhật version, traceability và test plan tương ứng.
+### 3.2. Hộ, nhân khẩu và tạm vắng
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-RES-001 | ADMIN tạo, xem, sửa hộ và trạng thái theo hợp đồng; mã hộ và căn hộ không sửa sau khi tạo; không xóa hộ qua API. | D20 |
+| FR-RES-002 | ADMIN quản lý nhiều nhân khẩu trong hộ; diện tích nhận tối đa hai chữ số thập phân, không tự làm tròn. Không tự thêm khái niệm chủ hộ. | D20–D21 |
+| FR-RES-003 | ADMIN tra cứu hộ, nhân khẩu và lịch sử theo trường được hỗ trợ, có phân trang; ADMIN được xem số giấy tờ và điện thoại trong DTO nhân khẩu theo D21. | D20–D21 |
+| FR-RES-004 | RESIDENT chỉ xem danh sách thành viên của hộ mình; dữ liệu trả về theo projection cư dân, không lộ số giấy tờ hoặc điện thoại. | PBI-006, D20–D21 |
+| FR-RES-005 | RESIDENT gửi đơn **tạm vắng** cho nhân khẩu đủ điều kiện trong hộ; đơn ban đầu `PENDING`, tối đa một đơn chờ cho mỗi nhân khẩu. Lý do bắt buộc; ngày hiệu lực không trong quá khứ theo giờ Việt Nam; ngày kết thúc dự kiến không trước ngày hiệu lực và không tự thay đổi trạng thái. Người gửi được hủy đơn khi còn chờ. | PBI-007, D24 |
+| FR-RES-006 | ADMIN duyệt/từ chối đơn; từ chối cần lý do, cư dân xem trạng thái và lý do trong danh sách đơn. Duyệt chuyển nhân khẩu sang `TEMPORARILY_ABSENT` ngay; ADMIN ghi nhận quay lại để chuyển về `RESIDING`. Không có kênh notification riêng cho luồng này. | PBI-008, D24 |
+| FR-RES-007 | Chuyển đi đặt `MOVED_OUT`, giữ lịch sử và loại khỏi danh sách cư trú hiện tại; đơn tạm vắng đang chờ của nhân khẩu được hủy trong cùng transaction. | PBI-010, D24 |
+| FR-RES-008 | Các thay đổi hộ, nhân khẩu và đơn cư trú quan trọng được audit cùng transaction. | NFR-003 |
+
+Khai báo tạm trú không thuộc luồng S06 đã duyệt. Trạng thái nhân khẩu hiện dùng `RESIDING`, `TEMPORARILY_ABSENT`, `MOVED_OUT`; trạng thái đơn gồm `PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`.
+
+### 3.3. Phí, kỳ thu và đóng góp tự nguyện
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-BIL-001 | v1 có hai loại phí bắt buộc được seed: `MANAGEMENT_FEE` theo diện tích và `WASTE_FEE` mức cố định mỗi hộ/tháng; không có API tạo loại phí mới. Đợt tự nguyện được quản lý riêng. | D25–D26 |
+| FR-BIL-002 | ACCOUNTANT quản lý đơn giá; ADMIN chỉ đọc. Đơn giá dương, tối đa hai chữ số thập phân; hiệu lực từ ngày đầu tháng, mỗi loại tối đa một đơn giá tại một tháng. Đơn giá áp dụng là giá gần nhất có hiệu lực không sau đầu kỳ; chỉ sửa/xóa giá từ tháng sau trở đi. | D25 |
+| FR-BIL-003 | Phí quản lý = diện tích × đơn giá; phí rác = đơn giá theo hộ. Làm tròn HALF_UP từng dòng về VND nguyên, rồi cộng; thiếu giá áp dụng phải báo xung đột, không coi bằng 0. | D25 |
+| FR-BIL-004 | ACCOUNTANT lập nháp/trình; ADMIN duyệt phát hành kỳ tháng hiện tại theo giờ Việt Nam cho toàn bộ hộ ACTIVE, mỗi hộ một hóa đơn gồm hai dòng phí và hạn nộp chung trong tháng, không trước phát hành. Kế toán được rút trình; ADMIN được trả lại có lý do. | D26 |
+| FR-BIL-005 | Mỗi tháng chỉ có một kỳ chưa hủy kể cả nháp. ADMIN chỉ hủy cả kỳ trong tháng hiện tại khi chưa từng có khoản thu, có lý do và giữ lịch sử; kỳ mới có ID mới. Kỳ cũ chưa phát hành chỉ được tra cứu. | D26 |
+| FR-BIL-006 | Khi trình lưu revision; nếu tập hộ, diện tích hoặc giá áp dụng thay đổi thì chặn duyệt để cập nhật/trình lại. Phát hành hóa đơn snapshot bất biến và audit nguyên tử; hộ ACTIVE sau phát hành tính từ kỳ sau, tạm vắng không giảm phí. | D26 |
+| FR-BIL-007 | ADMIN tạo, công bố, đóng đợt tự nguyện; ACCOUNTANT ghi/hủy đóng góp với lịch sử, lý do và idempotency. Người đóng phải có hồ sơ; số tiền VND nguyên dương, có thể đóng nhiều lần; ngày thực thu trong cửa sổ hợp lệ, không ở tương lai, nhập muộn cần lý do. Tổng loại bản hủy; không cộng vào nợ bắt buộc. | PBI-012, D26 |
+| FR-BIL-008 | RESIDENT xem hóa đơn, chi tiết, lịch sử thu/phân bổ và tổng hợp của đúng hộ; lọc/phân trang theo hợp đồng S10. | PBI-013 |
+| FR-BIL-009 | RESIDENT chỉ xem tên, mô tả, thời gian và trạng thái đợt tự nguyện đã công bố; không xem danh sách người đóng hoặc tổng/số tiền đóng góp. | D26 |
+
+### 3.4. Ghi nhận thu và công nợ
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-PAY-001 | ACCOUNTANT tra cứu hóa đơn và tổng phải thu, đã thanh toán, còn nợ; ADMIN được đọc, RESIDENT chỉ dùng luồng tài chính hộ mình. | PBI-015, D27–D28 |
+| FR-PAY-002 | ACCOUNTANT ghi nhận tiền mặt VND nguyên dương, một phiếu gắn một hóa đơn; cho phép nhiều lần thu, kể cả sau khi hóa đơn hết nợ. Ngày thực thu không trước phát hành hoặc sau hôm nay; nhập lùi ngày cần lý do. | D27 |
+| FR-PAY-003 | Thu vượt tạo số dư có của hộ; ACCOUNTANT chủ động phân bổ vào hóa đơn `ISSUED` cùng hộ, dùng nguồn credit FIFO. Thu, phân bổ/đảo và audit được xử lý nhất quán trong transaction, có khóa chống cạnh tranh. | D27 |
+| FR-PAY-004 | Mỗi lệnh thay đổi dùng UUID idempotency duy nhất toàn hệ thống; cùng actor/key/payload trả kết quả cũ, khác actor hoặc payload với cùng key trả xung đột. | D27 |
+| FR-PAY-005 | Phiếu sai được hủy có lý do rồi nhập lại, không sửa/xóa trực tiếp. Phải đảo hết phân bổ liên quan trước khi hủy phiếu tạo credit đã dùng; đảo phân bổ khôi phục nợ và credit. Hoàn tiền mặt thực tế ngoài phạm vi S09. | D27 |
+| FR-PAY-006 | Số đã thanh toán và số còn nợ phản ánh receipt còn hiệu lực và phân bổ credit đang hiệu lực; trạng thái và lịch sử hóa đơn/phiếu theo hợp đồng S08–S10. | D26–D27 |
+
+### 3.5. Báo cáo và chia sẻ dữ liệu
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-REP-001 | Báo cáo thu theo kỳ chỉ tính invoice `ISSUED` của kỳ: đã thanh toán = phần áp dụng của receipt `POSTED` + allocation `ACTIVE`; còn nợ = phải thu − đã thanh toán; tỷ lệ = tổng đã thanh toán/tổng phải thu, HALF_UP hai chữ số, mẫu số 0 hiển thị “—”. Không tính tự nguyện. | PBI-021, D29 |
+| FR-REP-002 | Báo cáo tiền mặt cộng receipt `POSTED` theo ngày thực thu `paidOn` trong khoảng bao gồm hai đầu; gồm tiền nộp thừa, không cộng allocation, loại receipt `VOIDED`. Các tổng phải đối chiếu được với dữ liệu cùng snapshot đọc, tránh nhân đôi. | D29 |
+| FR-REP-003 | Export cư trú hiện tại chỉ gồm hộ ACTIVE, người `RESIDING` hoặc `TEMPORARILY_ABSENT`; chỉ xuất mã hộ, căn hộ, họ tên, trạng thái. | PBI-022, D29 |
+| FR-REP-004 | BQT kiểm tra yêu cầu/giấy phép ngoài hệ thống. ADMIN tạo gói cho danh sách hộ ACTIVE tường minh, ADMIN khác người tạo duyệt; gói chỉ chứa các trường và đối tượng cư trú được phép. Snapshot giữ 30 ngày từ tạo; tải hết hạn ở mốc sớm hơn giữa duyệt + 7 ngày và tạo + 30 ngày; ADMIN được thu hồi lượt tải tiếp theo. Metadata và audit tối thiểu không PII giữ 5 năm theo D13; không lưu giấy phép hoặc nội dung gói trong audit. | PBI-023, D13 |
+| FR-REP-005 | API/report chỉ trả DTO hoặc projection có whitelist; không cấp truy cập dữ liệu thô hay role/API cơ quan trong S12. | NFR-002, NFR-009, D13 |
+| FR-REP-006 | Xuất XLSX `ThuTheoKy` (sheet `TongHop`, `HoaDon`), `TienMatTheoNgay` (`TongHop`, `PhieuThu`), `CuTruHienTai` (`CuTru`); ADMIN được xuất cả ba, ACCOUNTANT chỉ hai báo cáo tài chính. Không macro, formula hoặc external link; tối đa 50.000 dòng, không cắt âm thầm. | D29 |
+
+Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói cơ quan, kể cả thời điểm hết hạn độc lập với job cleanup, tuân theo D13 và hợp đồng S12. Quy định lưu 5 năm ở đây chỉ áp dụng metadata/audit S12 đã chốt, không tự mở rộng sang toàn bộ dữ liệu dự án.
+
+### 3.6. Thông báo
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-NTF-001 | ADMIN gửi thông báo văn bản thuần tới tất cả cư dân, một hộ ACTIVE hoặc một account RESIDENT ACTIVE; có cờ khẩn và Idempotency-Key theo ADMIN. | PBI-016, D39 |
+| FR-NTF-002 | ADMIN xem danh sách thông báo, thu hồi thông báo đang hiệu lực và có audit cùng transaction; nội dung không được ghi vào audit. | PBI-016, D39 |
+| FR-NTF-003 | RESIDENT xem thông báo đang hiệu lực thuộc tất cả cư dân, hộ hiện tại hoặc account của mình; thông báo cũ hơn 12 tháng bị ẩn, người gửi/đích không được lộ. | PBI-016, D39 |
+
+## 4. Giao diện và dữ liệu
+
+### 4.1. API và UI
+
+Backend cung cấp JSON/REST dưới `/api/v1`, dùng DTO thay vì trả JPA entity. Các nhóm đã có controller trong mã nguồn tại thời điểm rà soát:
+
+| Nhóm | Đường dẫn tiêu biểu |
+|---|---|
+| Identity | `/auth/csrf`, `/auth/login`, `/auth/logout`, `/auth/me`, `/auth/change-password`, `/accounts` |
+| Hộ và tạm vắng | `/households`, `/households/me/residents`, `/residents/{id}`, `/residency-declarations` |
+| Phí và hóa đơn | `/fee-types`, `/fee-rates`, `/fee-preview`, `/billing-periods`, `/invoices/{id}`, `/voluntary-campaigns`, `/resident/invoices` |
+| Thu tiền | `/payment-invoices`, `/invoices/{invoiceId}/receipts`, `/households/{householdId}/credit-allocations`, `/receipts/{receiptId}/void` |
+| Báo cáo/chia sẻ | `/reports/fee-collection.xlsx`, `/reports/cash-receipts.xlsx`, `/reports/residency.xlsx`, `/agency-data-packages` |
+
+Các đường dẫn trên có tiền tố `/api/v1`; đây là danh mục định hướng, không thay thế hợp đồng request/response, quyền và mã lỗi trong controller và hợp đồng task. Không suy ra toàn bộ CRUD từ tên resource. API lỗi dùng `ProblemDetail`/mã lỗi ổn định khi áp dụng; 400 cho dữ liệu sai, 401 chưa xác thực, 403 thiếu quyền, 404 khi không tồn tại/không được tiết lộ, 409 cho xung đột; lỗi nội bộ không trả stack trace hay secret. CSRF được bật cho request thay đổi; CORS chỉ cho origin cấu hình.
+
+### 4.2. Mô hình dữ liệu logic
+
+- Account có role và, với RESIDENT, liên kết một hộ; hộ có nhiều nhân khẩu và lịch sử biến động cư trú.
+- Loại phí có các đơn giá theo tháng; kỳ thu có revision và snapshot hóa đơn theo hộ, gồm các dòng phí.
+- Receipt gắn hóa đơn; phần nộp thừa tạo credit thuộc hộ; allocation gắn nguồn credit với hóa đơn cùng hộ. Đóng góp tự nguyện có đợt và sổ riêng.
+- Audit và session lưu phía server; gói cơ quan có snapshot và metadata theo vòng đời S12.
+
+Tiền và diện tích dùng `BigDecimal`/`DECIMAL`, không dùng số thực nhị phân. Ngày nghiệp vụ dùng múi giờ `Asia/Ho_Chi_Minh`; thời điểm audit dùng UTC. Ràng buộc duy nhất, khóa và transaction phải bảo vệ kỳ thu, idempotency, số dư và lịch sử. Flyway quản lý schema; không sửa migration đã chia sẻ, Hibernate dùng `validate`.
+
+## 5. Yêu cầu phi chức năng
+
+| ID | Yêu cầu / bằng chứng cần có |
+|---|---|
+| NFR-SEC-001 | Session JDBC, cookie HttpOnly/SameSite=Lax, Secure khi HTTPS; đổi session ID sau login và hủy session khi đổi mật khẩu/vô hiệu account. |
+| NFR-SEC-002 | CSRF bật; deny-by-default; kiểm thử 401/403, quyền theo role và truy cập chéo hộ. |
+| NFR-SEC-003 | Password được hash; không log body, cookie, Authorization, secret, CCCD, email hoặc điện thoại; audit chỉ ghi dữ liệu được phép, dùng request ID để truy vết. |
+| NFR-PERF-001 | Tra cứu hồ sơ hoặc danh sách khoản thu ≤3 giây với 10.000 hồ sơ; phép đo phải ghi cấu hình, truy vấn, phân trang, warm-up và tải. Đây là mục tiêu nguồn, không phải kết quả đã đo. |
+| NFR-DATA-001 | Tiền chính xác, kết quả báo cáo đối chiếu được; kiểm thử trùng, cạnh tranh và rollback cho giao dịch quan trọng. |
+| NFR-DATA-002 | Audit nghiệp vụ thành công/rollback nhất quán với transaction, không thay bằng log console. |
+| NFR-AVAIL-001 | Có backup tự động định kỳ và diễn tập restore; Docker volume không thay thế backup. Bằng chứng môi trường thật được theo dõi riêng. |
+| NFR-RET-001 | Giữ lịch sử và chỉ purge theo chính sách được phê duyệt; thời hạn S12 cụ thể theo FR-REP-004, các dữ liệu khác chưa có một thời hạn chung được chốt. |
+| NFR-API-001 | Lỗi nhất quán, không tiết lộ dữ liệu nhạy cảm; hợp đồng và thay đổi API được cập nhật cho frontend. |
+| NFR-MAINT-001 | Migration Flyway có version; CI/test và hướng dẫn chạy phải có thể dùng lại; không sửa migration đã chia sẻ. |
+| NFR-UX-001 | Giao diện dùng được trên trình duyệt, hỗ trợ luồng theo vai trò; mục tiêu ba thao tác trong Charter cần được đánh giá ở nghiệm thu UI, không tự coi là đã đạt. |
+
+## 6. Kiểm thử, truy vết và trạng thái
+
+Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: kiểm thử nghiệp vụ và dữ liệu sai/xung đột; kiểm thử role và chéo hộ khi liên quan; audit/rollback cho thay đổi quan trọng; MySQL integration cho migration và truy vấn quan trọng; cập nhật hợp đồng khi thay đổi. Không tick task chỉ vì có code. Các lệnh, kết quả và giới hạn được ghi tại [VALIDATION](./VALIDATION.md).
+
+| Nhóm SRS | Truy vết theo nội dung | Task chính |
+|---|---|---|
+| FR-ACC-* | PBI-001–004; NFR-001–003 | S01–S04 |
+| FR-RES-* | PBI-006–008, 010; NFR-001–003 | S05–S06 |
+| FR-BIL-* | PBI-011–013; NFR-007 | S07–S08, S10 |
+| FR-PAY-* | PBI-015; NFR-003, 007 | S09–S10 |
+| FR-REP-* | PBI-021–023; NFR-001, 004, 009 | S11–S12 |
+| FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 | V2-30 |
+
+Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
+
+## 7. Vấn đề còn mở
+
+| Mã | Vấn đề / cách xử lý |
+|---|---|
+| SRS-TBD-01 | Quy tắc audit chung D12 còn chờ xác nhận nhóm; áp dụng các ngoại lệ đã chốt và whitelist theo từng thao tác. |
+| SRS-TBD-02 | Liên kết `users.full_name` với `residents.full_name` chưa chốt; không tự suy ra cơ chế đồng bộ (D23). |
+| SRS-TBD-03 | Thời hạn lưu dữ liệu chung và yêu cầu pháp lý ngoài phạm vi riêng S12 chưa được xác nhận; không tự suy diễn từ ví dụ năm năm trong nguồn. |
+| SRS-TBD-04 | Xác nhận độc lập của các bên liên quan đối với một số quyết định D25–D26 còn thiếu văn bản; trạng thái xác nhận chi tiết theo DECISIONS. |
+| SRS-TBD-05 | Hoàn thành và ghi bằng chứng còn thiếu cho các task/kiểm thử nêu tại mục 6; không coi dự thảo này là phê duyệt hay kết quả kiểm thử mới. |
+
+Các quyết định về account–hộ, đơn giá/làm tròn, thu thiếu/thừa và mẫu báo cáo đã được chốt trong D15, D25, D27, D29; không tiếp tục đánh dấu các vấn đề này là chưa quyết định. Khi phát hiện quy tắc ảnh hưởng dữ liệu hoặc quyền chưa được chốt, ghi câu hỏi vào DECISIONS và dừng riêng task phụ thuộc.
