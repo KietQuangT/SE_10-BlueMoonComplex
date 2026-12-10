@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.Authentication;
@@ -17,6 +19,9 @@ import vn.edu.se10.bluemoon.identity.persistence.UserRepository;
 
 @Service
 public class LoginAttemptService {
+    private static final String USERNAME_PATTERN = "[A-Za-z0-9._-]{3,100}";
+    private static final String DUMMY_PASSWORD_HASH = new BCryptPasswordEncoder().encode("invalid-username-dummy-password");
+
     public record Result(AuthenticatedUser user, boolean authenticated) {}
 
     private final UserRepository users;
@@ -24,18 +29,28 @@ public class LoginAttemptService {
     private final AuditService audit;
     private final Clock clock;
     private final LoginRateLimiter rateLimiter;
+    private final PasswordEncoder passwordEncoder;
 
     public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock) {
-        this(users, authenticationManager, audit, clock, new LoginRateLimiter(clock, 10, Duration.ofMinutes(15)));
+        this(users, authenticationManager, audit, clock, new LoginRateLimiter(clock, 10, Duration.ofMinutes(15)), new BCryptPasswordEncoder());
+    }
+
+    public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock, LoginRateLimiter rateLimiter) {
+        this(users, authenticationManager, audit, clock, rateLimiter, new BCryptPasswordEncoder());
     }
 
     @Autowired
-    public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock, LoginRateLimiter rateLimiter) {
-        this.users = users; this.authenticationManager = authenticationManager; this.audit = audit; this.clock = clock; this.rateLimiter = rateLimiter;
+    public LoginAttemptService(UserRepository users, AuthenticationManager authenticationManager, AuditService audit, Clock clock, LoginRateLimiter rateLimiter, PasswordEncoder passwordEncoder) {
+        this.users = users; this.authenticationManager = authenticationManager; this.audit = audit; this.clock = clock; this.rateLimiter = rateLimiter; this.passwordEncoder = passwordEncoder;
     }
 
     @Transactional
     public Result login(String username, String password) {
+        if (username == null || !username.matches(USERNAME_PATTERN)) {
+            rateLimiter.reserve(null, username == null ? "" : username);
+            passwordEncoder.matches(password == null ? "" : password, DUMMY_PASSWORD_HASH);
+            return new Result(null, false);
+        }
         User user = users.findByUsernameForUpdate(username).orElse(null);
         rateLimiter.reserve(user == null ? null : user.getId(), username);
         if (user == null) {
