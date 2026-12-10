@@ -55,6 +55,7 @@ import vn.edu.se10.bluemoon.BlueMoonApplication;
 class DebtReminderIT {
     @Autowired JdbcTemplate jdbc;
     @Autowired DataSource dataSource;
+    @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired DebtReminderService reminders;
     @Autowired PaymentService payments;
     @Autowired PaymentRequestService paymentRequests;
@@ -288,6 +289,8 @@ class DebtReminderIT {
             assertEquals(LocalDate.of(2026, 11, 15), notifications.latestReminderDate(household));
             long resident = residentUser(household);
             var actor = new AuthenticatedUser(resident, "resident", "Resident", "RESIDENT", household, false);
+            entityManager.flush();
+            entityManager.clear();
             var response = notifications.resident(actor, 0, 20, false);
             assertEquals("2026-11-10", response.content().getFirst().reminder().dueDate());
         } finally {
