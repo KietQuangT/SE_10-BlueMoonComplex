@@ -169,6 +169,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [householdListError, setHouseholdListError] = useState(false);
   const [householdsLoadedFor, setHouseholdsLoadedFor] = useState<string | null>(null);
   const [householdsReloading, setHouseholdsReloading] = useState(false);
+  const householdSession = useRef(0);
+  const invalidateHouseholdRetry = () => {
+    householdSession.current += 1;
+    setHouseholdsReloading(false);
+  };
 
   const emptyDraft = (): AbsenceFormDraft => ({ residentId: '', effectiveDate: '', endDateAssumed: '', reason: '' });
   const demoDraft = (): AbsenceFormDraft => ({ residentId: '1', effectiveDate: '2026-11-12', endDateAssumed: '2026-11-18', reason: '' });
@@ -237,6 +242,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setMode = (next: DataSourceMode) => {
+    if (next !== mode) invalidateHouseholdRetry();
     if (next === 'demo' && mode === 'api') resetDemoData();
     if (next === 'api' && mode === 'demo') {
       setHouseholds([]);
@@ -263,6 +269,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         });
       }
       selectDraftOwner(mode, matched.username);
+      invalidateHouseholdRetry();
       setUser(matched);
       setSessionExpiredBanner(false);
       return matched;
@@ -272,6 +279,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const verifiedMe = await fetchCurrentUser().catch(() => loggedIn);
     setBackendReachable(true);
     selectDraftOwner(mode, verifiedMe.username);
+    invalidateHouseholdRetry();
     setHouseholds([]);
     setAccounts([]);
     setHouseholdsLoadedFor(null);
@@ -281,6 +289,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginDemoAs = (presetKey: keyof typeof DEMO_SESSIONS): SessionUser => {
+    invalidateHouseholdRetry();
     const chosen = DEMO_SESSIONS[presetKey];
     if (mode === 'api') resetDemoData();
     selectDraftOwner('demo', chosen.username);
@@ -292,6 +301,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async (): Promise<void> => {
+    invalidateHouseholdRetry();
     if (mode === 'api') {
       await logoutCurrentSession().catch(() => undefined);
     } else {
@@ -303,6 +313,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const triggerSessionExpired = (currentPath: string) => {
+    invalidateHouseholdRetry();
     setUser(null);
     setReturnToPath(currentPath);
     setSessionExpiredBanner(true);
@@ -310,6 +321,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const completePasswordChangeDemo = async () => {
+    invalidateHouseholdRetry();
     if (mode === 'api') {
       await logoutCurrentSession().catch(() => undefined);
     }
@@ -417,17 +429,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const reloadHouseholds = async () => {
     if (mode !== 'api' || user?.role !== 'ADMIN') return;
+    const session = householdSession.current;
     setHouseholdsReloading(true);
     try {
-      setHouseholds(await fetchHouseholds());
+      const list = await fetchHouseholds();
+      if (session !== householdSession.current) return;
+      setHouseholds(list);
       setDataLoadError(false);
       setHouseholdListError(false);
     } catch (err) {
+      if (session !== householdSession.current) return;
       handleCallFailure(err);
       setDataLoadError(true);
       setHouseholdListError(true);
     } finally {
-      setHouseholdsReloading(false);
+      if (session === householdSession.current) setHouseholdsReloading(false);
     }
   };
 
