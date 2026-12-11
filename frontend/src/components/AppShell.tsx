@@ -105,7 +105,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
               to: '/resident/invoices',
               label: 'Hóa đơn và lịch sử',
               icon: 'receipt',
-              count: unpaidMine,
+              count: mode === 'demo' ? unpaidMine : undefined,
             },
             { to: '/resident/household', label: 'Hộ gia đình của tôi', icon: 'users' },
             {
