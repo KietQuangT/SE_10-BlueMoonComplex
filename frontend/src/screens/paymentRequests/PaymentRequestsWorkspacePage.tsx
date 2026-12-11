@@ -387,6 +387,11 @@ export function PaymentRequestsWorkspacePage(): React.ReactElement {
     [isAccountant, storageError],
   );
 
+  const handleManualReload = () => {
+    setKnownStaleIds(new Set());
+    setReloadTick((n) => n + 1);
+  };
+
   const handleConfirmSubmit = () => {
     if (!confirmTarget || !isAccountant || busy || pendingCommand || storageError) return;
     if (knownStaleIds.has(confirmTarget.requestId)) return;
@@ -464,7 +469,7 @@ export function PaymentRequestsWorkspacePage(): React.ReactElement {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => setReloadTick((n) => n + 1)}
+            onClick={handleManualReload}
             disabled={loading}
           >
             <Icon name="refresh" size={16} />
@@ -569,7 +574,7 @@ export function PaymentRequestsWorkspacePage(): React.ReactElement {
           <SkeletonRows rows={5} />
         </section>
       ) : listError ? (
-        <ErrorRetryPanel message={listError} onRetry={() => setReloadTick((n) => n + 1)} />
+        <ErrorRetryPanel message={listError} onRetry={handleManualReload} />
       ) : !data || rows.length === 0 ? (
         <section className="surface-box v223-state-card">
           <Icon name="check" size={34} />
@@ -579,7 +584,7 @@ export function PaymentRequestsWorkspacePage(): React.ReactElement {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => setReloadTick((n) => n + 1)}
+              onClick={handleManualReload}
             >
               <Icon name="refresh" size={16} />
               Tải lại

@@ -1,8 +1,9 @@
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserRouter } from 'react-router-dom';
 import { ApiInvoicesPage } from '../screens/resident/ApiInvoicesPage';
 import * as residentApi from '../api/residentBilling';
+import { labelTableCells } from '../lib/stackTables';
 
 const mockHandleCallFailure = vi.fn();
 
@@ -197,7 +198,7 @@ describe('S10 ApiInvoicesPage (M-32)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Thu tiền mặt')).toBeInTheDocument();
+      expect(screen.getByText('Phiếu thu')).toBeInTheDocument();
       expect(screen.getByText('Bù trừ số dư')).toBeInTheDocument();
     });
 
@@ -211,6 +212,29 @@ describe('S10 ApiInvoicesPage (M-32)', () => {
     expect(screen.queryByText(/Người thu/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/staff/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/actor/i)).not.toBeInTheDocument();
+  });
+
+  it('labels receipt methods in separate stacked table cells', async () => {
+    const receipt = mockReceipts.content[0];
+    vi.mocked(residentApi.fetchResidentReceipts).mockResolvedValue({
+      ...mockReceipts, content: [
+        { ...receipt, receiptId: 501, method: 'QR_SIM' },
+        { ...receipt, receiptId: 502, method: 'CASH' },
+        { ...receipt, receiptId: 503 },
+      ], totalElements: 3,
+    });
+    const view = render(<BrowserRouter><ApiInvoicesPage /></BrowserRouter>);
+    await screen.findByText('#503');
+    labelTableCells(view.container);
+    const section = screen.getByRole('heading', { name: 'Phiếu thu' }).closest('section')!;
+    expect(within(section).queryByText('Thu tiền mặt')).not.toBeInTheDocument();
+    for (const [id, method] of [['501', 'QR mô phỏng'], ['502', 'Tiền mặt'], ['503', '—']]) {
+      const row = within(section).getByText(`#${id}`).closest('tr')!;
+      expect(row.cells[0]).toHaveAttribute('data-label', 'Mã biên nhận');
+      expect(row.cells[1]).toHaveAttribute('data-label', 'Phương thức');
+      expect(row.cells[1]).toHaveTextContent(method);
+      expect(within(row).getByRole('link', { name: 'Xem biên lai' })).toHaveAttribute('href', `/resident/receipts/${id}`);
+    }
   });
 
   it('renders empty state when filter yields no results', async () => {

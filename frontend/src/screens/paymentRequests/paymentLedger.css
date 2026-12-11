@@ -1055,37 +1055,37 @@ body:has(.v223-qr-screen) .bm-ambient {
 }
 
 /* A4 Portrait Print Output ------------------------------------------------ */
-@page {
+@page v223-receipt {
   size: A4 portrait;
   margin: 18mm;
 }
 
 @media print {
-  html,
-  body {
+  html:has(.v223-receipt-paper),
+  body:has(.v223-receipt-paper) {
     background: #ffffff !important;
     color: #111111 !important;
     height: auto !important;
     min-height: 0 !important;
   }
 
-  .app-rail,
-  .app-topbar,
-  .mobile-bottom-nav,
-  .bm-ambient,
-  .qa-drawer,
-  .skip-link,
-  .drawer-shade,
-  dialog,
-  .v223-print-hide {
+  body:has(.v223-receipt-paper) .app-rail,
+  body:has(.v223-receipt-paper) .app-topbar,
+  body:has(.v223-receipt-paper) .mobile-bottom-nav,
+  body:has(.v223-receipt-paper) .bm-ambient,
+  body:has(.v223-receipt-paper) .qa-drawer,
+  body:has(.v223-receipt-paper) .skip-link,
+  body:has(.v223-receipt-paper) .drawer-shade,
+  body:has(.v223-receipt-paper) dialog,
+  body:has(.v223-receipt-paper) .v223-print-hide {
     display: none !important;
   }
 
-  .app-shell,
-  .app-workspace,
-  .app-main,
-  .v223-page,
-  .v223-receipt-stage {
+  body:has(.v223-receipt-paper) .app-shell,
+  body:has(.v223-receipt-paper) .app-workspace,
+  body:has(.v223-receipt-paper) .app-main,
+  body:has(.v223-receipt-paper) .v223-page,
+  body:has(.v223-receipt-paper) .v223-receipt-stage {
     display: block !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -1096,7 +1096,8 @@ body:has(.v223-qr-screen) .bm-ambient {
     box-shadow: none !important;
   }
 
-  .v223-receipt-paper {
+  body:has(.v223-receipt-paper) .v223-receipt-paper {
+    page: v223-receipt;
     width: 100% !important;
     max-width: none !important;
     min-height: 253mm !important;
@@ -1111,20 +1112,20 @@ body:has(.v223-qr-screen) .bm-ambient {
     break-inside: avoid;
   }
 
-  .v223-paper-title h2 {
+  body:has(.v223-receipt-paper) .v223-paper-title h2 {
     font-size: 27pt !important;
   }
 
-  .v223-paper-sim-tag {
+  body:has(.v223-receipt-paper) .v223-paper-sim-tag {
     font-size: 11pt !important;
   }
 
-  .v223-paper-mark {
+  body:has(.v223-receipt-paper) .v223-paper-mark {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
 
-  .v223-paper-disclaimer {
+  body:has(.v223-receipt-paper) .v223-paper-disclaimer {
     margin-top: auto !important;
   }
 }

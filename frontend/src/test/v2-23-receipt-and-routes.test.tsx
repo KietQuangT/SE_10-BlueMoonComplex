@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
@@ -351,5 +352,24 @@ describe('V2-23 Printable Receipt & Role Route Guards', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Xem A01/ }));
     await waitFor(() => expect(screen.getByText(/#88/)).toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'In biên lai' })).not.toBeInTheDocument();
+  });
+});
+
+
+describe('receipt print CSS isolation', () => {
+  it('scopes print selectors to receipts and uses a named A4 page', () => {
+    const printCss = readFileSync('src/screens/paymentRequests/paymentLedger.css', 'utf8');
+    const print = printCss.split('@media print {')[1];
+    expect(print).toBeDefined();
+    const selectors = [...print.matchAll(/([^{}]+)\{/g)].map((match) => match[1].trim());
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const group of selectors) {
+      for (const selector of group.split(',')) {
+        expect(selector.trim()).toMatch(/^(html|body):has\(\.v223-receipt-paper\)/);
+      }
+    }
+    expect(printCss).toMatch(/@page v223-receipt\s*\{\s*size:\s*A4 portrait/);
+    expect(printCss).not.toMatch(/@page\s*\{/);
+    expect(print).toContain('page: v223-receipt;');
   });
 });
