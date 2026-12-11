@@ -6,6 +6,7 @@ import { defaultHomeByRole } from '../../lib/format';
 import { Icon } from '../../components/Icon';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { LoginArt } from '../../art/LoginArt';
+import { LoginSky } from '../../art/LoginSky';
 import { MotionToggle } from '../../art/MotionToggle';
 import { SHOW_DEV_TOOLS } from '../../lib/devTools';
 import type { ForcedUiState } from '../../types/domain';
@@ -133,6 +134,7 @@ export function LoginPage(): React.ReactElement {
       </section>
 
       <main id="login-main" className="login-main" tabIndex={-1}>
+        <LoginSky />
         <div className="login-appearance-controls">
           <MotionToggle />
           <ThemeToggle />
