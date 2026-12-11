@@ -67,6 +67,13 @@ export function CollectionRatePage() {
           </button>}
         />
 
+      <div className="notice-box notice-warning mb-6">
+        <p className="font-semibold">Công thức tỷ lệ thu: Chờ chốt quy tắc</p>
+        <p className="text-sm mt-1">
+          Chưa có quy định chính thức về mẫu số của tỷ lệ: tính theo tổng số tiền phải thu bắt buộc hay tính theo số lượng căn hộ? Các khoản tự nguyện hiện được hạch toán tách rời và không nằm trong mẫu số này.
+        </p>
+      </div>
+
       <p id="collection-export-note" className="field-hint mb-4">Xuất bảng Excel chưa khả dụng. Số liệu của kỳ đã chọn hiển thị bên dưới.</p>
 
       <section className="surface-box" aria-label="Tình hình thu theo kỳ">

@@ -112,6 +112,7 @@ vi.mock('../state/AppStateContext', () => ({
 beforeEach(() => {
   state.mode = 'demo';
   state.forcedUiState = 'normal';
+  state.dataLoadError = false;
   state.households = [
     {
       id: 1,
@@ -167,6 +168,28 @@ describe('Admin Midnight Print screens (A01–A06)', () => {
     const updatedStrip = container.querySelector('.wayfinding-strip') as HTMLElement;
     expect(within(updatedStrip).queryByText('Nhân khẩu hiện tại')).not.toBeInTheDocument();
     expect(within(updatedStrip).getByText('Hộ không hoạt động')).toBeInTheDocument();
+  });
+
+  it('A01 keeps the household list mounted through loading, an API error, and recovery', () => {
+    const page = () => <MemoryRouter><HouseholdsPage /></MemoryRouter>;
+    state.mode = 'api';
+    const { container, rerender } = render(page());
+    const heading = screen.getByRole('heading', { name: 'Hộ gia đình' });
+    expect(screen.getByText('A01')).toBeInTheDocument();
+
+    state.forcedUiState = 'loading';
+    rerender(page());
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
+
+    state.forcedUiState = 'normal';
+    state.dataLoadError = true;
+    rerender(page());
+    expect(screen.getByRole('alert')).toHaveTextContent('Không thể tải dữ liệu');
+
+    state.dataLoadError = false;
+    rerender(page());
+    expect(screen.getByText('A01')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Hộ gia đình' })).toBe(heading);
   });
 
   it('A02 HouseholdDetailPage renders split layout with side facts & linked accounts panels', () => {

@@ -342,8 +342,8 @@
   min-height: var(--btn-h);
 }
 
-.app-main:focus {
-  outline: none;
+.app-main:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Headings (ScreenHeader) ------------------------------------------------- */
@@ -743,6 +743,11 @@
   vertical-align: middle;
 }
 
+.ledger-table :is(.tabular, time),
+.ledger-table td.align-right {
+  white-space: nowrap;
+}
+
 .ledger-table tbody tr:last-child td {
   border-bottom: none;
 }
@@ -859,6 +864,7 @@
     font-weight: 600;
     color: var(--text-muted);
     text-align: left;
+    white-space: normal;
   }
 
   .resident-shell .ledger-table td[data-label='']::before {
@@ -1806,7 +1812,6 @@
   .app-rail { padding-inline: 10px; }
   .app-topbar { padding-inline: 22px; }
   .app-main { padding: 27px 25px 55px; }
-  .topbar-actions .badge-assumed { display: none; }
   .split-layout { grid-template-columns: minmax(0, 1fr); }
   .detail-panel { position: static; }
 }
@@ -1888,6 +1893,13 @@
 
   .topbar-actions {
     gap: 3px;
+  }
+
+  .app-topbar :is(.menu-toggle, .theme-toggle, .motion-pause),
+  .rail-brand-row .rail-icon,
+  .password-toggle {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .app-main {

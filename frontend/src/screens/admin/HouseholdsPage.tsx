@@ -49,10 +49,7 @@ export function HouseholdsPage(): React.ReactElement {
   if (dataLoadError) return <>{header}<ErrorRetryPanel onRetry={reloadHouseholds} /></>;
 
   const noData = households.length === 0 || forcedUiState === 'empty';
-  const activeCount = useMemo(
-    () => households.filter((h) => h.status === 'ACTIVE').length,
-    [households],
-  );
+  const activeCount = households.filter((h) => h.status === 'ACTIVE').length;
   const inactiveCount = households.length - activeCount;
   const allResidentCountsKnown =
     households.length > 0 && households.every((h) => typeof h.currentResidents === 'number');

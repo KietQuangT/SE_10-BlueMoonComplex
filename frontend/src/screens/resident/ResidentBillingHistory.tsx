@@ -59,7 +59,7 @@ export function ResidentReceiptStatusBadge({
         <StatusBadge tone="neutral" label="Đã hủy" />
         {voidedAt && (
           <span className="field-hint" style={{ display: 'block', marginTop: '2px' }}>
-            Hủy lúc {formatInstantVn(voidedAt)}
+            Hủy lúc <time dateTime={voidedAt}>{formatInstantVn(voidedAt)}</time>
           </span>
         )}
       </span>
@@ -81,7 +81,7 @@ export function ResidentAllocationStatusBadge({
         <StatusBadge tone="neutral" label="Đã đảo" />
         {reversedAt && (
           <span className="field-hint" style={{ display: 'block', marginTop: '2px' }}>
-            Đảo lúc {formatInstantVn(reversedAt)}
+            Đảo lúc <time dateTime={reversedAt}>{formatInstantVn(reversedAt)}</time>
           </span>
         )}
       </span>

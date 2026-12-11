@@ -130,7 +130,7 @@ function DemoAbsencePage(): React.ReactElement {
       ) : null}
 
       <div className="resident-split">
-        <section className="surface-box" aria-labelledby="absence-form-title">
+        <section className="surface-box absence-form-panel" aria-labelledby="absence-form-title">
           <div className="box-toolbar">
             <h2 id="absence-form-title" className="box-title">Tạo đơn mới</h2>
           </div>
@@ -222,7 +222,7 @@ function DemoAbsencePage(): React.ReactElement {
                 </span>
               ) : null}
             </div>
-            <div className="form-field span-2 resident-form-actions">
+            <div className="form-field span-2 resident-form-actions sticky-mobile-cta">
               <button type="submit" className="btn btn-primary" disabled={effective === 'submitting'}>
                 {effective === 'submitting' ? 'Đang gửi đơn...' : 'Gửi đơn khai báo'}
               </button>

@@ -120,7 +120,7 @@ export function ResidencyReportPage() {
                   <td><strong>{household?.apartmentCode || '-'}</strong></td>
                   <td>{resident.fullName}</td>
                   <td>{resident.relationshipToHead}</td>
-                  <td>{formatBusinessDate(resident.dateOfBirth)}</td>
+                  <td className="tabular">{formatBusinessDate(resident.dateOfBirth)}</td>
                   <td>{resident.identityNumberMasked || 'Chưa cung cấp'}</td>
                   <td><ResidencyBadge status={resident.residencyStatus} /></td>
                 </tr>;
