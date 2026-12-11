@@ -86,6 +86,7 @@ Khai báo tạm trú không thuộc luồng S06 đã duyệt. Trạng thái nhâ
 | FR-PAY-006 | Số đã thanh toán và số còn nợ phản ánh receipt còn hiệu lực và phân bổ credit đang hiệu lực; trạng thái và lịch sử hóa đơn/phiếu theo hợp đồng S08–S10. | D26–D27 |
 | FR-PAY-007 | RESIDENT tạo yêu cầu thanh toán cho một hóa đơn hoặc tổng nợ hóa đơn ISSUED; server tính số tiền, từ chối khi hộ có credit, mỗi hộ có tối đa một yêu cầu PENDING trong 24 giờ. Yêu cầu trả payload QR mô phỏng; chỉ account cùng hộ xem/hủy được; dữ liệu nợ thay đổi thì không trả payload QR. | D40 |
 | FR-PAY-008 | ACCOUNTANT xác nhận hoặc từ chối yêu cầu QR mô phỏng còn `PENDING` và chưa hết hạn; ADMIN chỉ đọc danh sách yêu cầu đang chờ. Xác nhận ghi một receipt `QR_SIM` cho mỗi hóa đơn trong cùng transaction và cùng idempotency command; nếu snapshot nợ đổi thì trả `STALE` và giữ yêu cầu `PENDING`. Lý do từ chối chỉ lưu trong DB, không trả qua API. | D44 |
+| FR-PAY-009 | RESIDENT đọc biên lai của hộ mình, ACCOUNTANT đọc mọi hộ, cho phiếu `POSTED` (`CASH`, `QR_SIM`); phiếu `VOIDED` bị từ chối; biên lai ghi không phải hóa đơn thuế, không chữ ký số, thêm nhãn MÔ PHỎNG với `QR_SIM`. | D32, D45 |
 
 ### 3.5. Báo cáo và chia sẻ dữ liệu
 
