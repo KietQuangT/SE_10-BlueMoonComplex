@@ -1,5 +1,6 @@
 .bm-ambient,
-.bm-login-art {
+.bm-login-art,
+.bm-login-sky {
   display: block;
   inset: 0;
   width: 100%;
@@ -17,7 +18,8 @@
   z-index: 1;
 }
 
-.bm-login-art {
+.bm-login-art,
+.bm-login-sky {
   position: absolute;
 }
 

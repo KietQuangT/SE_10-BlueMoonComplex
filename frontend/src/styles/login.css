@@ -18,6 +18,24 @@
   color: #edf0ef;
 }
 
+[data-theme="light"] .login-exhibition {
+  border-color: #91adbf;
+  background: #f8fafb;
+  color: #142432;
+}
+
+[data-theme="light"] .login-brand small,
+[data-theme="light"] .login-art-index,
+[data-theme="light"] .login-exhibition-title span,
+[data-theme="light"] .login-exhibition-desc,
+[data-theme="light"] .login-exhibition-footer {
+  color: #284e76;
+}
+
+[data-theme="light"] .login-exhibition-footer {
+  border-color: #91adbf;
+}
+
 .login-exhibition-header,
 .login-exhibition-copy,
 .login-exhibition-footer {
@@ -117,7 +135,8 @@
     max(var(--login-form-gutter), env(safe-area-inset-right))
     max(42px, var(--safe-bottom))
     var(--login-form-gutter);
-  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  overflow: hidden;
+  isolation: isolate;
 }
 
 .login-main:focus-visible {
@@ -130,6 +149,7 @@
   inset-inline-end: max(24px, env(safe-area-inset-right));
   display: flex;
   gap: 8px;
+  z-index: 1;
 }
 
 .login-appearance-controls .btn {
@@ -152,7 +172,8 @@
 }
 
 .login-card {
-  width: min(100%, 365px);
+  position: relative;
+  width: min(100%, 440px);
 }
 
 .login-kicker {
@@ -161,15 +182,15 @@
   align-items: center;
   gap: 6px 10px;
   margin-bottom: 11px;
-  color: var(--ink-muted);
-  font-size: 11px;
+  color: var(--ink-primary);
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: .025em;
 }
 
 .login-card-title {
   margin: 0 0 9px;
-  font-size: 35px;
+  font-size: 39px;
   font-weight: 640;
   line-height: 1.15;
   letter-spacing: -1.2px;
@@ -177,7 +198,7 @@
 
 .login-intro {
   margin: 0 0 24px;
-  color: var(--ink-muted);
+  color: var(--ink-primary);
 }
 
 .login-field {
@@ -186,7 +207,8 @@
 
 .login-field .input,
 .login-submit-btn {
-  min-height: 46px;
+  min-height: 52px;
+  font-size: 16px;
 }
 
 .login-skeleton,
@@ -197,8 +219,8 @@
 
 .login-help-text {
   margin: 13px 0 0;
-  color: var(--ink-muted);
-  font-size: 12px;
+  color: var(--ink-primary);
+  font-size: 14px;
 }
 
 .login-card .dev-panel {
@@ -295,7 +317,7 @@
   }
 
   .login-card {
-    width: min(100%, 430px);
+    width: min(100%, 440px);
   }
 
   .login-card-title {

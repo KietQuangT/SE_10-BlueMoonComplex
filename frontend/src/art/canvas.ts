@@ -28,7 +28,7 @@ export function seeded(seed: number) {
     return seed / 4294967296;
   };
 }
-let printGrain: HTMLCanvasElement | null = null;
+const printGrain: Partial<Record<'light' | 'dark', HTMLCanvasElement>> = {};
 export function poly(
   c: CanvasRenderingContext2D,
   points: Point[],
@@ -82,8 +82,9 @@ export function pen(
   c.lineJoin = 'round';
   c.stroke();
 }
-export function grain() {
-  if (printGrain) return printGrain;
+export function grain(light = false) {
+  const theme = light ? 'light' : 'dark';
+  if (printGrain[theme]) return printGrain[theme];
   const a = document.createElement('canvas');
   a.width = 760;
   a.height = 500;
@@ -91,9 +92,11 @@ export function grain() {
     r = seeded(194);
   if (!c) return null;
   for (let i = 0; i < 12500; i++) {
-    c.fillStyle = i % 3 ? 'rgba(220,235,240,.10)' : 'rgba(3,12,22,.22)';
+    c.fillStyle = light
+      ? (i % 3 ? 'rgba(83,120,148,.06)' : 'rgba(40,78,118,.08)')
+      : (i % 3 ? 'rgba(220,235,240,.10)' : 'rgba(3,12,22,.22)');
     c.fillRect(r() * 760, r() * 500, 0.4 + r() * 1.5, 0.4 + r() * 0.8);
   }
-  printGrain = a;
+  printGrain[theme] = a;
   return a;
 }
