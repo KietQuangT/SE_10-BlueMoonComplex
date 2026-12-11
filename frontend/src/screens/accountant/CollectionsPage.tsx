@@ -147,10 +147,10 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
               <tbody>{filteredInvoices.map((invoice) => (
                 <tr key={invoice.id} className={invoice.id === viewedId ? 'selected-row' : undefined}>
                   <td><strong>{invoice.apartmentCode}</strong></td>
-                  <td>{formatPeriod(invoice.period)}</td>
-                  <td>{invoice.lines.map((line, index) => <div key={index}>{line.feeName}: {formatVnd(line.amount)}</div>)}</td>
+                  <td className="tabular">{formatPeriod(invoice.period)}</td>
+                  <td>{invoice.lines.map((line, index) => <div key={index}>{line.feeName}: <span className="tabular">{formatVnd(line.amount)}</span></div>)}</td>
                   <td className="align-right"><strong>{formatVnd(invoice.remaining)}</strong></td>
-                  <td>{formatBusinessDate(invoice.dueDate)}</td>
+                  <td className="tabular">{formatBusinessDate(invoice.dueDate)}</td>
                   <td><div className="row-actions justify-end">
                     <button type="button" className="link-btn" onClick={() => setViewedId(invoice.id)} aria-label={`Xem ${invoice.apartmentCode}, kỳ ${formatPeriod(invoice.period)}`}>Xem</button>
                     {!readOnly && <button type="button" onClick={() => handleInitiateCollect(invoice)} className="btn btn-secondary">Đã thu tiền</button>}

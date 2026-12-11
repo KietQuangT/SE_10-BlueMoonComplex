@@ -120,8 +120,8 @@
   background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
 }
 
-.login-main:focus {
-  outline: none;
+.login-main:focus-visible {
+  outline-offset: -2px;
 }
 
 .login-appearance-controls {
@@ -305,6 +305,11 @@
   .login-appearance-controls {
     inset-block-start: 17px;
     inset-inline-end: max(20px, env(safe-area-inset-right));
+  }
+
+  .login-appearance-controls .btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

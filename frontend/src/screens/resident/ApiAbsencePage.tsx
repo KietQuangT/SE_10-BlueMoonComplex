@@ -62,7 +62,7 @@ export function ApiAbsencePage(): React.ReactElement {
     <ScreenHeader screenCode="M-31" title="Khai báo tạm vắng" description="Gửi đơn cho thành viên trong hộ và xem kết quả duyệt." contract="api-live" tierLabel="Mức A" />
     {dataLoadError && <div className="banner banner-error" role="alert">Không tải được danh sách nhân khẩu. Vui lòng tải lại trang rồi thử lại.</div>}
     <div className="resident-split">
-      <section className="surface-box" aria-labelledby="absence-form-title">
+      <section className="surface-box absence-form-panel" aria-labelledby="absence-form-title">
         <div className="box-toolbar">
           <h2 id="absence-form-title" className="box-title">Tạo đơn mới</h2>
         </div>
@@ -71,7 +71,7 @@ export function ApiAbsencePage(): React.ReactElement {
           <div className="form-field"><label className="field-label" htmlFor="abs-from">Từ ngày</label><input id="abs-from" aria-describedby={invalidField === 'abs-from' ? 'absence-error' : undefined} className="input" type="date" min={today()} value={draft.effectiveDate} onChange={(e) => update('effectiveDate', e.target.value)} required /></div>
           <div className="form-field"><label className="field-label" htmlFor="abs-to">Đến ngày (không bắt buộc)</label><input id="abs-to" aria-describedby={invalidField === 'abs-to' ? 'absence-error' : undefined} className="input" type="date" min={draft.effectiveDate} value={draft.endDateAssumed} onChange={(e) => update('endDateAssumed', e.target.value)} /></div>
           <div className="form-field span-2"><label className="field-label" htmlFor="abs-reason">Lý do ({draft.reason.length}/255)</label><textarea id="abs-reason" aria-describedby={invalidField === 'abs-reason' ? 'absence-error' : undefined} className="textarea" maxLength={255} value={draft.reason} onChange={(e) => update('reason', e.target.value)} required /></div>
-          <div className="form-field span-2 resident-form-actions">{error && cancelId == null && <div id="absence-error" className="banner banner-error" role="alert">{error}</div>}{notice && <div className="banner banner-success" role="status">{notice}</div>}<button className="btn btn-primary" disabled={busy}>Gửi đơn khai báo</button></div>
+          <div className="form-field span-2 resident-form-actions sticky-mobile-cta">{error && cancelId == null && <div id="absence-error" className="banner banner-error" role="alert">{error}</div>}{notice && <div className="banner banner-success" role="status">{notice}</div>}<button className="btn btn-primary" disabled={busy}>Gửi đơn khai báo</button></div>
         </form>
       </section>
       <section className="surface-box" aria-labelledby="absence-history-title">

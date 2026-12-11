@@ -24,11 +24,38 @@ function readPaused() {
 }
 
 let paused = readPaused();
-export const isPaused = () => paused;
+const motionPreference = '(prefers-reduced-motion: reduce)';
+
+export function getMotionControlState() {
+  const preference = reducedMotion ?? window.matchMedia?.(motionPreference);
+  if (preference?.matches) return 'reduced';
+  return paused ? 'paused' : 'playing';
+}
+
+function handleMotionChange() {
+  updateMotion();
+  controls.forEach(listener => listener());
+}
+
+function watchMotionPreference() {
+  if (reducedMotion) return;
+  reducedMotion = window.matchMedia?.(motionPreference);
+  reducedMotion?.addEventListener('change', handleMotionChange);
+}
+
+function releaseMotionPreference() {
+  if (painters.size || controls.size) return;
+  reducedMotion?.removeEventListener('change', handleMotionChange);
+  reducedMotion = undefined;
+}
 
 export function subscribeControl(listener: () => void) {
   controls.add(listener);
-  return () => { controls.delete(listener); };
+  watchMotionPreference();
+  return () => {
+    controls.delete(listener);
+    releaseMotionPreference();
+  };
 }
 
 export function toggleMotion() {
@@ -38,8 +65,7 @@ export function toggleMotion() {
   } catch {
     // The current page still honors the choice when storage is unavailable.
   }
-  updateMotion();
-  controls.forEach(listener => listener());
+  handleMotionChange();
 }
 
 function moving() {
@@ -97,8 +123,7 @@ function resetPointer() {
 export function subscribeArt(draw: Painter) {
   painters.add(draw);
   if (painters.size === 1) {
-    reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    reducedMotion?.addEventListener('change', updateMotion);
+    watchMotionPreference();
     document.addEventListener('visibilitychange', updateMotion);
     window.addEventListener('pointermove', movePointer, { passive: true });
     window.addEventListener('pointerleave', resetPointer);
@@ -109,8 +134,7 @@ export function subscribeArt(draw: Painter) {
     painters.delete(draw);
     if (painters.size) return;
     stop();
-    reducedMotion?.removeEventListener('change', updateMotion);
-    reducedMotion = undefined;
+    releaseMotionPreference();
     document.removeEventListener('visibilitychange', updateMotion);
     window.removeEventListener('pointermove', movePointer);
     window.removeEventListener('pointerleave', resetPointer);

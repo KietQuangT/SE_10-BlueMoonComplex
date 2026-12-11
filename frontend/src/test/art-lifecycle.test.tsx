@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { AmbientBackground } from '../art/AmbientBackground';
@@ -96,8 +96,10 @@ it('paints a complete still for reduced motion and for a persisted pause', () =>
   render(<><LoginArt /><MotionToggle /></>);
   expect(queued.size).toBe(0);
   expect(vi.mocked(drawArt).mock.lastCall?.[1].moving).toBe(false);
-  media.matches = false;
-  media.dispatchEvent(new Event('change'));
+  act(() => {
+    media.matches = false;
+    media.dispatchEvent(new Event('change'));
+  });
   advance(50);
   fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng chuyển động' }));
   expect(vi.mocked(drawArt).mock.lastCall?.[1].moving).toBe(false);
@@ -107,9 +109,29 @@ it('paints a complete still for reduced motion and for a persisted pause', () =>
   fireEvent.click(resume);
   expect(queued.size).toBe(1);
   expect(vi.mocked(drawArt).mock.lastCall?.[1].elapsed).toBeGreaterThanOrEqual(6500);
-  media.matches = true;
-  media.dispatchEvent(new Event('change'));
+  act(() => {
+    media.matches = true;
+    media.dispatchEvent(new Event('change'));
+  });
   expect(queued.size).toBe(0);
+});
+
+it('disables the motion toggle while the system prefers reduced motion', () => {
+  media.matches = true;
+  render(<MotionToggle />);
+  const button = screen.getByRole('button', {
+    name: 'Chuyển động đã tắt theo cài đặt hệ thống',
+    pressed: true,
+  });
+  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  expect(localStorage.getItem('bm-motion')).toBeNull();
+
+  act(() => {
+    media.matches = false;
+    media.dispatchEvent(new Event('change'));
+  });
+  expect(screen.getByRole('button', { name: 'Tạm dừng chuyển động', pressed: false })).toBeEnabled();
 });
 
 it('keeps the same ambient canvas through ten route changes while motion is off', () => {
