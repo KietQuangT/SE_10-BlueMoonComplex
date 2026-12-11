@@ -158,7 +158,7 @@ class FeedbackIT {
         var r=getAs(ra1,"/api/v1/resident/feedback"); status(r,200); assertTrue(r.getResponse().getHeader("Cache-Control").contains("no-store"));
         var b=body(r); assertEquals(20,b.get("size").asInt()); assertEquals(25,b.get("totalElements").asInt()); assertEquals(20,b.get("content").size());
         for(int n=1;n<20;n++) assertTrue(b.get("content").get(n-1).get("id").asLong()>b.get("content").get(n).get("id").asLong());
-        assertEquals(5,body(getAs(ra1,"/api/v1/resident/feedback?page=1")).get("content").size()); assertEquals(20,body(getAs(adm,"/api/v1/feedback")).get("content").size());
+        assertEquals(5,body(getAs(ra1,"/api/v1/resident/feedback?page=1")).get("content").size()); var adminResult=getAs(adm,"/api/v1/feedback"); status(adminResult,200); assertTrue(adminResult.getResponse().getHeader("Cache-Control").contains("no-store")); var adminPage=body(adminResult); assertEquals(20,adminPage.get("size").asInt()); assertEquals(20,adminPage.get("content").size()); for(int n=0;n<20;n++) assertEquals(b.get("content").get(n).get("id").asLong(),adminPage.get("content").get(n).get("id").asLong());
         for(String q:List.of("size=0","size=101","householdId=1")) { code(getAs(ra1,"/api/v1/resident/feedback?"+q),400,"INVALID_FILTER"); code(getAs(adm,"/api/v1/feedback?"+q),400,"INVALID_FILTER"); }
     }
     @Test void qa07_imageHeadersAndBytes() throws Exception {
@@ -257,6 +257,7 @@ class FeedbackIT {
         assertNull(jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f[1])); assertNull(jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f[2]));
         var listed=body(getAs(adm,"/api/v1/feedback")).get("content"); assertEquals(3,listed.size()); for (var item:listed) { long listedId=item.get("id").asLong(); assertEquals(listedId!=f[0],item.get("description").isNull()); } var second=purge(); assertEquals(0,body(second).get("imagesDeleted").asInt()); assertEquals(0,body(second).get("descriptionsCleared").asInt());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEEDBACK_PURGED' AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.descriptionsCleared'))='2' AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.imagesDeleted'))='0'",Integer.class,admin));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEEDBACK_PURGED' AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.descriptionsCleared'))='0' AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.imagesDeleted'))='0'",Integer.class,admin));
     }
     @Test void qa20_blobIntegrity() throws Exception {
         var img=new BufferedImage(2200,2200,BufferedImage.TYPE_BYTE_GRAY); var random=new Random(42); byte[] pixels=((java.awt.image.DataBufferByte)img.getRaster().getDataBuffer()).getData(); random.nextBytes(pixels);
