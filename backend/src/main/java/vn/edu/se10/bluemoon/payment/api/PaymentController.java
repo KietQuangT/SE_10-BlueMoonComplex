@@ -3,6 +3,8 @@ package vn.edu.se10.bluemoon.payment.api;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +25,15 @@ public class PaymentController {
     public record ReceiptRequest(BigDecimal amount, LocalDate paidOn, String lateReason, String idempotencyKey) { }
     public record AllocationRequest(Long invoiceId, BigDecimal amount, String idempotencyKey) { }
     public record ReasonRequest(String reason, String idempotencyKey) { }
+
+    @GetMapping("/resident/receipts/{receiptId}")
+    public ResponseEntity<PaymentService.PrintableReceipt> residentReceipt(@PathVariable long receiptId, @AuthenticationPrincipal AuthenticatedUser actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(payments.residentPrintableReceipt(receiptId, actor.householdId()));
+    }
+    @GetMapping("/receipts/{receiptId}")
+    public ResponseEntity<PaymentService.PrintableReceipt> printableReceipt(@PathVariable long receiptId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(payments.printableReceipt(receiptId));
+    }
 
     @PostMapping("/invoices/{invoiceId}/receipts")
     @ResponseStatus(HttpStatus.CREATED)
