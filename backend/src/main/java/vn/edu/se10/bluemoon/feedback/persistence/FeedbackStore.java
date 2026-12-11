@@ -16,7 +16,7 @@ public class FeedbackStore {
     private final JdbcTemplate jdbc;
     public FeedbackStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public void lockUser(long user) { jdbc.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", Long.class, user); }
-    public String householdStatus(long household) { return jdbc.query("SELECT status FROM households WHERE id=?", (rs,n)->rs.getString(1), household).stream().findFirst().orElse(null); }
+    public String householdStatus(long household, boolean lock) { return jdbc.query("SELECT status FROM households WHERE id=?" + (lock ? " FOR SHARE" : ""), (rs,n)->rs.getString(1), household).stream().findFirst().orElse(null); }
     public long countRecent(long user, Instant since) { return jdbc.queryForObject("SELECT COUNT(*) FROM feedback WHERE created_by=? AND created_at>?", Long.class,user,Timestamp.from(since)); }
     public long insert(long household, long user, String description, Instant now) {
         var keys = new GeneratedKeyHolder();

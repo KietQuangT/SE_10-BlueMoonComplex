@@ -45,6 +45,7 @@ class FeedbackIT {
     @org.springframework.boot.test.web.server.LocalServerPort int port;
     @MockitoBean Clock clock;
     @MockitoSpyBean AuditService audit;
+    @MockitoSpyBean vn.edu.se10.bluemoon.feedback.persistence.FeedbackStore feedbackStore;
     final JsonMapper json=JsonMapper.builder().build();
     final Instant base=Instant.parse("2026-12-12T00:00:00Z");
     String marker; long houseA,houseB,a1,a2,b1,admin,accountant,orphan;
@@ -60,7 +61,7 @@ class FeedbackIT {
         adm=auth(admin,"ADMIN",null); acc=auth(accountant,"ACCOUNTANT",null); none=auth(orphan,"RESIDENT",null);
     }
     @AfterEach void cleanup() {
-        reset(audit);
+        reset(audit,feedbackStore);
         jdbc.update("DELETE FROM SPRING_SESSION WHERE PRINCIPAL_NAME LIKE ?",marker+"%");
         jdbc.update("DELETE i FROM feedback_images i JOIN feedback f ON i.feedback_id=f.id WHERE f.created_by IN (SELECT id FROM users WHERE username LIKE ?)",marker+"%");
         jdbc.update("DELETE FROM feedback WHERE created_by IN (SELECT id FROM users WHERE username LIKE ?)",marker+"%");
@@ -87,20 +88,28 @@ class FeedbackIT {
     int countImages() { return jdbc.queryForObject("SELECT COUNT(*) FROM feedback_images i JOIN feedback f ON f.id=i.feedback_id WHERE f.created_by IN (SELECT id FROM users WHERE username LIKE ?)",Integer.class,marker+"%"); }
     String path(long feedback,long image) { return "/api/v1/resident/feedback/"+feedback+"/images/"+image; }
     String adminPath(long feedback,long image) { return "/api/v1/feedback/"+feedback+"/images/"+image; }
+    void constraint(int errorCode,String constraint,org.junit.jupiter.api.function.Executable action) {
+        var failure=assertThrows(org.springframework.dao.DataAccessException.class,action);
+        Throwable cause=failure;
+        while (cause!=null && !(cause instanceof java.sql.SQLException)) cause=cause.getCause();
+        assertInstanceOf(java.sql.SQLException.class,cause);
+        var sql=(java.sql.SQLException)cause;
+        assertEquals(errorCode,sql.getErrorCode()); assertTrue(sql.getMessage().contains(constraint),sql.getMessage());
+    }
     @Test void qa01_schemaConstraints() {
-        assertThrows(Exception.class,()->insertFeedback(a1,houseA,"X",base,null));
-        assertThrows(Exception.class,()->insertFeedback(a1,houseA,"NEW",base,base));
-        assertThrows(Exception.class,()->insertFeedback(a1,houseA,"COMPLETED",base,null));
-        assertThrows(Exception.class,()->insertFeedback(a1,Long.MAX_VALUE,"NEW",base,null));
-        assertThrows(Exception.class,()->insertFeedback(Long.MAX_VALUE,houseA,"NEW",base,null));
+        constraint(3819,"ck_feedback_status",()->insertFeedback(a1,houseA,"X",base,null));
+        constraint(3819,"ck_feedback_completed",()->insertFeedback(a1,houseA,"NEW",base,base));
+        constraint(3819,"ck_feedback_completed",()->insertFeedback(a1,houseA,"COMPLETED",base,null));
+        constraint(1452,"fk_feedback_household",()->insertFeedback(a1,Long.MAX_VALUE,"NEW",base,null));
+        constraint(1452,"fk_feedback_creator",()->insertFeedback(Long.MAX_VALUE,houseA,"NEW",base,null));
         long f=insertFeedback(a1,houseA,"NEW",base,null);
-        for(int position:new int[]{0,4}) assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,?,'image/png',?)",f,position,new byte[]{1}));
-        assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/gif',?)",f,new byte[]{1}));
-        assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[0]));
-        assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[5_242_881]));
-        assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",Long.MAX_VALUE,new byte[]{1}));
+        for(int position:new int[]{0,4}) constraint(3819,"ck_feedback_image_position",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,?,'image/png',?)",f,position,new byte[]{1}));
+        constraint(3819,"ck_feedback_image_type",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/gif',?)",f,new byte[]{1}));
+        constraint(3819,"ck_feedback_image_size",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[0]));
+        constraint(3819,"ck_feedback_image_size",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[5_242_881]));
+        constraint(1452,"fk_feedback_image_feedback",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",Long.MAX_VALUE,new byte[]{1}));
         assertEquals(1,jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[5_242_880]));
-        assertThrows(Exception.class,()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[]{1}));
+        constraint(1062,"uq_feedback_image_position",()->jdbc.update("INSERT INTO feedback_images(feedback_id,position,content_type,content) VALUES(?,1,'image/png',?)",f,new byte[]{1}));
     }
     @Test void qa02_migrateFrom18() throws Exception {
         String schema="qa_feedback_"+UUID.randomUUID().toString().replace("-","");
@@ -134,6 +143,7 @@ class FeedbackIT {
         assertEquals("Bóng đèn hỏng",b.get("description").asString()); assertEquals("NEW",b.get("status").asString()); assertTrue(b.get("completedAt").isNull());
         assertEquals(2,b.get("images").size()); assertEquals("image/jpeg",b.get("images").get(0).get("contentType").asString()); assertEquals("image/png",b.get("images").get(1).get("contentType").asString());
         assertEquals(houseA,jdbc.queryForObject("SELECT household_id FROM feedback WHERE id=?",Long.class,f)); assertEquals(a1,jdbc.queryForObject("SELECT created_by FROM feedback WHERE id=?",Long.class,f));
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action='FEEDBACK_SUBMITTED' AND entity_type='Feedback' AND entity_id=?",Integer.class,Long.toString(f)));
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE action='FEEDBACK_SUBMITTED' AND entity_type='Feedback' AND entity_id=? AND actor_user_id=? AND JSON_LENGTH(changes)=2 AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.householdId'))=? AND JSON_UNQUOTE(JSON_EXTRACT(changes,'$.imageCount'))='2'",Integer.class,Long.toString(f),a1,Long.toString(houseA)));
         var empty=send(ra1,"no image"); status(empty,201); assertEquals(0,body(empty).get("images").size());
     }
@@ -161,6 +171,45 @@ class FeedbackIT {
         code(getAs(ra2,path(one,i1)),404,"FEEDBACK_NOT_FOUND"); code(getAs(rb1,path(one,i1)),404,"FEEDBACK_NOT_FOUND"); code(getAs(rb1,path(two,i1)),404,"FEEDBACK_NOT_FOUND"); code(getAs(adm,adminPath(two,i1)),404,"FEEDBACK_NOT_FOUND"); code(getAs(adm,adminPath(Long.MAX_VALUE,i2)),404,"FEEDBACK_NOT_FOUND");
         status(getAs(ra1,path(one,i1)),200); status(getAs(adm,adminPath(one,i1)),200); var adminList=body(getAs(adm,"/api/v1/feedback")).get("content"); assertEquals(2,adminList.size()); assertEquals(Set.of(one,two),Set.of(adminList.get(0).get("id").asLong(),adminList.get(1).get("id").asLong()));
     }
+    String loginCookie(java.net.http.HttpClient client,String root,String suffix) throws Exception {
+        var first=client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(root+"/api/v1/auth/csrf")).GET().build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,first.statusCode());
+        String cookie=first.headers().firstValue("Set-Cookie").orElseThrow().split(";",2)[0], token=json.readTree(first.body()).get("token").asString();
+        var login=client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(root+"/api/v1/auth/login")).header("Cookie",cookie).header("X-CSRF-TOKEN",token).header("Content-Type","application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"username\":\""+marker+suffix+"\",\"password\":\"test-only-pass\"}")).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(200,login.statusCode()); return login.headers().firstValue("Set-Cookie").orElseThrow().split(";",2)[0];
+    }
+    java.net.http.HttpResponse<String> httpGet(java.net.http.HttpClient client,String root,String cookie,String path) throws Exception {
+        var uri=java.net.URI.create(root+path); assertEquals(path,uri.getRawPath());
+        var request=java.net.http.HttpRequest.newBuilder(uri).header("Cookie",cookie).GET().build();
+        var response=client.send(request,java.net.http.HttpResponse.BodyHandlers.ofString());
+        assertEquals(path,response.request().uri().getRawPath()); return response;
+    }
+    @Test void encodedResidentPathsRespectOwner() throws Exception {
+        var own=send(ra1,"private",file("images",image("png",5,5))); long f=id(own),i=imageId(own);
+        long other=id(send(rb1,"resident b"));
+        var client=java.net.http.HttpClient.newHttpClient(); String root="http://127.0.0.1:"+port;
+        String bCookie=loginCookie(client,root,"b1");
+        jdbc.update("UPDATE users SET household_id=? WHERE id=?",houseA,orphan);
+        String orphanCookie=loginCookie(client,root,"orphan"); jdbc.update("UPDATE users SET household_id=NULL WHERE id=?",orphan);
+        String adminCookie=loginCookie(client,root,"adm");
+        String normal="/api/v1/resident/feedback", encoded="/api/v1/%72esident/feedback", suffix="/"+f+"/images/"+i;
+        var plainList=httpGet(client,root,bCookie,normal); var encodedList=httpGet(client,root,bCookie,encoded);
+        var plainImage=httpGet(client,root,bCookie,normal+suffix); var encodedImage=httpGet(client,root,bCookie,encoded+suffix);
+        var missingList=httpGet(client,root,orphanCookie,encoded); var missingImage=httpGet(client,root,orphanCookie,encoded+suffix);
+        var adminList=httpGet(client,root,adminCookie,"/api/v1/feedback");
+        assertAll(
+            ()->assertEquals(200,plainList.statusCode()), ()->assertEquals(200,encodedList.statusCode()),
+            ()->assertEquals(json.readTree(plainList.body()),json.readTree(encodedList.body())),
+            ()->assertEquals(1,json.readTree(encodedList.body()).get("content").size()),
+            ()->assertEquals(other,json.readTree(encodedList.body()).get("content").get(0).get("id").asLong()),
+            ()->assertEquals(404,plainImage.statusCode()), ()->assertEquals(404,encodedImage.statusCode()),
+            ()->assertEquals("FEEDBACK_NOT_FOUND",json.readTree(encodedImage.body()).get("code").asString()),
+            ()->assertEquals(403,missingList.statusCode()), ()->assertEquals("HOUSEHOLD_REQUIRED",json.readTree(missingList.body()).get("code").asString()),
+            ()->assertEquals(403,missingImage.statusCode()), ()->assertEquals("HOUSEHOLD_REQUIRED",json.readTree(missingImage.body()).get("code").asString()),
+            ()->assertEquals(200,adminList.statusCode()), ()->assertEquals(2,json.readTree(adminList.body()).get("content").size()),
+            ()->assertEquals(Set.of(f,other),Set.of(json.readTree(adminList.body()).get("content").get(0).get("id").asLong(),json.readTree(adminList.body()).get("content").get(1).get("id").asLong()))
+        );
+    }
     @Test void qa06_paginationAndFilters() throws Exception {
         for(int n=0;n<25;n++) insertFeedback(a1,houseA,"NEW",base.minusSeconds(n/5),null);
         var r=getAs(ra1,"/api/v1/resident/feedback"); status(r,200); assertTrue(r.getResponse().getHeader("Cache-Control").contains("no-store"));
@@ -181,7 +230,7 @@ class FeedbackIT {
     }
     @Test void qa08_invalidImageAndMimeSpoof() throws Exception {
         byte[] png=image("png",5,5); byte[] truncated=Arrays.copyOf(png,png.length/2);
-        for(byte[] invalid:List.of("text".getBytes(),image("gif",5,5),image("bmp",5,5),new byte[]{(byte)0xff,(byte)0xd8,0,1,2},truncated,new byte[0])) {
+        for(byte[] invalid:List.of("text".getBytes(),image("gif",5,5),image("bmp",5,5),new byte[]{(byte)0xff,(byte)0xd8,(byte)0xff,0,1,2},truncated,new byte[0])) {
             int f=count("feedback"),a=count("audit_log"),i=countImages(); code(send(ra1,"bad",new MockMultipartFile("images","a.png","image/png",invalid)),400,"FEEDBACK_IMAGE_INVALID"); assertEquals(f,count("feedback")); assertEquals(a,count("audit_log")); assertEquals(i,countImages());
         }
         var r=send(ra1,"good",new MockMultipartFile("images","x.jpg","image/jpeg",png)); status(r,201); assertEquals("image/png",body(r).get("images").get(0).get("contentType").asString());
@@ -230,7 +279,48 @@ class FeedbackIT {
     @Test void qa15_inactiveHousehold() throws Exception {
         var r=send(ra1,"old",file("images",image("png",4,4))); long f=id(r),i=imageId(r);
         jdbc.update("UPDATE households SET status='INACTIVE' WHERE id=?",houseA);
-        code(send(ra1,"new"),409,"HOUSEHOLD_INACTIVE"); status(getAs(ra1,"/api/v1/resident/feedback"),200); status(getAs(ra1,path(f,i)),200); assertEquals(1,count("feedback")); assertEquals(1,count("audit_log"));
+        int beforeImages=countImages();
+        code(send(ra1,"new",file("images",image("png",4,4))),409,"HOUSEHOLD_INACTIVE"); status(getAs(ra1,"/api/v1/resident/feedback"),200); status(getAs(ra1,path(f,i)),200); assertEquals(1,count("feedback")); assertEquals(1,count("audit_log")); assertEquals(beforeImages,countImages());
+    }
+    @Test void inactiveCommittedAfterSnapshotIsRejected() throws Exception {
+        var target=org.springframework.test.util.AopTestUtils.<vn.edu.se10.bluemoon.feedback.persistence.FeedbackStore>getUltimateTargetObject(feedbackStore);
+        var counted=new java.util.concurrent.CountDownLatch(1); var proceed=new java.util.concurrent.CountDownLatch(1);
+        doAnswer(invocation->{
+            Object result=invocation.callRealMethod();
+            if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()) {
+                counted.countDown(); if (!proceed.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("count wait timed out");
+            }
+            return result;
+        }).when(target).countRecent(eq(a1),any());
+        try (var pool=java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var submission=pool.submit(()->send(ra1,"race"));
+            try {
+                assertTrue(counted.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                assertEquals(1,jdbc.update("UPDATE households SET status='INACTIVE' WHERE id=?",houseA));
+            } finally { proceed.countDown(); }
+            code(submission.get(15,java.util.concurrent.TimeUnit.SECONDS),409,"HOUSEHOLD_INACTIVE");
+            assertEquals(0,count("feedback")); assertEquals(0,countImages()); assertEquals(0,count("audit_log"));
+        } finally { proceed.countDown(); reset(target); }
+    }
+    @Test void householdStatusLockHeldUntilSubmitCommits() throws Exception {
+        var target=org.springframework.test.util.AopTestUtils.<vn.edu.se10.bluemoon.feedback.persistence.FeedbackStore>getUltimateTargetObject(feedbackStore);
+        var locked=new java.util.concurrent.CountDownLatch(1); var proceed=new java.util.concurrent.CountDownLatch(1);
+        doAnswer(invocation->{
+            Object result=invocation.callRealMethod(); locked.countDown();
+            if (!proceed.await(10,java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("lock wait timed out");
+            return result;
+        }).when(target).householdStatus(houseA,true);
+        try (var pool=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var submission=pool.submit(()->send(ra1,"race"));
+            try {
+                assertTrue(locked.await(10,java.util.concurrent.TimeUnit.SECONDS));
+                var started=new java.util.concurrent.CountDownLatch(1);
+                var update=pool.submit(()->{ started.countDown(); return jdbc.update("UPDATE households SET status='INACTIVE' WHERE id=?",houseA); });
+                assertTrue(started.await(5,java.util.concurrent.TimeUnit.SECONDS));
+                assertThrows(java.util.concurrent.TimeoutException.class,()->update.get(300,java.util.concurrent.TimeUnit.MILLISECONDS));
+                proceed.countDown(); status(submission.get(15,java.util.concurrent.TimeUnit.SECONDS),201); assertEquals(1,update.get(15,java.util.concurrent.TimeUnit.SECONDS));
+            } finally { proceed.countDown(); }
+        } finally { proceed.countDown(); reset(target); }
     }
     @Test void qa16_noSensitiveLogs(CapturedOutput output) throws Exception {
         String markerText="QA16-MARKER"; var png=pngText(image("png",5,5),markerText);
@@ -246,9 +336,10 @@ class FeedbackIT {
         var target=org.springframework.test.util.AopTestUtils.<AuditService>getUltimateTargetObject(audit);
         doThrow(new IllegalStateException("audit failure")).when(target).record(eq(a1),eq("FEEDBACK_SUBMITTED"),eq("Feedback"),anyString(),anyMap());
         status(send(ra1,"x",file("images",image("png",5,5))),500); assertEquals(0,count("feedback")); assertEquals(0,count("audit_log")); assertEquals(0,countImages());
+        verify(target).record(eq(a1),eq("FEEDBACK_SUBMITTED"),eq("Feedback"),anyString(),anyMap());
         reset(target); long f=insertFeedback(a1,houseA,"COMPLETED",base.minus(Duration.ofDays(500)),base.minus(Duration.ofDays(400))); insertImage(f);
         doThrow(new IllegalStateException("audit failure")).when(target).record(eq(admin),eq("FEEDBACK_PURGED"),eq("Feedback"),isNull(),anyMap());
-        status(purge(),500); assertEquals("desc",jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f)); assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM feedback_images WHERE feedback_id=?",Integer.class,f));
+        status(purge(),500); verify(target).record(eq(admin),eq("FEEDBACK_PURGED"),eq("Feedback"),isNull(),anyMap()); assertEquals("desc",jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f)); assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM feedback_images WHERE feedback_id=?",Integer.class,f));
     }
     @Test void qa18_imageRetention() throws Exception {
         Instant cutoff=base.minus(Duration.ofDays(90)); long[] fs=new long[5],is=new long[5];
@@ -259,8 +350,9 @@ class FeedbackIT {
         for(int n=0;n<5;n++) { var image=getAs(adm,adminPath(fs[n],is[n])); if(n==1||n==2) code(image,404,"FEEDBACK_NOT_FOUND"); else status(image,200); assertEquals("desc",jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,fs[n])); }
     }
     @Test void qa19_descriptionRetention() throws Exception {
-        Instant cutoff=base.atZone(ZoneId.of("Asia/Ho_Chi_Minh")).minusMonths(12).toInstant(); long[] f=new long[3];
-        for(int n=0;n<3;n++) f[n]=insertFeedback(a1,houseA,"COMPLETED",base.minus(Duration.ofDays(800)),cutoff.plusSeconds(1-n));
+        when(clock.instant()).thenReturn(Instant.parse("2024-02-28T18:00:00Z"));
+        Instant cutoff=Instant.parse("2023-02-27T18:00:00Z"); long[] f=new long[3];
+        for(int n=0;n<3;n++) f[n]=insertFeedback(a1,houseA,"COMPLETED",Instant.parse("2022-01-01T00:00:00Z"),cutoff.plusSeconds(1-n));
         var first=purge(); status(first,200); assertEquals(2,body(first).get("descriptionsCleared").asInt()); assertEquals("desc",jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f[0]));
         assertNull(jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f[1])); assertNull(jdbc.queryForObject("SELECT description FROM feedback WHERE id=?",String.class,f[2]));
         var listed=body(getAs(adm,"/api/v1/feedback")).get("content"); assertEquals(3,listed.size()); for (var item:listed) { long listedId=item.get("id").asLong(); assertEquals(listedId!=f[0],item.get("description").isNull()); } var second=purge(); assertEquals(0,body(second).get("imagesDeleted").asInt()); assertEquals(0,body(second).get("descriptionsCleared").asInt());
@@ -298,7 +390,10 @@ class FeedbackIT {
         assertEquals(0,count("feedback")); assertEquals(0,count("audit_log")); assertEquals(0,countImages());
         for(int n=0;n<10;n++) status(send(ra1,"valid"),201);
         code(send(ra1,"eleventh"),429,"FEEDBACK_RATE_LIMITED"); assertEquals(10,count("feedback")); assertEquals(10,count("audit_log"));
-        status(send(ra2,"other"),201); when(clock.instant()).thenReturn(base.plus(Duration.ofHours(24)).plusSeconds(1)); status(send(ra1,"after"),201); assertEquals(12,count("feedback"));
+        status(send(ra2,"other"),201);
+        when(clock.instant()).thenReturn(base.plus(Duration.ofHours(24)).minusSeconds(1)); code(send(ra1,"just inside"),429,"FEEDBACK_RATE_LIMITED"); assertEquals(11,count("feedback"));
+        when(clock.instant()).thenReturn(base.plus(Duration.ofHours(24))); status(send(ra1,"exact boundary"),201);
+        when(clock.instant()).thenReturn(base.plus(Duration.ofHours(24)).plusSeconds(1)); status(send(ra1,"after"),201); assertEquals(13,count("feedback"));
     }
     @Test void qa23_simultaneousSubmissions() throws Exception {
         try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
