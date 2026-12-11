@@ -174,8 +174,7 @@
 .login-card {
   position: relative;
   width: min(100%, 440px);
-  padding: 24px;
-  background: var(--bg-surface);
+  --ink-muted: var(--ink-primary);
 }
 
 .login-kicker {
@@ -320,7 +319,6 @@
 
   .login-card {
     width: min(100%, 440px);
-    padding: 18px;
   }
 
   .login-card-title {

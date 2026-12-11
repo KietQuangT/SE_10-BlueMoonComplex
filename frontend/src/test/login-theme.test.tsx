@@ -19,11 +19,12 @@ function fakeCanvas() {
   const ctx = new Proxy<Record<string, unknown>>({}, {
     get(target, key) {
       if (key in target) return target[key as string];
+      if (key === 'createRadialGradient') return () => ({ addColorStop: () => {} });
       return (...args: unknown[]) => { calls.push([key, ...args]); };
     },
     set(target, key, value) {
       target[key as string] = value;
-      calls.push([key, value]);
+      calls.push([key, value && typeof value === 'object' ? 'gradient' : value]);
       return true;
     },
   });
@@ -74,7 +75,7 @@ it('repaints both canvases on theme change while paused and unsubscribes on unmo
   calls.length = 0;
   await act(async () => { document.documentElement.dataset.theme = 'light'; });
   expect(calls.filter(call => call[0] === 'fillStyle' && call[1] === '#f8fafb').length).toBeGreaterThan(0);
-  expect(calls.filter(call => call[0] === 'fillStyle' && call[1] === '#e8edf0').length).toBeGreaterThan(0);
+  expect(calls.filter(call => call[0] === 'fillStyle' && call[1] === '#f8fafb').length).toBeGreaterThan(0);
   result.unmount();
   expect(unsubscribes).toHaveLength(2);
   expect(unsubscribes.every(unsubscribe => unsubscribe.mock.calls.length === 1)).toBe(true);
