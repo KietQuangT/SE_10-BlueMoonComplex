@@ -29,7 +29,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-09 | S | Quân; Sơn | Hợp đồng chung: phí xe và phí import vào hóa đơn. Không code | Q2-02, 03, 04 | Chốt mô hình xe và import, `PER_VEHICLE`, kiểm thay đổi trước duyệt (D26), xử lý sai sau phát hành (Q2-03), tác động S10 và S11; Sơn duyệt |
 | ☑ | V2-10 | L | Quân | 3.1.1.1: danh sách phương tiện theo hộ và phí xe | V2-09 | ADMIN nhập, ngừng xe; cư dân chỉ xem xe hộ mình; 70.000 và 1.200.000 đúng loại; nhiều xe gộp số lượng; chốt lúc trình; hóa đơn đã phát hành không đổi; biển số không vào log, audit; AC chung |
 | ☑ | V2-11 | M | Sơn; Tuấn kiểm | 3.1.1.1: import Điện, Nước, Internet | V2-09; Q2-04 | Theo Q2-04: lỗi một dòng bỏ cả file; nhập lại không nhân đôi; sau phát hành 409; thiếu hộ ACTIVE thì chặn trình; số 0 không tạo dòng; chặn formula injection; lỗi không lặp nội dung ô; AC chung |
-| ☐ | V2-12 | L | Sơn | Loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ, có lý do (D46); gồm UI | V2-10, V2-11; UI V2-60 lượt 1 | Ba cách tính; bỏ hộ có lý do, chỉ kỳ đó; ADMIN thấy trước khi duyệt; hộ bị loại không có dòng hóa đơn; phí quản lý, rác, xe bắt buộc; chạy với backend thật |
+| ☑ | V2-12 | L | Sơn | Loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ, có lý do (D46); gồm UI | V2-10, V2-11; UI V2-60 lượt 1 | Ba cách tính; bỏ hộ có lý do, chỉ kỳ đó; ADMIN thấy trước khi duyệt; hộ bị loại không có dòng hóa đơn; phí quản lý, rác, xe bắt buộc; chạy với backend thật |
 | ☑ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☑ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☑ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
@@ -69,12 +69,13 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-09 — Hợp đồng phí mới
 - [x] V2-10 — Phương tiện và phí xe
 - [x] V2-11 — Import điện, nước, internet
+- [x] V2-12 — Loại phí tự tạo, chọn hộ theo kỳ
 - [x] V2-20 — QR động
 - [x] V2-21 — Đối soát mô phỏng
 - [x] V2-22 — Biên lai PDF
 - [ ] V2-23 — UI QR và biên lai
 - [x] V2-30 — Thông báo khẩn
-- [ ] V2-31 — Nhắc nợ
+- [x] V2-31 — Nhắc nợ
 - [ ] V2-32 — Phản ánh kèm ảnh
 - [ ] V2-33 — Tiến độ phản ánh
 - [ ] V2-40 — Khách thăm (hoãn, D33)
@@ -218,4 +219,20 @@ Sau tick: c2534a9 bỏ test qa27 (chạy git diff trong test, CI checkout nông 
 Quyết định đã xác nhận: D31, D40, D44.
 Chưa đạt, chưa kiểm: hợp đồng đòi cả bộ 0 skip, thực tế 3 skip (Sơn đồng ý tick ngày 10/12/2026); cả bộ đỏ 6 failure và 4 error khi user DB có quyền tạo schema, kể cả không có test V2-21 (nghi do DebtReminderIT.qa01/qa02, chưa sửa); ca đua mới chạy, chưa đo lặp; chưa có UI cho kế toán xác nhận/từ chối.
 Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
+```
+
+```text
+Task: V2-12 (WBS 3.1) — Loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ (backend và UI, gộp PR với V2-60 lượt 1)
+Commit/PR: 245845f (V2-12), 4db7000 (V2-60 lượt 1); PR #89, merge e209046 ngày 11/12/2026
+Lệnh và kết quả (verifier, `main` e209046, JDK 21, MySQL 8.4 dùng một lần, 11/12/2026):
+  - `-Pintegration verify` cả bộ, user DB như CI: 534 unit, 367 integration, 0 failure/error, 4 skip (CustomFeeIT.qa22, PaymentConfirmationIT.qa26, DebtReminderIT.qa01/qa02).
+  - 4 ca trên chạy riêng với user có quyền tạo schema: 4/4, 0 skip (gồm nâng V17 lên V18).
+  - Frontend: `npm test` 343/343; `npm run build` đạt. Migration so với 5cddc5a: chỉ thêm V18.
+  - GitHub Actions trên e209046: Backend và Frontend đạt. Bản công khai: Flyway áp V17 lên V18 thành công.
+AC: ba cách tính, bỏ hộ có lý do chỉ cho kỳ đó, ADMIN thấy trước khi duyệt, hộ bị loại không có dòng hóa đơn, phí quản lý/rác/xe bắt buộc: qa21-qa38 (CustomFeeIT) và qa41-qa51 (v2-60-charges.test.tsx) PASS. Chạy với backend thật: Sơn báo đã thử trên bản công khai (backend e209046) và đạt, 11/12/2026: tạo loại phí, bỏ hộ kèm lý do, trình, ban quản trị duyệt, xem hóa đơn (coordinator không quan sát).
+QA: bluemoon-verifier (05_qa_report.md); prepass Codex và review Opus: không lỗi chặn tiền, quyền, migration
+Người nhận đầu ra: Sơn
+Xác nhận quyết định: D46; Sơn duyệt G1 ngày 11/12/2026
+Chưa kiểm, lỗi còn lại: tạo loại phí hoặc đơn giá đúng lúc trình/duyệt có thể trả 500 và rollback (suy từ đọc mã, chưa tái hiện; qa38 chỉ phủ 3 cặp đua); Opus không soát code test của vòng sửa 2 và không soát vòng 3; qa43 "mọi hộ tick sẵn" chỉ assert 3 hộ; qa50 chỉ assert hàm định dạng; thiếu test cảnh báo mất tick/lý do khi tải CSV hoặc "Không thu" và màn ADMIN ở kỳ DRAFT; chưa thử điện thoại thật; PR #89 merge khi chưa báo Quân. V2-60 vẫn chưa tick (còn màn xe, thông báo, phản ánh, nút QR).
+Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 ```
