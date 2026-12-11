@@ -53,7 +53,9 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
   for (let i = 0; i < 520; i++) {
     const y = 28 + r() * 236,
       x = 383 + r() * 236;
-    c.fillStyle = i % 3 ? 'rgba(30,62,87,.09)' : 'rgba(221,232,232,.16)';
+    c.fillStyle = light
+      ? (i % 3 ? 'rgba(83,120,148,.06)' : 'rgba(248,250,251,.22)')
+      : (i % 3 ? 'rgba(30,62,87,.09)' : 'rgba(221,232,232,.16)');
     c.fillRect(x, y, 1 + r() * 12, 0.7 + r() * 2);
   }
   for (let j = 0; j < 22; j++) {
@@ -65,7 +67,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [615, y + 2],
       ],
       1,
-      'rgba(46,82,110,.13)',
+      light ? 'rgba(83,120,148,.08)' : 'rgba(46,82,110,.13)',
       0.8,
     );
   }
@@ -218,7 +220,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         const glow = smooth((sec - 3.9 - variation * 1.5) / 0.7),
           litNow = lit && glow > 0.02;
         const wave = 0.84 + 0.16 * Math.sin(time * 0.7 + i + j * 0.6 + k);
-        c.fillStyle = litNow ? light ? `rgba(248,250,251,${glow * wave})` : `rgba(221,213,174,${glow * wave})` : color('#1e384c');
+        c.fillStyle = litNow ? light ? `rgba(248,250,251,${glow * wave})` : `rgba(221,213,174,${glow * wave})` : light ? '#b1c2d1' : color('#1e384c');
         c.fillRect(xx, yy + 2, wwin, Math.max(3, rh * 0.58));
         c.strokeStyle = color('#91adbf');
         c.lineWidth = 0.55;
@@ -426,7 +428,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
   }
   c.restore();
   c.globalAlpha = 0.7;
-  const texture = grain();
+  const texture = grain(light);
   if (texture) c.drawImage(texture, 0, 0);
   c.globalAlpha = 1;
   c.restore();
