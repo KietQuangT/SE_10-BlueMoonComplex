@@ -66,6 +66,21 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ProblemDetail uploadTooLarge(Exception exception) {
+        ProblemDetail p=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Tệp tải lên quá lớn.");
+        p.setProperty("code","UPLOAD_TOO_LARGE"); return p;
+    }
+    @ExceptionHandler({org.springframework.web.multipart.MultipartException.class, org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    ProblemDetail invalidMultipart(Exception exception) {
+        ProblemDetail p=ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,"Dữ liệu gửi lên không hợp lệ.");
+        p.setProperty("code","VALIDATION"); return p;
+    }
+    @ExceptionHandler(vn.edu.se10.bluemoon.feedback.application.FeedbackService.RateLimited.class)
+    ProblemDetail feedbackRateLimited(Exception exception) {
+        ProblemDetail p=ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,"Đã đạt giới hạn gửi phản ánh.");
+        p.setProperty("code","FEEDBACK_RATE_LIMITED"); return p;
+    }
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail forbidden(AccessDeniedException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Không có quyền truy cập.");
