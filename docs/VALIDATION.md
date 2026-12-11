@@ -405,3 +405,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Review Codex (chức năng, giao diện) và Claude (animation, rủi ro): lỗi chặn đã sửa ở `10c5733`; review rủi ro cuối đạt.
 - Chưa kiểm: đổi mật khẩu lần đầu với backend thật, thu tiền và xuất file thật, vai kế toán và cư dân với backend thật, Safari/Firefox, trình đọc màn hình, fps thật.
 - Còn mở: màn Demo duyệt tạm vắng hiện chữ nội bộ trong mô tả; thanh nav dưới của cư dân ẩn ở 681–900px theo mẫu.
+
+### V2-22 — API biên lai để in — 11/12/2026
+
+- Code `d6749b0` (4 file `backend/`), không migration, không đổi frontend.
+- `-Pintegration verify` trên MySQL 8.4 dùng một lần, user như CI: 533 unit, 328 integration, 0 lỗi, 3 skip.
+- `ReceiptPrintIT`: 10/10, do worker và verifier chạy riêng, khớp. Review Opus: đạt.
+- Chưa kiểm: trang in, PDF tiếng Việt (V2-23); đăng nhập/session thật; đua hủy với đọc. Phần log của qa09 vẫn đạt khi không có dòng log; HEAD và dấu `/` cuối chưa gửi request. Hộ `INACTIVE` đọc được biên lai (Sơn chốt giữ), chưa có ca test.
