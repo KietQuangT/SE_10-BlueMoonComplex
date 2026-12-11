@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { AmbientBackground } from './art/AmbientBackground';
 import { AppShell } from './components/AppShell';
 import { QaDrawer } from './components/QaDrawer';
 import { SHOW_DEV_TOOLS } from './lib/devTools';
@@ -45,16 +46,24 @@ import { ResidentVoluntaryPage } from './screens/resident/ResidentVoluntaryPage'
 
 // Authority Screen
 
+function AuthLoading({ message }: { message: string }): React.ReactElement {
+  return (
+    <main className="auth-loading surface-box state-panel" role="status">
+      <h1>{message}</h1>
+      <div className="skeleton-stack" aria-hidden="true">
+        <div className="skeleton-line" />
+        <div className="skeleton-line alt" />
+        <div className="skeleton-line" />
+      </div>
+    </main>
+  );
+}
+
 function RootIndexRedirect(): React.ReactElement {
   const { user, authLoading } = useAppState();
 
   if (authLoading) {
-    return (
-      <div className="wayfinding-page p-8 text-center text-slate">
-        <span className="station-strip bg-teal-brand mb-4 mx-auto w-16"></span>
-        <p>Đang tải thông tin đăng nhập...</p>
-      </div>
-    );
+    return <AuthLoading message="Đang tải thông tin đăng nhập..." />;
   }
 
   if (!user) {
@@ -73,12 +82,7 @@ function RequireAuth(): React.ReactElement {
   const location = useLocation();
 
   if (authLoading) {
-    return (
-      <div className="wayfinding-page p-8 text-center text-slate">
-        <span className="station-strip bg-teal-brand mb-4 mx-auto w-16"></span>
-        <p>Đang xác thực phiên làm việc...</p>
-      </div>
-    );
+    return <AuthLoading message="Đang xác thực phiên làm việc..." />;
   }
 
   if (!user) {
@@ -107,6 +111,7 @@ export function App(): React.ReactElement {
   const residentRouteKey = `${mode}:${user?.username ?? ''}:${user?.householdId ?? ''}`;
   return (
     <BrowserRouter>
+      <AmbientBackground />
       <Routes>
         {/* Public Login Route */}
         <Route path="/login" element={<LoginPage />} />

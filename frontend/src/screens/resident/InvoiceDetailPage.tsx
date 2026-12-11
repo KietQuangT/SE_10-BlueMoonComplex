@@ -86,21 +86,21 @@ export function InvoiceDetailPage(): React.ReactElement {
         </div>
       ) : null}
 
-      <section className="surface-box" aria-labelledby="lines-title">
-        <div className="box-toolbar">
-          <h2 id="lines-title" className="box-title">
-            Các khoản phí thành phần
-          </h2>
-          <span className="field-hint">Diện tích và đơn giá áp dụng tại thời điểm phát hành</span>
-        </div>
-        {lines.length === 0 ? (
-          <div className="state-panel">
-            <h3>Hóa đơn chưa có khoản phí nào</h3>
-            <p>Hóa đơn này chưa có thành phần. Liên hệ Ban quản trị nếu bạn cho rằng đây là sai sót.</p>
+      <div className="resident-split">
+        <section className="surface-box" aria-labelledby="lines-title">
+          <div className="box-toolbar">
+            <h2 id="lines-title" className="box-title">
+              Các khoản phí thành phần
+            </h2>
+            <span className="field-hint">Diện tích và đơn giá áp dụng tại thời điểm phát hành</span>
           </div>
-        ) : (
-          <>
-            <div className="table-scroll invoice-desktop-table">
+          {lines.length === 0 ? (
+            <div className="state-panel">
+              <h3>Hóa đơn chưa có khoản phí nào</h3>
+              <p>Hóa đơn này chưa có thành phần. Liên hệ Ban quản trị nếu bạn cho rằng đây là sai sót.</p>
+            </div>
+          ) : (
+            <div className="table-scroll">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -128,36 +128,23 @@ export function InvoiceDetailPage(): React.ReactElement {
                 </tbody>
               </table>
             </div>
-            <ul className="invoice-mobile-list">
-              {lines.map((line) => (
-                <li key={line.feeCode} className="invoice-mobile-item">
-                  <span className="mobile-row-top">
-                    <strong>{line.feeName}</strong>
-                    <span className="tabular">{formatVnd(line.amount)}</span>
-                  </span>
-                  <span className="field-hint tabular">
-                    {quantityLabel(line)} × {formatVnd(line.unitPrice)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        <dl className="totals-dl">
-          <div>
-            <dt>Tổng cộng</dt>
-            <dd className="tabular">{formatVnd(invoice.total)}</dd>
-          </div>
-          <div>
-            <dt>Đã thu</dt>
-            <dd className="tabular">{formatVnd(invoice.paid)}</dd>
-          </div>
-          <div className="totals-due">
-            <dt>Còn nợ</dt>
-            <dd className="tabular">{formatVnd(invoice.remaining)}</dd>
-          </div>
-        </dl>
-      </section>
+          )}
+        </section>
+        <section className="resident-balance" aria-label="Thông tin thanh toán">
+          <span className="field-hint">Còn nợ</span>
+          <strong className="resident-money tabular">{formatVnd(invoice.remaining)}</strong>
+          <dl className="resident-facts detail-dl">
+            <div>
+              <dt>Tổng cộng</dt>
+              <dd className="tabular">{formatVnd(invoice.total)}</dd>
+            </div>
+            <div>
+              <dt>Đã thu</dt>
+              <dd className="tabular">{formatVnd(invoice.paid)}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
 
       {receipt ? (
         <section className="surface-box surface-box-pad">

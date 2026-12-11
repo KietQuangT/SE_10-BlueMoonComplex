@@ -66,11 +66,11 @@ export function ErrorPage({
           : 'Thử lại';
 
   return (
-    <section className="error-frame" role={code === 500 ? 'alert' : 'status'} aria-labelledby="error-title">
-      <div className="error-code-plate tabular" aria-hidden="true">
-        {code}
+    <section className="error-panel surface-box" role={code === 500 ? 'alert' : 'status'} aria-labelledby="error-title">
+      <div className="box-toolbar tabular" aria-hidden="true">
+        <strong>{code}</strong>
       </div>
-      <div>
+      <div className="state-panel">
         {SHOW_DEV_TOOLS ? <span className="badge badge-code">M-04</span> : null}
         <h1 id="error-title" className="screen-title error-title">
           {copy.title}

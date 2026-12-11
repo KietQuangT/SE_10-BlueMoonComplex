@@ -1,5 +1,6 @@
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { formatVnd, formatBusinessDate, formatPeriod, normalizeApartmentCode } from '../../lib/format';
@@ -10,6 +11,8 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
   const { invoices, collectInvoiceCashDemo, forcedUiState } = useAppState();
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewedId, setViewedId] = useState<number | null>(null);
+  const balanceHeading = useRef<HTMLHeadingElement>(null);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceRecord | null>(null);
   const [note, setNote] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -28,6 +31,11 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
         );
       })
     : unpaidInvoices;
+  const viewedInvoice = invoices.find((invoice) => invoice.id === viewedId);
+
+  useEffect(() => {
+    if (viewedId != null) balanceHeading.current?.focus();
+  }, [viewedId]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,12 +69,12 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
 
   if (forcedUiState === 'loading') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-21"
           contract="assumed"
           tierLabel="Mức C"
-          title="Thu tiền mặt tại quầy"
+          title={readOnly ? 'Tra cứu thu tiền' : 'Thu tiền mặt tại quầy'}
           description="Ghi nhận thanh toán tiền mặt trực tiếp cho các hóa đơn phí dịch vụ."
         />
         <SkeletonRows rows={4} />
@@ -76,12 +84,12 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
 
   if (forcedUiState === 'error') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-21"
           contract="assumed"
           tierLabel="Mức C"
-          title="Thu tiền mặt tại quầy"
+          title={readOnly ? 'Tra cứu thu tiền' : 'Thu tiền mặt tại quầy'}
           description="Ghi nhận thanh toán tiền mặt trực tiếp cho các hóa đơn phí dịch vụ."
         />
         <ErrorRetryPanel onRetry={() => window.location.reload()} />
@@ -90,12 +98,12 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
   }
 
   return (
-    <div className="wayfinding-page">
+    <div className="wayfinding-page finance-page">
       <ScreenHeader
         screenCode="M-21"
         contract="assumed"
         tierLabel="Mức C"
-        title="Thu tiền mặt tại quầy"
+        title={readOnly ? 'Tra cứu thu tiền' : 'Thu tiền mặt tại quầy'}
         description="Tìm căn hộ, kiểm tra khoản còn nợ và xác nhận tiền mặt đã nhận."
       />
 
@@ -105,145 +113,83 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       )}
 
-      {/* Thẻ tóm tắt biên lai sau khi thu thành công */}
-      {recentReceipt && (
-        <div className="station-panel p-5 bg-teal-50 border-2 border-teal-600 rounded-lg mb-6 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-800">
-              ✓ Đã ghi nhận thu tiền thành công (Biên lai thu phí)
-            </span>
-            <span className="text-xs font-mono text-slate">
-              Mã giao dịch: TX-{recentReceipt.id}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3">
-            <div>
-              <span className="text-xs text-slate block">Căn hộ</span>
-              <span className="font-mono font-bold text-lg text-rail">
-                Căn {recentReceipt.apartmentCode}
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-slate block">Kỳ hóa đơn</span>
-              <span className="font-mono font-bold text-lg text-rail">
-                {formatPeriod(recentReceipt.period)}
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-slate block">Số tiền đã thu</span>
-              <span className="font-mono font-bold text-lg text-teal-brand">
-                {formatVnd(recentReceipt.amount)}
-              </span>
-            </div>
-            <div>
-              <span className="text-xs text-slate block">Người thu / Thời điểm</span>
-              <span className="text-xs font-medium text-rail block">
-                {recentReceipt.receivedBy}
-              </span>
-              <span className="text-xs font-mono text-slate">
-                {new Date(recentReceipt.paidAt).toLocaleTimeString('vi-VN')}{' '}
-                {new Date(recentReceipt.paidAt).toLocaleDateString('vi-VN')}
-              </span>
-            </div>
-          </div>
-          {recentReceipt.note && (
-            <p className="text-xs text-slate mt-2 italic">Ghi chú: {recentReceipt.note}</p>
-          )}
+      <p className="notice-box notice-info">{readOnly ? 'Ban quản trị chỉ tra cứu các giao dịch thu tiền.' : 'Kiểm tra căn hộ và số tiền trước khi xác nhận thu tiền mặt.'}</p>
+
+      <section className="surface-box" aria-labelledby="demo-collections-title">
+        <div className="box-toolbar">
+          <h2 id="demo-collections-title" className="box-title">Các khoản đang nợ phí ({filteredInvoices.length} khoản)</h2>
+          <form onSubmit={handleSearchSubmit} className="filter-row finance-search">
+            <label className="inline-field">
+              <Icon name="search" size={16} />
+              <input type="search" aria-label="Mã căn hộ cần thu" className="input" value={searchTerm} placeholder="Mã căn hộ (A01, B05…)" onChange={(event) => setSearchTerm(event.target.value)} />
+            </label>
+            <button type="submit" className="btn btn-secondary">Tìm kiếm</button>
+          </form>
         </div>
-      )}
-
-      {/* Tìm kiếm căn hộ */}
-      <div className="station-panel p-4 bg-white border border-border mb-6">
-        <form onSubmit={handleSearchSubmit} className="filter-row">
-          <label className="form-field flex-1">
-            <span className="sr-only">Mã căn hộ cần thu</span>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Nhập mã căn hộ cần thu (Ví dụ: A01, A1, B05)..."
-              className="w-full px-4 py-2 border border-border rounded text-sm font-mono"
-            />
-          </label>
-          <button
-            type="submit"
-            className="btn btn-secondary btn-sm"
-          >
-            Tìm kiếm
-          </button>
-        </form>
-        <span className="text-xs text-slate mt-2 block">
-          * Gõ mã căn và bấm Enter hoặc chọn trực tiếp từ danh sách hóa đơn đang chờ nộp bên dưới.
-        </span>
-      </div>
-
-      {/* Danh sách hóa đơn chưa đóng */}
-      <div className="station-panel p-5 bg-white border border-border mb-8">
-        <div className="station-strip bg-amber-stripe mb-4"></div>
-        <div className="filter-row justify-between mb-3">
-          <h2 className="text-base font-bold text-rail">
-            Các khoản đang nợ phí ({filteredInvoices.length} khoản)
-          </h2>
-          <span className="text-xs text-slate">
-            Kế toán chỉ xem mã căn và số tiền (không hiển thị CCCD/SĐT cư dân)
-          </span>
-        </div>
-
         {filteredInvoices.length === 0 ? (
           <EmptyStatePanel
             title="Không có khoản nợ nào"
-            description={
-              searchTerm.trim()
-                ? `Không tìm thấy khoản nợ nào cho căn "${searchTerm}".`
-                : 'Hiện tại tất cả các căn hộ đã hoàn thành nghĩa vụ đóng phí.'
-            }
+            description={searchTerm.trim()
+              ? `Không tìm thấy khoản nợ nào cho căn "${searchTerm}".`
+              : 'Hiện tại tất cả các căn hộ đã hoàn thành nghĩa vụ đóng phí.'}
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="demo-collections-title">
             <table className="ledger-table">
-              <thead>
-                <tr className="border-b border-border bg-ground text-slate text-xs uppercase font-bold">
-                  <th className="py-2.5 px-3">Căn hộ</th>
-                  <th className="py-2.5 px-3">Kỳ hóa đơn</th>
-                  <th className="py-2.5 px-3">Chi tiết các khoản</th>
-                  <th className="py-2.5 px-3 text-right">Tổng phải thu</th>
-                  <th className="py-2.5 px-3">Hạn nộp</th>
-                  <th className="py-2.5 px-3 text-center">Thao tác</th>
+              <thead><tr>
+                <th scope="col">Căn hộ</th>
+                <th scope="col">Kỳ hóa đơn</th>
+                <th scope="col">Chi tiết các khoản</th>
+                <th scope="col" className="align-right">Tổng phải thu</th>
+                <th scope="col">Hạn nộp</th>
+                <th scope="col" className="align-right">Chi tiết</th>
+              </tr></thead>
+              <tbody>{filteredInvoices.map((invoice) => (
+                <tr key={invoice.id} className={invoice.id === viewedId ? 'selected-row' : undefined}>
+                  <td><strong>{invoice.apartmentCode}</strong></td>
+                  <td className="tabular">{formatPeriod(invoice.period)}</td>
+                  <td>{invoice.lines.map((line, index) => <div key={index}>{line.feeName}: <span className="tabular">{formatVnd(line.amount)}</span></div>)}</td>
+                  <td className="align-right"><strong>{formatVnd(invoice.remaining)}</strong></td>
+                  <td className="tabular">{formatBusinessDate(invoice.dueDate)}</td>
+                  <td><div className="row-actions justify-end">
+                    <button type="button" className="link-btn" onClick={() => setViewedId(invoice.id)} aria-label={`Xem ${invoice.apartmentCode}, kỳ ${formatPeriod(invoice.period)}`}>Xem</button>
+                    {!readOnly && <button type="button" onClick={() => handleInitiateCollect(invoice)} className="btn btn-secondary">Đã thu tiền</button>}
+                  </div></td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredInvoices.map((inv) => (
-                  <tr key={inv.id} className="hover:bg-slate-50">
-                    <td className="py-3 px-3 font-mono font-bold text-base text-rail">
-                      {inv.apartmentCode}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-sm">{formatPeriod(inv.period)}</td>
-                    <td className="py-3 px-3 text-xs text-slate">
-                      {inv.lines.map((l, idx) => (
-                        <div key={idx}>
-                          • {l.feeName}: {formatVnd(l.amount)}
-                        </div>
-                      ))}
-                    </td>
-                    <td className="py-3 px-3 text-right font-mono font-bold text-base text-amber-700">
-                      {formatVnd(inv.remaining)}
-                    </td>
-                    <td className="py-3 px-3 font-mono text-xs text-slate">{formatBusinessDate(inv.dueDate)}</td>
-                    <td className="py-3 px-3 text-center">
-                      {!readOnly && <button
-                        onClick={() => handleInitiateCollect(inv)}
-                        className="btn btn-primary btn-sm"
-                      >
-                        Đã thu tiền
-                      </button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
+              ))}</tbody>
             </table>
           </div>
         )}
-      </div>
+      </section>
+
+      {(viewedInvoice || recentReceipt) && <div className="s09-detail">
+        {viewedInvoice && <section className="surface-box s09-balance" aria-labelledby="demo-collections-balance">
+          <h2 className="box-title finance-panel-heading" id="demo-collections-balance" ref={balanceHeading} tabIndex={-1}>Căn {viewedInvoice.apartmentCode} · Kỳ {formatPeriod(viewedInvoice.period)}</h2>
+          <div className="surface-box-pad s09-balance-body">
+            <dl className="s09-due"><dt>Số tiền còn nợ</dt><dd className="station-figure">{formatVnd(viewedInvoice.remaining)}</dd></dl>
+            <dl className="s09-totals">
+              <div><dt>Tổng hóa đơn</dt><dd>{formatVnd(viewedInvoice.total)}</dd></div>
+              <div><dt>Đã thanh toán</dt><dd>{formatVnd(viewedInvoice.paid)}</dd></div>
+              <div><dt>Hạn nộp</dt><dd>{formatBusinessDate(viewedInvoice.dueDate)}</dd></div>
+            </dl>
+            {!readOnly && viewedInvoice.status === 'CHUA_DONG' && <div className="s09-actions">
+              <button type="button" className="btn btn-primary" onClick={() => handleInitiateCollect(viewedInvoice)}>Ghi nhận thu tiền</button>
+            </div>}
+          </div>
+        </section>}
+        {recentReceipt && <section className="surface-box" aria-labelledby="demo-collections-receipt" role="status">
+          <h2 className="box-title finance-panel-heading" id="demo-collections-receipt">Biên lai thu phí</h2>
+          <div className="surface-box-pad s09-balance-body">
+            <p className="field-hint">TX-{recentReceipt.id} · Căn {recentReceipt.apartmentCode} · Kỳ {formatPeriod(recentReceipt.period)}</p>
+            <strong className="station-figure">{formatVnd(recentReceipt.amount)}</strong>
+            <p className="field-hint">
+              {recentReceipt.receivedBy} · {new Date(recentReceipt.paidAt).toLocaleTimeString('vi-VN')}{' '}
+              {new Date(recentReceipt.paidAt).toLocaleDateString('vi-VN')}
+            </p>
+            {recentReceipt.note && <p className="field-hint">Ghi chú: {recentReceipt.note}</p>}
+          </div>
+        </section>}
+      </div>}
 
       <ConfirmDialog open={!!selectedInvoice}
         title={`Xác nhận thu tiền căn ${selectedInvoice?.apartmentCode ?? ''}`}

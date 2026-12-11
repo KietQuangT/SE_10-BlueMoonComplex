@@ -24,7 +24,8 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 it('shows the submitted amount exactly and asks for approval of the displayed revision', async () => {
   render(<ApiBillingPage />);
   fireEvent.click(await screen.findByRole('button', { name: '2026-11' }));
-  expect(await screen.findByText(/999\.999\.999\.999\.999\.999 đ/)).toBeInTheDocument();
+  const detail = screen.getByRole('region', { name: 'Kỳ 2026-11' });
+  expect(await within(detail).findByText(/999\.999\.999\.999\.999\.999 đ/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Phát hành' }));
   expect(screen.getAllByText(/bản trình số 1/i)).toHaveLength(2);
 });

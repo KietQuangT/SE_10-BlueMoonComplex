@@ -4,6 +4,7 @@ import { useAppState } from '../state/AppStateContext';
 import { formatAreaM2, roleDisplayName } from '../lib/format';
 import type { RoleCode } from '../types/domain';
 import { Icon, type IconName } from './Icon';
+import { MotionToggle } from '../art/MotionToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorPage } from '../screens/common/ErrorPage';
 import { useStackedTables } from '../lib/stackTables';
@@ -126,213 +127,249 @@ const RESIDENT_TABS: NavItem[] = [
   { to: '/resident/invoices', label: 'Hóa đơn', icon: 'receipt' },
   { to: '/resident/household', label: 'Hộ của tôi', icon: 'users' },
   { to: '/resident/absence', label: 'Khai báo', icon: 'calendar' },
+  { to: '/resident/voluntary', label: 'Đóng góp', icon: 'heart' },
 ];
+
+const PROFILE: NavItem = { to: '/profile', label: 'Hồ sơ và đổi mật khẩu', icon: 'user-cog' };
+const REPORTS: Readonly<Record<string, string>> = {
+  '/admin/reports/residency': 'Báo cáo lưu trú',
+  '/accountant/collection-rate': 'Báo cáo tỷ lệ thu',
+};
 
 export function AppShell(): React.ReactElement {
   const { user, households, logout, mode, forcedUiState } = useAppState();
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
-  const previousPath = useRef(location.pathname);
+  const returnFocus = useRef(false);
+  const previousPath = useRef(pathname);
 
   useEffect(() => {
-    setMenuOpen(false);
-    if (previousPath.current !== location.pathname) {
-      previousPath.current = location.pathname;
-      if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-        try {
-          window.scrollTo(0, 0);
-        } catch {
-          // Ignore jsdom scrollTo unimplemented warning in tests
-        }
-      }
-      document.getElementById('main-content')?.focus({ preventScroll: true });
+    if (previousPath.current === pathname) return;
+    if (menuOpen) {
+      setMenuOpen(false);
+      return;
     }
-  }, [location.pathname]);
+    previousPath.current = pathname;
+    window.scrollTo(0, 0);
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [pathname, menuOpen]);
 
   useEffect(() => {
-    if (!menuOpen) return;
-    menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onDoc = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    if (!menuOpen) {
+      if (returnFocus.current) {
+        returnFocus.current = false;
+        menuButtonRef.current?.focus();
+      }
+      return;
+    }
+
+    const rail = railRef.current;
+    const activeItem = rail?.querySelector<HTMLElement>('.rail-link.active')
+      ?? rail?.querySelector<HTMLElement>('[role="menuitem"]');
+    activeItem?.focus();
+
+    const desktop = window.matchMedia?.('(width > 900px)');
+    const onResize = (event: MediaQueryListEvent) => {
+      if (event.matches) setMenuOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setMenuOpen(false); menuButtonRef.current?.focus(); }
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
+    desktop?.addEventListener('change', onResize);
+    return () => desktop?.removeEventListener('change', onResize);
   }, [menuOpen]);
 
   const groups = useNavGroups(user?.role ?? 'RESIDENT');
-  useStackedTables(Boolean(user));
+  useStackedTables(user?.role === 'RESIDENT');
 
   if (!user) return <Outlet />;
 
   const household = households.find((h) => h.id === user.householdId);
+  const role = roleDisplayName(user.role);
+  const initials = user.fullName.trim().split(/\s+/).slice(-2)
+    .map((part) => part[0]).join('').toLocaleUpperCase('vi');
+  const navItems = [...groups.flatMap((group) => group.items), PROFILE];
+  const activeItem = navItems.find((item) => item.to === pathname)
+    ?? navItems.find((item) => !item.end && pathname.startsWith(item.to + '/'));
+  const error = forcedUiState === 'unauthorized-401' ? 401 : forcedUiState === 'forbidden-403' ? 403 : undefined;
+  const pageLabel = error ? 'Không thể truy cập' : REPORTS[pathname] ?? activeItem?.label;
+
+  const closeMenu = () => {
+    returnFocus.current = true;
+    setMenuOpen(false);
+  };
+
+  const handleRailKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!menuOpen) return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === 'Tab') {
+      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button'));
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }
+    } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
+      if (!items.includes(document.activeElement as HTMLElement)) return;
+      event.preventDefault();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+        : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      items[next]?.focus();
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
-  let content: React.ReactNode = <Outlet />;
-  if (forcedUiState === 'unauthorized-401') content = <ErrorPage code={401} />;
-  if (forcedUiState === 'forbidden-403') content = <ErrorPage code={403} />;
+  const renderLink = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end}
+      role={menuOpen ? 'menuitem' : undefined}
+      className={({ isActive }) => `rail-link${isActive ? ' active' : ''}`}
+      onClick={() => {
+        if (menuOpen && pathname === item.to) closeMenu();
+      }}
+    >
+      <span className="rail-link-main">
+        <Icon name={item.icon} size={17} />
+        <span>{item.label}</span>
+      </span>
+      {item.count ? (
+        <span className="rail-count" aria-label={`${item.count} mục cần xử lý`}>
+          {String(item.count).padStart(2, '0')}
+        </span>
+      ) : null}
+    </NavLink>
+  );
 
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">
+    <div className={`app-shell${user.role === 'RESIDENT' ? ' resident-shell' : ''}${menuOpen ? ' rail-open' : ''}`}>
+      <a className="skip-link" href="#main-content" inert={menuOpen}>
         Bỏ qua menu, tới nội dung chính
       </a>
-      <aside className="app-rail" aria-label="Điều hướng chính">
-        <div>
-          <NavLink to="/" className="rail-brand">
-            <span className="line-mark" aria-hidden="true" />
+      <aside
+        className="app-rail"
+        id="app-rail"
+        ref={railRef}
+        role={menuOpen ? 'dialog' : undefined}
+        aria-modal={menuOpen || undefined}
+        aria-label="Điều hướng chính"
+        onKeyDown={handleRailKey}
+      >
+        <div className="rail-brand-row">
+          <NavLink to="/" className="rail-brand" onClick={() => {
+            if (menuOpen && pathname === '/') closeMenu();
+          }}>
+            <span className="rail-brand-mark"><Icon name="moon" size={23} /></span>
             <span className="rail-brand-text">
               <span className="rail-brand-title">BlueMoon</span>
               <span className="rail-brand-sub">Complex</span>
             </span>
           </NavLink>
-          <nav className="rail-nav">
-            {groups.map((g) => (
-              <div className="rail-group" key={g.heading} role="group" aria-label={g.heading}>
-                <p className="rail-group-heading" aria-hidden="true">
-                  {g.heading}
-                </p>
-                {g.items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) => `rail-link${isActive ? ' active' : ''}`}
-                  >
-                    <span className="rail-link-main">
-                      <Icon name={item.icon} />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.count ? (
-                      <span className="rail-count" aria-label={`${item.count} mục cần xử lý`}>
-                        {String(item.count).padStart(2, '0')}
-                      </span>
-                    ) : null}
-                  </NavLink>
-                ))}
-              </div>
-            ))}
-          </nav>
+          {menuOpen && (
+            <button type="button" className="btn btn-ghost rail-icon" aria-label="Đóng menu" onClick={closeMenu}>
+              <Icon name="close" size={17} />
+            </button>
+          )}
         </div>
-        <div className="rail-footer">
-          <span className="rail-user-name">{user.fullName}</span>
-          <span className="rail-role-chip">
-            {roleDisplayName(user.role)}
-            {household ? ` · ${household.householdCode}` : ''}
-          </span>
-        </div>
-        <div className="rail-moon-art" aria-hidden="true" />
-      </aside>
-
-      <div className="app-workspace">
-        <header className="app-topbar">
-          <div className="topbar-scope">
-            <NavLink to="/" className="mobile-brand" aria-label="BlueMoon — trang đầu">
-              <span className="line-mark" aria-hidden="true" />
-              BlueMoon
-            </NavLink>
+        <div className="rail-scope">
+          <Icon name="building" size={19} />
+          <div>
+            <strong>Chung cư BlueMoon</strong>
             {household ? (
               <>
-                <span className="apt-sign-plate" aria-label={`Căn hộ ${household.apartmentCode}`}>
-                  {household.apartmentCode}
-                </span>
-                <span className="topbar-meta hide-mobile">
-                  {household.address} · {formatAreaM2(household.areaM2)}
-                </span>
+                <span>Căn {household.apartmentCode} · {household.householdCode}</span>
+                <span>{household.address} · {formatAreaM2(household.areaM2)}</span>
               </>
-            ) : (
-              <span className="role-plate">{roleDisplayName(user.role)}</span>
-            )}
-            {mode === 'demo' ? (
-              <span className="badge badge-assumed">Chế độ Demo</span>
-            ) : null}
+            ) : <span>Văn Phú · Hà Nội</span>}
           </div>
-          <div className="topbar-actions">
-            <ThemeToggle />
-            <span className="topbar-meta hide-mobile">{user.fullName}</span>
-            <NavLink to="/profile" className="btn btn-ghost btn-sm hide-mobile">
-              Hồ sơ và đổi mật khẩu
-            </NavLink>
-            <button type="button" className="btn btn-secondary btn-sm hide-mobile" onClick={handleLogout}>
-              <Icon name="log-out" size={16} />
-              Đăng xuất
-            </button>
-            <div className="mobile-user-menu-wrap show-mobile" ref={menuRef}>
+        </div>
+        <nav className="rail-nav" role={menuOpen ? 'menu' : undefined} aria-label="Menu tài khoản và điều hướng">
+          {groups.map((group) => (
+            <div className="rail-group" key={group.heading} role="group" aria-label={group.heading}>
+              <p className="rail-group-heading" aria-hidden="true">{group.heading}</p>
+              {group.items.map(renderLink)}
+            </div>
+          ))}
+          <div className="rail-footer">
+            {renderLink(PROFILE)}
+            <div className="rail-user">
+              <span className="rail-avatar" aria-hidden="true">{initials}</span>
+              <div>
+                <span className="rail-user-name">{user.fullName}</span>
+                <span className="rail-role-chip">{role}</span>
+              </div>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
-                ref={menuButtonRef}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                aria-controls={menuOpen ? 'mobile-user-menu' : undefined}
-                onClick={() => setMenuOpen((v) => !v)}
+                className="btn btn-ghost rail-icon"
+                aria-label="Đăng xuất"
+                role={menuOpen ? 'menuitem' : undefined}
+                onClick={handleLogout}
               >
-                <Icon name="user-cog" size={18} />
-                Menu
+                <Icon name="log-out" size={17} />
               </button>
-              {menuOpen ? (
-                <div id="mobile-user-menu" className="mobile-user-popover" role="menu" aria-label="Menu tài khoản và điều hướng"
-                  onKeyDown={(event) => {
-                    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-                    event.preventDefault();
-                    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
-                    const index = items.indexOf(document.activeElement as HTMLElement);
-                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-                      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-                    items[next]?.focus();
-                  }}>
-                  <span className="popover-user">
-                    {user.fullName} · {roleDisplayName(user.role)}
-                  </span>
-                  {groups
-                    .flatMap((g) => g.items)
-                    .map((item) => (
-                      <NavLink key={item.to} to={item.to} end={item.end} className="popover-link" role="menuitem">
-                        <Icon name={item.icon} size={16} />
-                        {item.label}
-                      </NavLink>
-                    ))}
-                  <NavLink to="/profile" className="popover-link" role="menuitem">
-                    <Icon name="lock" size={16} />
-                    Hồ sơ và đổi mật khẩu
-                  </NavLink>
-                  <button type="button" className="popover-link" role="menuitem" onClick={handleLogout}>
-                    <Icon name="log-out" size={16} />
-                    Đăng xuất
-                  </button>
-                </div>
-              ) : null}
             </div>
+          </div>
+        </nav>
+      </aside>
+      {menuOpen && <div className="drawer-shade" aria-hidden="true" onClick={closeMenu} />}
+
+      <div className="app-workspace" inert={menuOpen}>
+        <header className="app-topbar">
+          <div className="topbar-scope">
+            <button
+              type="button"
+              className="btn btn-ghost rail-icon menu-toggle"
+              ref={menuButtonRef}
+              aria-label="Menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              aria-controls="app-rail"
+              onClick={() => setMenuOpen(true)}
+            >
+              <Icon name="menu" size={17} />
+            </button>
+            <nav className="topbar-crumb" aria-label="Đường dẫn">
+              <NavLink to="/">BlueMoon</NavLink>
+              {pageLabel && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <strong aria-current="page">{pageLabel}</strong>
+                </>
+              )}
+            </nav>
+          </div>
+          <div className="topbar-actions">
+            {mode === 'demo' && <span className="badge badge-assumed">Chế độ Demo</span>}
+            <MotionToggle />
+            <ThemeToggle />
           </div>
         </header>
 
         <main id="main-content" className="app-main" tabIndex={-1}>
-          {content}
+          {error ? <ErrorPage code={error} /> : <Outlet />}
         </main>
       </div>
 
       {user.role === 'RESIDENT' ? (
-        <nav className="mobile-bottom-nav" aria-label="Điều hướng cư dân">
+        <nav className="mobile-bottom-nav" aria-label="Điều hướng cư dân" inert={menuOpen}>
           {RESIDENT_TABS.map((tab) => (
             <NavLink
               key={tab.to}
               to={tab.to}
               className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}
             >
-              <Icon name={tab.icon} size={20} />
+              <Icon name={tab.icon} size={17} />
               {tab.label}
             </NavLink>
           ))}

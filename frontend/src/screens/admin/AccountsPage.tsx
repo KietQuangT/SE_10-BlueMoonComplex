@@ -159,12 +159,33 @@ export function AccountsPage(): React.ReactElement {
 
 
       <section className="surface-box">
+        <div className="tab-strip" role="group" aria-label="Lọc trạng thái tài khoản">
+          {(
+            [
+              ['ALL', 'Tất cả'],
+              ['ACTIVE', 'Hoạt động'],
+              ['INACTIVE', 'Vô hiệu'],
+              ['LOCKED', 'Đang khóa tạm thời'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`tab-btn${statusFilter === value ? ' active' : ''}`}
+              aria-pressed={statusFilter === value}
+              onClick={() => setStatusFilter(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="box-toolbar">
           <div className="filter-row">
             <label className="inline-field">
               <span className="sr-only">Tìm theo họ tên hoặc email</span>
               <Icon name="search" size={16} />
               <input
+                type="search"
                 className="input"
                 placeholder="Tìm theo họ tên hoặc email"
                 value={query}
@@ -205,7 +226,7 @@ export function AccountsPage(): React.ReactElement {
           </div>
         ) : (
           <>
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Danh sách tài khoản">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -225,11 +246,11 @@ export function AccountsPage(): React.ReactElement {
                     const blocked = cannotDisable(a);
                     return (
                       <tr key={a.id}>
-                        <td>
+                        <td className="admin-wrap-cell">
                           <strong>{a.fullName}</strong>
                         </td>
                         <td className="tabular">{a.username}</td>
-                        <td>{a.email || '—'}</td>
+                        <td className="admin-wrap-cell">{a.email || '—'}</td>
                         <td>{roleDisplayName(a.role)}</td>
                         <td className="tabular">{a.householdCode ?? '—'}</td>
                         <td>
@@ -299,7 +320,7 @@ export function AccountsPage(): React.ReactElement {
           </>
         )}
       </section>
-      <p className="field-hint">
+      <p className="field-hint admin-footnote">
         Ghi nhận chuyển đi không tự khóa tài khoản. Nếu cần chặn đăng nhập, hãy vô hiệu hóa tài khoản tương ứng tại đây.
       </p>
 

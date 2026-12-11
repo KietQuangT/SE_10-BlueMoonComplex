@@ -21,7 +21,7 @@ function nextMonth(): string {
 
 export function FeeRatesPage() {
   const { mode } = useAppState();
-  if (mode === 'demo') return <div className="wayfinding-page">
+  if (mode === 'demo') return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode="M-20" contract="api-live" title="Đơn giá các loại phí" description="Đơn giá thật chỉ được đọc và thay đổi trong chế độ Backend thật." />
     <EmptyStatePanel title="Đơn giá chưa có bản Demo" description="Chuyển sang Backend thật để xem hoặc cập nhật đơn giá. Demo không gọi dữ liệu trên máy chủ." />
   </div>;
@@ -117,7 +117,7 @@ function ApiFeeRatesPage() {
     } catch (err) { setError(showError(err)); }
     finally { setBusy(false); }
   };
-  return <div className="wayfinding-page">
+  return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode="M-20" contract="api-live" tierLabel="Mức C" title="Đơn giá các loại phí" description="Đơn giá áp dụng theo tháng. Đơn giá của tháng hiện tại và các tháng đã qua không sửa được." actions={canWrite ? <button type="button" className="btn btn-primary" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: types[0] ? String(types[0].id) : '', month: nextMonth(), price: '' }); }}>Thêm đơn giá</button> : undefined} />
     {!canWrite && <div className="banner banner-info">Bạn chỉ xem được đơn giá của các loại phí; chỉ Kế toán được thêm, sửa hoặc xóa.</div>}
     {success && <div className="banner banner-success" role="status">{success}</div>}
@@ -128,11 +128,14 @@ function ApiFeeRatesPage() {
       <div className="form-field"><label className="field-label" htmlFor="fee-price">Đơn giá</label><input id="fee-price" ref={priceRef} className="input" type="text" inputMode="decimal" value={draft.price} aria-describedby={error ? 'fee-error' : undefined} onChange={(e) => changeDraft({ ...draft, price: e.target.value })} /></div>
       {error && <p id="fee-error" className="field-error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { changeDraft(null); setError(''); }}>Hủy</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu'}</button></div>
     </form></div>}
-    <section className="surface-box surface-box-pad">
-      <div className="form-field"><label className="field-label" htmlFor="fee-filter">Loại phí</label><select id="fee-filter" className="select" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Tất cả</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
-      {loading ? <SkeletonRows /> : loadError ? <ErrorRetryPanel message={loadError} onRetry={() => setVersion((v) => v + 1)} /> : !data?.content.length ? <EmptyStatePanel title="Chưa có đơn giá nào." description={canWrite ? 'Kế toán thêm đơn giá để hệ thống tính phí.' : ''} /> : <div className="table-scroll"><table className="ledger-table"><thead><tr><th>Loại phí</th><th>Đơn vị</th><th className="align-right">Đơn giá</th><th>Hiệu lực từ</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>{data.content.map((rate) => <tr key={rate.id}><td data-label="Loại phí">{rate.feeTypeName}</td><td data-label="Đơn vị">{types.find((t) => t.id === rate.feeTypeId)?.unit ?? '—'}</td><td data-label="Đơn giá" className="align-right tabular">{formatVndDecimal(rate.unitPrice)}</td><td data-label="Hiệu lực từ" className="tabular">{formatMonthYear(rate.effectiveFrom)}</td><td data-label="Trạng thái"><StatusBadge tone={rate.editable ? 'paid' : 'neutral'} label={rate.editable ? 'Có thể sửa' : 'Đã khóa'} /></td><td data-label="Hành động">{canWrite && rate.editable && <div className="row-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: rate, feeTypeId: String(rate.feeTypeId), month: rate.effectiveFrom.slice(0, 7), price: String(rate.unitPrice) }); }}>Sửa</button><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setSuccess(''); setDeleting(rate); }}>Xóa</button></div>}</td></tr>)}</tbody></table></div>}
+    <section className="surface-box" aria-labelledby="fee-rates-title">
+      <div className="box-toolbar">
+        <h2 className="box-title" id="fee-rates-title">Danh sách đơn giá</h2>
+        <div className="inline-field"><label htmlFor="fee-filter">Loại phí</label><select id="fee-filter" className="select" value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}><option value="">Tất cả</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+      </div>
+      {loading ? <SkeletonRows /> : loadError ? <ErrorRetryPanel message={loadError} onRetry={() => setVersion((v) => v + 1)} /> : !data?.content.length ? <EmptyStatePanel title="Chưa có đơn giá nào." description={canWrite ? 'Kế toán thêm đơn giá để hệ thống tính phí.' : ''} /> : <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="fee-rates-title"><table className="ledger-table"><thead><tr><th>Loại phí</th><th>Đơn vị</th><th className="align-right">Đơn giá</th><th>Hiệu lực từ</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>{data.content.map((rate) => <tr key={rate.id}><td data-label="Loại phí">{rate.feeTypeName}</td><td data-label="Đơn vị">{types.find((t) => t.id === rate.feeTypeId)?.unit ?? '—'}</td><td data-label="Đơn giá" className="align-right tabular">{formatVndDecimal(rate.unitPrice)}</td><td data-label="Hiệu lực từ" className="tabular">{formatMonthYear(rate.effectiveFrom)}</td><td data-label="Trạng thái"><StatusBadge tone={rate.editable ? 'paid' : 'neutral'} label={rate.editable ? 'Có thể sửa' : 'Đã khóa'} /></td><td data-label="Hành động">{canWrite && rate.editable && <div className="row-actions"><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: rate, feeTypeId: String(rate.feeTypeId), month: rate.effectiveFrom.slice(0, 7), price: String(rate.unitPrice) }); }}>Sửa</button><button type="button" className="btn btn-secondary btn-sm" onClick={() => { setError(''); setSuccess(''); setDeleting(rate); }}>Xóa</button></div>}</td></tr>)}</tbody></table></div>}
       {!loading && !loadError && data && <PaginationBar label="Phân trang đơn giá" page={page} pageSize={size} totalItems={data.totalElements} onPageChange={setPage} onPageSizeChange={setSize} />}
-      <p className="field-hint mt-3">Ví dụ: 10.000 đ × 50 m² = 500.000 đ cho Phí quản lý.</p>
+      <p className="field-hint finance-table-note">Ví dụ: 10.000 đ × 50 m² = 500.000 đ cho Phí quản lý.</p>
     </section>
     <ConfirmDialog open={!!deleting} title={`Xóa đơn giá của ${deleting?.feeTypeName ?? ''} từ tháng ${deleting ? formatMonthYear(deleting.effectiveFrom) : ''}?`} consequence="Thao tác này không hoàn tác." confirmLabel="Xóa" confirmTone="danger" busy={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={() => void remove()}>{error && <p role="alert">{error}</p>}</ConfirmDialog>
   </div>;

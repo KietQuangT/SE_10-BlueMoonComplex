@@ -9,8 +9,6 @@ import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components
 import { formatBusinessDate, formatInstantVn, formatPeriod, formatVnd } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
 import { Pager } from '../s08/Pager';
-import '../s08/s08.css';
-import './s09.css';
 
 type Action = { kind: 'receipt' } | { kind: 'allocation' } | { kind: 'void'; receipt: PaymentReceipt } | { kind: 'reverse'; allocation: CreditAllocation };
 const statusLabel: Record<string, string> = { UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Đã thanh toán một phần', PAID: 'Đã thanh toán', POSTED: 'Đã ghi nhận', VOIDED: 'Đã hủy', ACTIVE: 'Đang hiệu lực', REVERSED: 'Đã đảo' };
@@ -146,39 +144,74 @@ export function ApiCollectionsPage() {
   const blocked = busy || !!pending || !!storageError;
 
   if (previousActor.current !== actor) return <SkeletonRows rows={3} />;
-  return <div className="wayfinding-page s08-page s09-page">
+  return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode="M-21" contract="api-live" tierLabel="Mức C" title={accountant ? 'Thu tiền mặt tại quầy' : 'Tra cứu thu tiền'} description="Tra cứu hóa đơn, công nợ và số dư nộp thừa của hộ." />
+    <p className="notice-box notice-info">{accountant ? 'Kiểm tra căn hộ và số tiền trước khi xác nhận thu tiền mặt.' : 'Ban quản trị chỉ tra cứu các giao dịch thu tiền.'}</p>
     {storageError && <div className="notice-box notice-danger" role="alert">{storageError}</div>}
     {error && <div className="notice-box notice-danger" role="alert">{error}</div>}
     {success && <div className="notice-box" role="status">{success}</div>}
     {pending && accountant && <section className="notice-box s09-pending" aria-label="Giao dịch chưa rõ kết quả"><h2>Giao dịch chưa rõ kết quả</h2><p>{pending.label}</p><p>Thử gửi lại cùng nội dung để đối soát trước khi ghi giao dịch khác.</p><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(pending, false)}>Thử gửi lại</button></section>}
-    <form className="surface-box surface-box-pad s09-filters" onSubmit={(e) => { e.preventDefault(); setFilter({ q: query, period, paymentStatus: status, page: 0 }); }}>
-      <label className="form-field"><span className="field-label">Mã hộ hoặc căn hộ</span><input className="input" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} /></label>
-      <label className="form-field"><span className="field-label">Kỳ thu</span><input className="input" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
-      <label className="form-field"><span className="field-label">Trạng thái</span><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Còn nợ</option><option value="UNPAID">Chưa thanh toán</option><option value="PARTIALLY_PAID">Thanh toán một phần</option><option value="PAID">Đã thanh toán</option><option value="ALL">Tất cả</option></select></label>
-      <button type="submit" className="btn btn-secondary">Tìm kiếm</button>
-    </form>
-    <section className="surface-box surface-box-pad s09-section" aria-labelledby="s09-list"><h2 id="s09-list">Hóa đơn</h2>
+    <section className="surface-box" aria-labelledby="s09-list">
+      <h2 id="s09-list" className="box-title finance-panel-heading">Hóa đơn</h2>
+      <form className="box-toolbar s09-filters" onSubmit={(e) => { e.preventDefault(); setFilter({ q: query, period, paymentStatus: status, page: 0 }); }}>
+        <label className="form-field"><span className="field-label">Mã hộ hoặc căn hộ</span><input className="input" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} /></label>
+        <label className="form-field"><span className="field-label">Kỳ thu</span><input className="input" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} /></label>
+        <label className="form-field"><span className="field-label">Trạng thái</span><select className="input" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Còn nợ</option><option value="UNPAID">Chưa thanh toán</option><option value="PARTIALLY_PAID">Thanh toán một phần</option><option value="PAID">Đã thanh toán</option><option value="ALL">Tất cả</option></select></label>
+        <button type="submit" className="btn btn-secondary">Tìm kiếm</button>
+      </form>
       {loading ? <SkeletonRows rows={3} /> : listError ? <ErrorRetryPanel message={listError} onRetry={() => setGeneration((n) => n + 1)} /> : !list?.content.length ? <EmptyStatePanel title="Không có hóa đơn phù hợp" description="Thay đổi bộ lọc rồi tìm lại." /> : <>
-        <div className="table-scroll"><table className="ledger-table"><thead><tr><th>Căn hộ / Mã hộ</th><th>Kỳ</th><th className="align-right">Tổng tiền</th><th className="align-right">Đã thanh toán</th><th className="align-right">Còn nợ</th><th>Trạng thái</th><th className="align-right">Chi tiết</th></tr></thead><tbody>
-          {list.content.map((item) => <tr key={item.invoiceId}><td data-label="Căn hộ / Mã hộ">{item.apartmentCode} / {item.householdCode}</td><td data-label="Kỳ">{formatPeriod(item.period)}</td><td data-label="Tổng tiền" className="align-right tabular">{formatVnd(item.total)}</td><td data-label="Đã thanh toán" className="align-right tabular">{formatVnd(item.settled)}</td><td data-label="Còn nợ" className="align-right tabular"><strong>{formatVnd(item.remaining)}</strong></td><td data-label="Trạng thái"><StatusBadge tone={item.paymentStatus === 'PAID' ? 'paid' : item.paymentStatus === 'PARTIALLY_PAID' ? 'pending' : 'neutral'} label={statusLabel[item.paymentStatus] ?? item.paymentStatus} /></td><td data-label="Chi tiết" className="align-right"><button type="button" className="btn btn-secondary btn-sm" onClick={() => choose(item)} aria-label={`Xem ${item.apartmentCode}, kỳ ${formatPeriod(item.period)}`}>Xem</button></td></tr>)}
+        <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="s09-list"><table className="ledger-table"><thead><tr><th>Căn hộ / Mã hộ</th><th>Kỳ</th><th className="align-right">Tổng tiền</th><th className="align-right">Đã thanh toán</th><th className="align-right">Còn nợ</th><th>Trạng thái</th><th className="align-right">Chi tiết</th></tr></thead><tbody>
+          {list.content.map((item) => <tr key={item.invoiceId} className={selected?.invoiceId === item.invoiceId ? 'selected-row' : undefined}><td data-label="Căn hộ / Mã hộ"><strong>{item.apartmentCode}</strong> / {item.householdCode}</td><td data-label="Kỳ" className="tabular">{formatPeriod(item.period)}</td><td data-label="Tổng tiền" className="align-right tabular">{formatVnd(item.total)}</td><td data-label="Đã thanh toán" className="align-right tabular">{formatVnd(item.settled)}</td><td data-label="Còn nợ" className="align-right tabular"><strong>{formatVnd(item.remaining)}</strong></td><td data-label="Trạng thái"><StatusBadge tone={item.paymentStatus === 'PAID' ? 'paid' : 'pending'} label={statusLabel[item.paymentStatus] ?? item.paymentStatus} /></td><td data-label="Chi tiết" className="align-right"><button type="button" className="link-btn" onClick={() => choose(item)} aria-label={`Xem ${item.apartmentCode}, kỳ ${formatPeriod(item.period)}`}>Xem</button></td></tr>)}
         </tbody></table></div><Pager page={list.page} totalPages={list.totalPages} onPageChange={(page) => setFilter((f) => ({ ...f, page }))} /></>}
     </section>
-    {selected && <section className="surface-box surface-box-pad s09-section" aria-labelledby="s09-detail">
-      <h2 id="s09-detail" ref={detailHeading} tabIndex={-1}>Căn {selected.apartmentCode} · {selected.householdCode} · Kỳ {formatPeriod(selected.period)}</h2>
-      {detailError ? <ErrorRetryPanel message={detailError} onRetry={() => setGeneration((n) => n + 1)} /> : !detail || !summary || credit === null || !receipts || !allocations ? <SkeletonRows rows={3} /> : <>
-        <p>Hạn nộp {formatBusinessDate(selected.dueDate)} · {statusLabel[summary.status] ?? summary.status}</p>
-        <dl className="s09-totals"><div><dt>Tổng hóa đơn</dt><dd>{formatVnd(summary.total)}</dd></div><div><dt>Đã thanh toán</dt><dd>{formatVnd(summary.settled)}</dd></div><div><dt>Còn nợ</dt><dd>{formatVnd(summary.remaining)}</dd></div><div><dt>Số dư nộp thừa</dt><dd>{formatVnd(credit)}</dd></div></dl>
-        <h3>Chi tiết phí</h3><ul>{detail.lines.map((line) => <li key={line.feeTypeCode}>{line.feeTypeName}: {formatVnd(line.amount)}</li>)}</ul>
-        {accountant && <div className="s09-actions"><button type="button" className="btn btn-primary" disabled={blocked} onClick={() => start({ kind: 'receipt' })}>Ghi nhận tiền</button><button type="button" className="btn btn-secondary" disabled={blocked || BigInt(credit) === 0n || BigInt(summary.remaining) === 0n} onClick={() => start({ kind: 'allocation' })}>Phân bổ số dư</button></div>}
-        <h3>Lịch sử biên lai</h3>{!receipts.content.length ? <p>Chưa có biên lai.</p> : <div className="table-scroll"><table className="ledger-table"><thead><tr><th>Biên lai</th><th>Ngày nhận</th><th>Số tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{receipts.content.map((item) => <tr key={item.receiptId}><td data-label="Biên lai">#{item.receiptId}<br /><small>Ghi lúc {formatInstantVn(item.recordedAt)} · Người ghi #{item.recordedBy}</small></td><td data-label="Ngày nhận">{formatBusinessDate(item.paidOn)} {item.hasLateReason && '· Có lý do'}</td><td data-label="Số tiền">{formatVnd(item.amount)}<br /><small>Trả nợ {formatVnd(item.appliedAmount)} · Dư {formatVnd(item.creditAmount)}</small></td><td data-label="Trạng thái">{statusLabel[item.status]} {item.hasVoidReason && '· Có lý do'}{item.voidedAt && <small> · {formatInstantVn(item.voidedAt)}</small>}</td><td data-label="Thao tác">{item.activeAllocationCount > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSourceReceipt(item.receiptId); setAllocationPage(0); }}>Xem {item.activeAllocationCount} phân bổ</button>}{accountant && item.status === 'POSTED' && item.canVoid && <button type="button" className="btn btn-secondary btn-sm" disabled={blocked} onClick={() => start({ kind: 'void', receipt: item })}>Hủy biên lai</button>}</td></tr>)}</tbody></table></div>}
-        <Pager page={receipts.page} totalPages={receipts.totalPages} label="Trang biên lai" onPageChange={setReceiptPage} />
-        <div className="s09-heading-row"><h3>{sourceReceipt === null ? 'Lịch sử phân bổ vào hóa đơn' : `Phân bổ dùng biên lai #${sourceReceipt}`}</h3>{sourceReceipt !== null && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSourceReceipt(null); setAllocationPage(0); }}>Xem phân bổ của hóa đơn</button>}</div>
-        {!allocations.content.length ? <p>Chưa có phân bổ phù hợp.</p> : <div className="table-scroll"><table className="ledger-table"><thead><tr><th>Phân bổ</th><th>Số tiền</th><th>Nguồn biên lai</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{allocations.content.map((item) => <tr key={item.allocationId}><td data-label="Phân bổ">#{item.allocationId} · Hóa đơn #{item.invoiceId}<br /><small>{formatInstantVn(item.recordedAt)} · Người ghi #{item.recordedBy}</small></td><td data-label="Số tiền">{formatVnd(item.amount)}</td><td data-label="Nguồn biên lai">{item.sources.map((source) => <div key={source.receiptId}>#{source.receiptId}: {formatVnd(source.amount)}</div>)}</td><td data-label="Trạng thái">{statusLabel[item.status]} {item.hasReverseReason && '· Có lý do'}{item.reversedAt && <small> · {formatInstantVn(item.reversedAt)}</small>}</td><td data-label="Thao tác">{accountant && item.status === 'ACTIVE' && <button type="button" className="btn btn-secondary btn-sm" disabled={blocked} onClick={() => start({ kind: 'reverse', allocation: item })}>Đảo phân bổ</button>}</td></tr>)}</tbody></table></div>}
-        <Pager page={allocations.page} totalPages={allocations.totalPages} label="Trang phân bổ" onPageChange={setAllocationPage} />
+    {selected && <section className="s09-detail" aria-labelledby="s09-detail">
+      <div className="surface-box s09-balance">
+        <h2 id="s09-detail" className="box-title finance-panel-heading" ref={detailHeading} tabIndex={-1}>Căn {selected.apartmentCode} · {selected.householdCode} · Kỳ {formatPeriod(selected.period)}</h2>
+        {detailError ? <ErrorRetryPanel message={detailError} onRetry={() => setGeneration((n) => n + 1)} /> : !detail || !summary || credit === null || !receipts || !allocations ? <SkeletonRows rows={3} /> : <>
+          <div className="surface-box-pad s09-balance-body">
+            <dl className="s09-due"><dt>Số tiền còn nợ</dt><dd className="station-figure">{formatVnd(summary.remaining)}</dd></dl>
+            <p className="field-hint">Hạn nộp {formatBusinessDate(selected.dueDate)}</p>
+            <dl className="s09-totals">
+              <div><dt>Tổng hóa đơn</dt><dd>{formatVnd(summary.total)}</dd></div>
+              <div><dt>Đã thanh toán</dt><dd>{formatVnd(summary.settled)}</dd></div>
+              <div><dt>Số dư nộp thừa</dt><dd>{formatVnd(credit)}</dd></div>
+              <div><dt>Trạng thái</dt><dd><StatusBadge label={statusLabel[summary.status] ?? summary.status} tone={summary.status === 'PAID' ? 'paid' : 'pending'} /></dd></div>
+            </dl>
+            <h3 className="box-title">Chi tiết phí</h3><ul className="plain-list">{detail.lines.map((line) => <li key={line.feeTypeCode}>{line.feeTypeName}: {formatVnd(line.amount)}</li>)}</ul>
+            {accountant && <div className="s09-actions"><button type="button" className="btn btn-primary" disabled={blocked} onClick={() => start({ kind: 'receipt' })}>Ghi nhận tiền</button><button type="button" className="btn btn-secondary" disabled={blocked || BigInt(credit) === 0n || BigInt(summary.remaining) === 0n} onClick={() => start({ kind: 'allocation' })}>Phân bổ số dư</button></div>}
+          </div>
+        </>}
+      </div>
+      {!detailError && detail && summary && credit !== null && receipts && allocations && <>
+        <section className="surface-box" aria-labelledby="s09-receipts">
+          <h3 id="s09-receipts" className="box-title finance-panel-heading">Lịch sử biên lai</h3>
+          {!receipts.content.length ? <p className="surface-box-pad finance-panel-text">Chưa có biên lai.</p> : <ol className="s09-receipts">
+            {receipts.content.map((item) => <li key={item.receiptId} className="surface-box-pad">
+              <p className="field-hint">#{item.receiptId} · {formatBusinessDate(item.paidOn)}{item.hasLateReason && ' · Có lý do'}</p>
+              <div className="s09-heading-row">
+                <strong className="tabular">{formatVnd(item.amount)}</strong>
+                <StatusBadge label={statusLabel[item.status]} tone={item.status === 'POSTED' ? 'paid' : 'neutral'} />
+              </div>
+              <p className="field-hint">Ghi lúc {formatInstantVn(item.recordedAt)} · Người ghi #{item.recordedBy}</p>
+              <p className="field-hint">Trả nợ {formatVnd(item.appliedAmount)} · Dư {formatVnd(item.creditAmount)}</p>
+              {(item.hasVoidReason || item.voidedAt) && <p className="field-hint">{item.hasVoidReason && 'Có lý do hủy'}{item.voidedAt && ` · ${formatInstantVn(item.voidedAt)}`}</p>}
+              <div className="s09-actions">
+                {item.activeAllocationCount > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSourceReceipt(item.receiptId); setAllocationPage(0); }}>Xem {item.activeAllocationCount} phân bổ</button>}
+                {accountant && item.status === 'POSTED' && item.canVoid && <button type="button" className="btn btn-secondary btn-sm" disabled={blocked} onClick={() => start({ kind: 'void', receipt: item })}>Hủy biên lai</button>}
+              </div>
+            </li>)}
+          </ol>}
+          <Pager page={receipts.page} totalPages={receipts.totalPages} label="Trang biên lai" onPageChange={setReceiptPage} />
+        </section>
+        <section className="surface-box s09-allocations" aria-labelledby="s09-allocations">
+          <div className="box-toolbar"><h3 id="s09-allocations" className="box-title">{sourceReceipt === null ? 'Lịch sử phân bổ vào hóa đơn' : `Phân bổ dùng biên lai #${sourceReceipt}`}</h3>{sourceReceipt !== null && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSourceReceipt(null); setAllocationPage(0); }}>Xem phân bổ của hóa đơn</button>}</div>
+          {!allocations.content.length ? <p className="surface-box-pad finance-panel-text">Chưa có phân bổ phù hợp.</p> : <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="s09-allocations"><table className="ledger-table"><thead><tr><th>Phân bổ</th><th className="align-right">Số tiền</th><th>Nguồn biên lai</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{allocations.content.map((item) => <tr key={item.allocationId}><td data-label="Phân bổ">#{item.allocationId} · Hóa đơn #{item.invoiceId}<br /><small><time dateTime={item.recordedAt}>{formatInstantVn(item.recordedAt)}</time> · Người ghi #{item.recordedBy}</small></td><td data-label="Số tiền" className="align-right">{formatVnd(item.amount)}</td><td data-label="Nguồn biên lai">{item.sources.map((source) => <div key={source.receiptId}>#{source.receiptId}: <span className="tabular">{formatVnd(source.amount)}</span></div>)}</td><td data-label="Trạng thái">{statusLabel[item.status]} {item.hasReverseReason && '· Có lý do'}{item.reversedAt && <small> · <time dateTime={item.reversedAt}>{formatInstantVn(item.reversedAt)}</time></small>}</td><td data-label="Thao tác">{accountant && item.status === 'ACTIVE' && <button type="button" className="btn btn-secondary btn-sm" disabled={blocked} onClick={() => start({ kind: 'reverse', allocation: item })}>Đảo phân bổ</button>}</td></tr>)}</tbody></table></div>}
+          <Pager page={allocations.page} totalPages={allocations.totalPages} label="Trang phân bổ" onPageChange={setAllocationPage} />
+        </section>
       </>}
     </section>}
     <FormDialog open={!!action} title={title} description={dialogDescription} submitLabel={confirmLabel} busy={busy} onCancel={() => setAction(null)} onSubmit={submit}>
+      {action?.kind === 'receipt' && summary && <p className="notice-box notice-info finance-panel-text">Còn nợ {formatVnd(summary.remaining)}</p>}
       {formError && <p role="alert" className="notice-box notice-danger">{formError}</p>}
       {(action?.kind === 'receipt' || action?.kind === 'allocation') && <label className="form-field">{action.kind === 'receipt' ? 'Số tiền nhận (đồng)' : 'Số tiền phân bổ (đồng)'}<input className="input" inputMode="numeric" maxLength={24} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>}
       {action?.kind === 'receipt' && <><label className="form-field">Ngày nhận tiền<input className="input" type="date" min={detail ? businessDate(detail.issuedAt) : undefined} max={businessToday()} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></label>{paidOn < businessToday() && <label className="form-field">Lý do nhập lùi ngày<textarea className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}{split && <dl className="s09-preview"><div><dt>Tiền nhận</dt><dd>{formatVnd(amount)}</dd></div><div><dt>Trả hóa đơn</dt><dd>{formatVnd(split.applied)}</dd></div><div><dt>Số dư mới của hộ</dt><dd>{formatVnd(split.credit)}</dd></div><div><dt>Còn nợ sau thu</dt><dd>{formatVnd(split.remaining)}</dd></div></dl>}</>}

@@ -1,5 +1,6 @@
 import { formatBusinessDate } from '../../lib/format';
 import { useState } from 'react';
+import { ResidencyBadge } from '../../components/ResidencyBadge';
 import { OpenQuestions, ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { SHOW_DEV_TOOLS } from '../../lib/devTools';
@@ -19,7 +20,7 @@ export function ResidencyReportPage() {
 
   if (forcedUiState === 'loading') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-18"
           contract="assumed"
@@ -34,7 +35,7 @@ export function ResidencyReportPage() {
 
   if (forcedUiState === 'error') {
     return (
-      <div className="wayfinding-page">
+      <div className="wayfinding-page finance-page">
         <ScreenHeader
           screenCode="M-18"
           contract="assumed"
@@ -48,7 +49,7 @@ export function ResidencyReportPage() {
   }
 
   return (
-    <div className="wayfinding-page">
+    <div className="wayfinding-page finance-page">
       <ScreenHeader
           screenCode="M-18"
           contract="assumed"
@@ -74,99 +75,60 @@ export function ResidencyReportPage() {
 
       <p id="residency-export-note" className="field-hint mb-6">Tải tệp Excel chưa khả dụng. Bạn có thể lọc và xem danh sách bên dưới.</p>
 
-      {/* Bộ lọc */}
-      <div className="station-panel p-4 bg-white border border-border mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label htmlFor="residency-report-household" className="block text-xs font-bold uppercase text-slate mb-1">Hộ gia đình</label>
-            <select
-              id="residency-report-household" value={selectedHousehold}
-              onChange={(e) => setSelectedHousehold(e.target.value)}
-              className="w-full px-3 py-2 border border-border rounded text-sm bg-white"
-            >
-              <option value="ALL">-- Tất cả các hộ --</option>
-              {households.map((h) => (
-                <option key={h.id} value={h.id}>
-                  Căn {h.apartmentCode} ({h.householdCode})
-                </option>
-              ))}
-            </select>
+      <section className="surface-box" aria-label="Xem trước danh sách cư trú">
+        <div className="box-toolbar">
+          <div className="filter-row">
+            <label className="inline-field" htmlFor="residency-report-household">
+              Hộ gia đình
+              <select id="residency-report-household" value={selectedHousehold} onChange={(event) => setSelectedHousehold(event.target.value)} className="select">
+                <option value="ALL">Tất cả các hộ</option>
+                {households.map((household) => <option key={household.id} value={household.id}>
+                  Căn {household.apartmentCode} ({household.householdCode})
+                </option>)}
+              </select>
+            </label>
+            <label className="inline-field" htmlFor="residency-report-status">
+              Trạng thái cư trú
+              <select id="residency-report-status" value={selectedStatus} onChange={(event) => setSelectedStatus(event.target.value)} className="select">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="Đang cư trú">Đang cư trú</option>
+                <option value="Tạm vắng">Tạm vắng</option>
+                <option value="Đã chuyển đi">Đã chuyển đi (Lưu trữ)</option>
+              </select>
+            </label>
           </div>
-
-          <div>
-            <label htmlFor="residency-report-status" className="block text-xs font-bold uppercase text-slate mb-1">Trạng thái cư trú</label>
-            <select
-              id="residency-report-status" value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="w-full px-3 py-2 border border-border rounded text-sm bg-white"
-            >
-              <option value="ALL">-- Tất cả trạng thái --</option>
-              <option value="Đang cư trú">Đang cư trú</option>
-              <option value="Tạm vắng">Tạm vắng</option>
-              <option value="Đã chuyển đi">Đã chuyển đi (Lưu trữ)</option>
-            </select>
-          </div>
-
-          <div className="flex items-end">
-            <div className="text-xs text-slate">
-              Khớp dữ liệu: <strong className="text-rail">{filteredResidents.length}</strong> nhân khẩu
-            </div>
-          </div>
+          <span className="field-hint">{filteredResidents.length} nhân khẩu khớp bộ lọc</span>
         </div>
-      </div>
 
-      {/* Xem trước danh sách xuất */}
-      {filteredResidents.length === 0 ? (
-        <EmptyStatePanel
-          title="Không có nhân khẩu nào khớp bộ lọc"
-          description="Thử chọn lại trạng thái cư trú hoặc hộ gia đình khác để xem danh sách xuất."
-        />
-      ) : (
-        <div className="station-panel p-5 bg-white border border-border mb-8 overflow-x-auto">
-          <div className="filter-row justify-between mb-3">
-            <h3 className="font-bold text-rail text-sm">Xem trước danh sách ({filteredResidents.length} dòng)</h3>
-            <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate font-mono">
-              Mẫu báo cáo chưa được xác nhận
-            </span>
+        {filteredResidents.length === 0 ? (
+          <EmptyStatePanel title="Không có nhân khẩu nào khớp bộ lọc" description="Thử chọn lại trạng thái cư trú hoặc hộ gia đình khác để xem danh sách xuất." />
+        ) : (
+          <div className="table-scroll" tabIndex={0} role="region" aria-label="Danh sách nhân khẩu">
+            <table className="ledger-table">
+              <caption className="sr-only">Xem trước danh sách nhân khẩu</caption>
+              <thead><tr>
+                <th scope="col">Căn hộ</th>
+                <th scope="col">Họ và tên</th>
+                <th scope="col">Quan hệ với chủ hộ</th>
+                <th scope="col">Ngày sinh</th>
+                <th scope="col">CCCD/Định danh</th>
+                <th scope="col">Trạng thái</th>
+              </tr></thead>
+              <tbody>{filteredResidents.map((resident) => {
+                const household = households.find((entry) => entry.id === resident.householdId);
+                return <tr key={resident.id}>
+                  <td><strong>{household?.apartmentCode || '-'}</strong></td>
+                  <td>{resident.fullName}</td>
+                  <td>{resident.relationshipToHead}</td>
+                  <td className="tabular">{formatBusinessDate(resident.dateOfBirth)}</td>
+                  <td>{resident.identityNumberMasked || 'Chưa cung cấp'}</td>
+                  <td><ResidencyBadge status={resident.residencyStatus} /></td>
+                </tr>;
+              })}</tbody>
+            </table>
           </div>
-
-          <table className="ledger-table">
-            <thead>
-              <tr className="border-b border-border bg-ground text-slate text-xs uppercase font-bold">
-                <th className="py-2.5 px-3">Căn hộ</th>
-                <th className="py-2.5 px-3">Họ và tên</th>
-                <th className="py-2.5 px-3">Quan hệ với chủ hộ</th>
-                <th className="py-2.5 px-3">Ngày sinh</th>
-                <th className="py-2.5 px-3">CCCD/Định danh</th>
-                <th className="py-2.5 px-3">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {filteredResidents.map((r) => {
-                const hh = households.find((h) => h.id === r.householdId);
-                return (
-                  <tr key={r.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 px-3 font-mono font-bold text-teal-brand">
-                      {hh?.apartmentCode || '-'}
-                    </td>
-                    <td className="py-2.5 px-3 font-medium text-rail">{r.fullName}</td>
-                    <td className="py-2.5 px-3 text-slate">{r.relationshipToHead}</td>
-                    <td className="py-2.5 px-3 font-mono text-xs">{formatBusinessDate(r.dateOfBirth)}</td>
-                    <td className="py-2.5 px-3 font-mono text-xs text-slate">
-                      {r.identityNumberMasked || 'Chưa cung cấp'}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate font-medium">
-                        {r.residencyStatus}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+        )}
+      </section>
 
       <OpenQuestions
         items={[

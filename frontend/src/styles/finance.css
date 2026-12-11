@@ -1,0 +1,369 @@
+/* Finance ledgers, campaign panels and reporting */
+.finance-panel-heading {
+  padding: 16px 19px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.finance-panel-text {
+  margin: 0;
+}
+
+.finance-table-note {
+  margin: 0;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.finance-page :is(.box-toolbar, .finance-report-controls) :is(.input, .select),
+.finance-page .btn {
+  max-width: 100%;
+}
+
+.finance-page .box-toolbar .topbar-meta,
+.finance-page .btn {
+  white-space: normal;
+}
+
+.finance-page .link-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.finance-page .ledger-table :is(.align-right, .tabular),
+.finance-page :is(dd, .station-figure, .dialog-consequence) {
+  overflow-wrap: anywhere;
+}
+
+.finance-search .inline-field {
+  flex: 1 1 180px;
+}
+
+.finance-package-toolbar .filter-row {
+  flex: 0 1 auto;
+}
+
+.s08-actions,
+.s08-title-row,
+.s09-actions,
+.s09-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.s08-title-row .box-title {
+  margin: 0;
+}
+
+.s08-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.s08-fieldset textarea {
+  resize: vertical;
+}
+
+.s08-period-detail .s08-actions,
+.s08-section form .s08-actions {
+  margin-top: 16px;
+}
+
+.s08-description {
+  margin: 4px 0 12px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.s08-billing-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0 20px;
+}
+
+.s08-billing-items > article {
+  min-width: 0;
+  padding-block: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.s08-billing-lines {
+  margin: 8px 0 0;
+}
+
+.s08-billing-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 3px;
+}
+
+.s08-billing-lines dd {
+  min-width: 0;
+  margin: 0;
+  text-align: right;
+}
+
+.s08-billing-lines > div:last-child {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.s08-revision-field {
+  width: min(100%, 260px);
+}
+
+.s08-campaign,
+.s08-section {
+  padding: 16px 19px;
+}
+
+.s08-campaign + .s08-campaign,
+.s08-section + .s08-section,
+.s08-ledger {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.s08-campaign .field-hint,
+.s08-section .field-hint,
+.s08-details .box-toolbar .field-hint,
+.s08-campaign-name .field-hint,
+.s08-campaign-name ~ td .field-hint {
+  margin: 0;
+}
+
+.s08-campaign .box-title {
+  margin: 4px 0;
+}
+
+.ledger-table .s08-campaign-name {
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.s08-actions > .field-hint {
+  flex: 1 1 210px;
+}
+
+.s08-donor-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: end;
+  margin-block: 12px;
+}
+
+.s08-donor-search .field-hint {
+  grid-column: 1 / -1;
+}
+
+.s08-pager {
+  gap: 8px;
+}
+
+.s09-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+}
+
+.s09-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.s09-detail:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.s09-detail > .surface-box {
+  margin-bottom: 0;
+}
+
+.s09-allocations {
+  grid-column: 1 / -1;
+}
+
+.s09-balance-body,
+.s09-pending {
+  display: grid;
+  gap: 12px;
+}
+
+.s09-pending {
+  justify-items: start;
+}
+
+.s09-balance-body > *,
+.s09-pending > *,
+.s09-receipts {
+  margin: 0;
+}
+
+.s09-due dt,
+.s09-totals dt,
+.s09-preview dt {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.s09-due dd,
+.s09-totals dd,
+.s09-preview dd {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.s09-totals,
+.s09-preview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 17px;
+  margin: 0;
+  padding-block: 14px;
+  border-block: 1px solid var(--border-subtle);
+}
+
+.s09-balance .s09-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.s09-receipts {
+  list-style: none;
+  padding: 0;
+}
+
+.s09-receipts > li + li {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.s09-receipts p {
+  margin-block: 4px;
+}
+
+.s09-receipts .s09-actions:not(:empty) {
+  margin-top: 10px;
+}
+
+.s09-heading-row {
+  justify-content: space-between;
+}
+
+.s09-heading-row > strong {
+  min-width: 0;
+  font-size: var(--text-md);
+}
+
+.finance-report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px 24px;
+}
+
+.finance-report-row + .finance-report-row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.finance-report-description {
+  margin-top: 4px;
+}
+
+.finance-report-controls {
+  min-width: 0;
+}
+
+.finance-report-controls .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 122px), 1fr));
+}
+
+.finance-report-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.finance-report-rate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-block: 14px;
+}
+
+.finance-report-rate progress {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--border-subtle);
+  color: var(--accent-primary);
+}
+
+.finance-report-rate progress::-webkit-progress-bar {
+  border-radius: 2px;
+  background: var(--border-subtle);
+}
+
+.finance-report-rate progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--accent-primary);
+}
+
+.finance-report-rate progress::-moz-progress-bar {
+  border-radius: 2px;
+  background: var(--accent-primary);
+}
+
+.finance-report-totals {
+  padding-block: 12px 0;
+  border-bottom: 0;
+}
+
+.resident-shell .finance-page .btn {
+  min-height: 44px;
+}
+
+@container (max-width: 720px) {
+  .finance-report-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .finance-report-actions {
+    justify-content: flex-start;
+  }
+
+  .s09-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .finance-panel-heading,
+  .s08-campaign,
+  .s08-section {
+    padding: 14px;
+  }
+
+  .s09-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 390px) {
+  .s09-filters,
+  .s09-totals,
+  .s09-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

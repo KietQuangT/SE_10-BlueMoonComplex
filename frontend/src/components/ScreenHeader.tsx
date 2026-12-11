@@ -17,7 +17,7 @@ interface ScreenHeaderProps {
 export function ScreenHeader({
   screenCode,
   title,
-  description: _description,
+  description,
   contract,
   tierLabel,
   actions,
@@ -37,8 +37,9 @@ export function ScreenHeader({
               </>
             ) : null}
           </div>
+          {description ? <p className="screen-desc">{description}</p> : null}
         </div>
-        {actions ? <div className="filter-row">{actions}</div> : null}
+        {actions ? <div className="screen-actions">{actions}</div> : null}
       </header>
       {SHOW_DEV_TOOLS && contract !== 'api-live' && showMockNote ? (
         <p className="mock-note">
