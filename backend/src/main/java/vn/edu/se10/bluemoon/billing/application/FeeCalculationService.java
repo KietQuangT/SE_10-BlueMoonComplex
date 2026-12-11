@@ -41,6 +41,7 @@ public class FeeCalculationService {
         List<FeePreviewResponse.Line> lines = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         for (FeeType type : types.findByCalculationMethodIn(List.of(CalculationMethod.AREA, CalculationMethod.PER_HOUSEHOLD), Sort.by("id"))) {
+            if (type.isCustom()) continue;
             FeeRate rate = rates.findFirstByFeeTypeIdAndEffectiveFromLessThanEqualOrderByEffectiveFromDesc(type.getId(), month.atDay(1))
                     .orElseThrow(() -> new ConflictException("FEE_RATE_UNAVAILABLE"));
             BigDecimal lineArea = type.getCalculationMethod() == CalculationMethod.AREA ? area : null;

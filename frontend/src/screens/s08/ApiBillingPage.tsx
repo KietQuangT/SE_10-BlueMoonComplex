@@ -1,101 +1,284 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPeriod, listBillingPeriods, periodAction, updatePeriod, type Page, type Period } from '../../api/billing';
+import { getPeriodDetail, listCharges, type Charge } from '../../api/charges';
 import { ApiHttpError } from '../../api/client';
-import { createPeriod, listBillingPeriods, periodAction, periodPreview, periodInvoices, periodSubmission, updatePeriod, type Invoice, type Page, type Period, type Submission } from '../../api/billing';
 import { StatusBadge } from '../../components/Badge';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { Pager } from './Pager';
+import { FormDialog } from '../../components/FormDialog';
+import { Icon, type IconName } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { formatBusinessDate, formatVndDecimal } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
+import { feeLines, feesFromBills, feeTotal, loadBills, METHOD_LABEL, monthLabel, serviceOf, STATUS_LABEL, unitText, type Bills, type Fee } from './billingData';
+import { SERVICE_LABEL } from './FeeImportPanel';
+import { FeeWorkspace } from './FeeWorkspace';
+import { InvoicePreview } from './InvoicePreview';
+import { Pager } from './Pager';
 
-const status: Record<string, string> = { DRAFT: 'Nháp', PENDING_APPROVAL: 'Chờ duyệt', ISSUED: 'Đã phát hành', CANCELLED: 'Đã hủy' };
 const actions: Record<string, string> = { SUBMIT: 'Trình duyệt', WITHDRAW: 'Rút trình', RETURN: 'Trả lại', ISSUE: 'Phát hành', CANCEL: 'Hủy kỳ' };
+const FOOTER: Record<string, string> = { DRAFT: 'Kiểm tra trước khi trình', PENDING_APPROVAL: 'Chờ ban quản trị phê duyệt', ISSUED: 'Đã phát hành', CANCELLED: 'Kỳ thu đã hủy' };
 function thisMonth() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date()); }
-let savedDraft: { username: string; period: string; dueDate: string; selected: Period | null; reason: string; action: string } | null = null;
+const tone = (status: string) => (status === 'ISSUED' ? 'paid' : status === 'PENDING_APPROVAL' ? 'pending' : 'neutral');
+const feeIcon = (fee: Fee): IconName =>
+  fee.code === 'ELECTRICITY_FEE' ? 'zap' : fee.code === 'WATER_FEE' ? 'drop' : fee.code === 'INTERNET_FEE' ? 'wifi'
+    : fee.method === 'PER_VEHICLE' ? 'car' : fee.code.includes('MANAGEMENT') ? 'building' : /WASTE|GARBAGE/.test(fee.code) ? 'trash' : 'coins';
+
+let savedDraft: { username: string; period: string; dueDate: string; selected: Period | null; reason: string; action: string; dialog: 'create' | 'due' | null } | null = null;
+
 export function ApiBillingPage() {
   const { user, handleCallFailure } = useAppState();
+  const saved = savedDraft && savedDraft.username === user?.username ? savedDraft : null;
   const [data, setData] = useState<Page<Period> | null>(null);
-  const [page, setPage] = useState(0); const [generation, setGeneration] = useState(0);
-  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState<Period | null>(() => savedDraft && savedDraft.username === user?.username ? savedDraft.selected : null); const [preview, setPreview] = useState<Submission | null>(null); const [previewPage, setPreviewPage] = useState(0); const [invoices, setInvoices] = useState<Page<Invoice> | null>(null); const [history, setHistory] = useState(false); const [revision, setRevision] = useState(1);
-  const [period, setPeriod] = useState(() => savedDraft && savedDraft.username === user?.username ? savedDraft.period : thisMonth());
-  const [dueDate, setDueDate] = useState(() => savedDraft && savedDraft.username === user?.username ? savedDraft.dueDate : '');
-  const [action, setAction] = useState(() => savedDraft && savedDraft.username === user?.username ? savedDraft.action : ''); const [reason, setReason] = useState(() => savedDraft && savedDraft.username === user?.username ? savedDraft.reason : '');
+  const [page, setPage] = useState(0);
+  const [generation, setGeneration] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [selected, setSelected] = useState<Period | null>(() => saved?.selected ?? null);
+  const [view, setView] = useState<'period' | 'fee' | 'preview'>('period');
+  const [feeCode, setFeeCode] = useState('');
+  const [revision, setRevision] = useState<number | null>(null);
+  const [charges, setCharges] = useState<Charge[] | null>(null);
+  const [bills, setBills] = useState<Bills | null>(null);
+  const [period, setPeriod] = useState(() => saved?.period ?? thisMonth());
+  const [dueDate, setDueDate] = useState(() => saved?.dueDate ?? '');
+  const [dialog, setDialog] = useState<'create' | 'due' | null>(() => saved?.dialog ?? null);
+  const [action, setAction] = useState(() => saved?.action ?? '');
+  const [reason, setReason] = useState(() => saved?.reason ?? '');
+  const top = useRef<HTMLDivElement>(null);
   const failureRef = useRef<(error: unknown) => void>(() => {});
   failureRef.current = failure;
-  useEffect(() => { let live = true; setLoading(true); setError(''); listBillingPeriods(page).then((v) => { if (live) setData(v); }).catch((e: unknown) => { if (live) failureRef.current(e); }).finally(() => { if (live) setLoading(false); }); return () => { live = false; }; }, [page, generation]);
-  useEffect(() => { if (!selected) { setPreview(null); setInvoices(null); return; } let live = true; setPreview(null); setInvoices(null); if (['ISSUED', 'CANCELLED'].includes(selected.status) && !history) { periodInvoices(selected.id, previewPage).then((v) => { if (live) setInvoices(v); }).catch((e: unknown) => { if (live) failureRef.current(e); }); return () => { live = false; }; } const request = history ? periodSubmission(selected.id, revision, previewPage) : periodPreview(selected.id, previewPage); request.then((v) => { if (live) setPreview(v); }).catch((e: unknown) => { if (live) { setPreview(null); failureRef.current(e); } }); return () => { live = false; }; }, [selected, previewPage, history, revision, generation]);
-  function failure(e: unknown) { if (e instanceof ApiHttpError && e.problem.code === 'STALE_VERSION') { setSelected(null); setHistory(false); } if (e instanceof ApiHttpError && e.problem.status === 401 && user) savedDraft = { username: user.username, period, dueDate, selected, reason, action: ['RETURN', 'CANCEL'].includes(action) ? action : '' }; if (e instanceof ApiHttpError && e.problem.code === 'BILLING_INPUT_CHANGED') { handleCallFailure(e); setSelected(null); setError('Dữ liệu tính phí đã thay đổi. Kế toán cần rút và trình lại kỳ thu.'); } else setError(handleCallFailure(e)); }
-  async function save(e: React.FormEvent<HTMLFormElement>) { e.preventDefault(); if (busy) return; if (!dueDate || !e.currentTarget.checkValidity()) { setError('Ngày hạn nộp chưa hợp lệ. Kiểm tra rồi thử lại.'); return; } setBusy(true); setError(''); try { if (selected && selected.allowedActions.includes('UPDATE')) await updatePeriod(selected.id, dueDate, selected.version); else await createPeriod(period, dueDate); savedDraft = null; setSelected(null); setGeneration((n) => n + 1); } catch (err) { failure(err); } finally { setBusy(false); } }
-  async function execute() { if (!selected || busy) return; if (['RETURN', 'CANCEL'].includes(action) && !reason.trim()) { setError('Nhập lý do trước khi xác nhận.'); return; } setBusy(true); setError(''); try { const body = action === 'ISSUE' ? { version: selected.version, revision: selected.latestRevision } : ['RETURN', 'CANCEL'].includes(action) ? { version: selected.version, reason: reason.trim() } : { version: selected.version }; await periodAction(selected.id, action.toLowerCase(), body); savedDraft = null; setAction(''); setReason(''); setSelected(null); setGeneration((n) => n + 1); } catch (e) { failure(e); setAction(''); } finally { setBusy(false); } }
-  return <div className="wayfinding-page finance-page"><ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
-    actions={user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE'))
-      ? <a className="btn btn-primary" href="#billing-draft">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</a> : undefined} />
-    {error && data && <div role="alert" className="notice-box notice-warning">{error} <button type="button" className="btn btn-secondary" onClick={() => setGeneration((n) => n + 1)}>Tải lại</button></div>}
-    {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
-      ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
-      : <section className="surface-box" aria-labelledby="period-list-title">
-        <h2 id="period-list-title" className="box-title finance-panel-heading">Danh sách kỳ thu</h2>
-        <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="period-list-title">
-          <table className="ledger-table">
-            <thead><tr><th scope="col">Kỳ thu</th><th scope="col">Hạn nộp</th><th scope="col" className="align-right">Số hộ</th><th scope="col" className="align-right">Tổng tiền</th><th scope="col">Trạng thái</th></tr></thead>
-            <tbody>{data.content.map((p) => <tr key={p.id} className={selected?.id === p.id ? 'selected-row' : undefined}>
-              <td><button type="button" className="link-btn tabular" disabled={busy} aria-expanded={selected?.id === p.id} onClick={() => {
-                setPreview(null); setHistory(false); setRevision(p.latestRevision || 1); setSelected(p); setDueDate(p.dueDate); setPeriod(p.period); setPreviewPage(0); setError('');
-              }}>{p.period}</button></td>
-              <td className="tabular">{formatBusinessDate(p.dueDate)}</td>
-              <td className="align-right tabular">{p.householdCount ?? '—'}</td>
-              <td className="align-right tabular">{p.total == null ? '—' : formatVndDecimal(p.total)}</td>
-              <td><div className="badge-stack"><StatusBadge label={status[p.status] ?? p.status} tone={p.status === 'ISSUED' ? 'paid' : p.status === 'PENDING_APPROVAL' ? 'pending' : 'neutral'} />{p.expired && <span className="field-hint">Đã hết tháng · Chỉ xem</span>}</div></td>
-            </tr>)}</tbody>
-          </table>
+
+  useEffect(() => {
+    let live = true;
+    setLoading(true); setError('');
+    listBillingPeriods(page).then((v) => { if (live) setData(v); }).catch((e: unknown) => { if (live) failureRef.current(e); }).finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [page, generation]);
+
+  useEffect(() => {
+    if (!selected) return;
+    let live = true;
+    loadBills(selected, revision).then((v) => { if (live) setBills(v); }).catch((e: unknown) => { if (live) { setBills(null); failureRef.current(e); } });
+    return () => { live = false; };
+  }, [selected, revision, generation]);
+
+  // /charges chỉ mở cho kỳ nháp và chờ duyệt (409 ở trạng thái khác).
+  useEffect(() => {
+    if (!selected || !['DRAFT', 'PENDING_APPROVAL'].includes(selected.status)) return;
+    let live = true;
+    listCharges(selected.id).then((v) => { if (live) setCharges(v); }).catch((e: unknown) => { if (live) failureRef.current(e); });
+    return () => { live = false; };
+  }, [selected?.id, selected?.status, generation]);
+
+  useEffect(() => { top.current?.scrollIntoView?.({ block: 'start' }); }, [view, selected?.id]);
+
+  function failure(e: unknown) {
+    if (e instanceof ApiHttpError && e.problem.code === 'STALE_VERSION') setSelected(null);
+    if (e instanceof ApiHttpError && e.problem.status === 401 && user) savedDraft = { username: user.username, period, dueDate, selected, reason, dialog, action: ['RETURN', 'CANCEL'].includes(action) ? action : '' };
+    if (e instanceof ApiHttpError && e.problem.code === 'BILLING_INPUT_CHANGED') {
+      handleCallFailure(e);
+      setSelected(null);
+      setError('Dữ liệu tính phí đã thay đổi. Kế toán cần rút và trình lại kỳ thu.');
+    } else setError(handleCallFailure(e));
+  }
+
+  function open(p: Period) {
+    setSelected(p); setView('period'); setFeeCode(''); setRevision(null); setCharges(null); setBills(null);
+    setDueDate(p.dueDate); setPeriod(p.period); setError(''); setNotice('');
+  }
+  const close = () => { savedDraft = null; setSelected(null); setError(''); };
+
+  // Ghi danh sách hộ hoặc import làm tăng version kỳ: đọc lại kỳ để nút Trình dùng version mới.
+  function reload(id: number) {
+    getPeriodDetail(id).then((v) => { setSelected(v); setGeneration((n) => n + 1); }).catch((e: unknown) => { failureRef.current(e); setGeneration((n) => n + 1); });
+  }
+
+  async function save(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy) return;
+    if (!dueDate || !e.currentTarget.checkValidity()) { setError('Ngày hạn nộp chưa hợp lệ. Kiểm tra rồi thử lại.'); return; }
+    setBusy(true); setError('');
+    try {
+      const result = dialog === 'due' && selected ? await updatePeriod(selected.id, dueDate, selected.version) : await createPeriod(period, dueDate);
+      savedDraft = null;
+      setDialog(null);
+      if (dialog === 'due') setSelected(result); else open(result);
+      setGeneration((n) => n + 1);
+    } catch (err) { failure(err); } finally { setBusy(false); }
+  }
+
+  async function execute() {
+    if (!selected || busy) return;
+    if (['RETURN', 'CANCEL'].includes(action) && !reason.trim()) { setError('Nhập lý do trước khi xác nhận.'); return; }
+    setBusy(true); setError('');
+    try {
+      const body = action === 'ISSUE' ? { version: selected.version, revision: selected.latestRevision } : ['RETURN', 'CANCEL'].includes(action) ? { version: selected.version, reason: reason.trim() } : { version: selected.version };
+      await periodAction(selected.id, action.toLowerCase(), body);
+      savedDraft = null;
+      setNotice(`Đã ${actions[action].toLowerCase()} kỳ ${monthLabel(selected.period)}.`);
+      setAction(''); setReason(''); setSelected(null); setGeneration((n) => n + 1);
+    } catch (e) { failure(e); setAction(''); } finally { setBusy(false); }
+  }
+
+  const accountant = user?.role === 'ACCOUNTANT';
+  const snapshot = selected && selected.status !== 'DRAFT';
+  const live: Fee[] | null = charges && selected && ['DRAFT', 'PENDING_APPROVAL'].includes(selected.status)
+    ? charges.map((c) => ({ ...c, method: c.calculationMethod })) : null;
+  const billed = bills ? feesFromBills(bills) : [];
+  // Kỳ chờ duyệt phải khớp bản trình: bỏ khoản không có trong đó, giữ khoản import để kế toán còn nhập lại.
+  const fees: Fee[] = !live ? billed : !snapshot || !bills ? live : [
+    ...live.filter((f) => serviceOf(f.code) || billed.some((b) => b.code === f.code) || bills.exclusions.some((x) => x.feeTypeCode === f.code)),
+    ...billed.filter((b) => !live.some((f) => f.code === b.code)),
+  ];
+  const fee = fees.find((f) => f.code === feeCode);
+  const missing = bills?.missing ?? [];
+  const missingText = missing.map((m) => SERVICE_LABEL[m.service as keyof typeof SERVICE_LABEL] ?? m.service).join(', ');
+
+  const cards = fees.map((f) => {
+    const service = serviceOf(f.code);
+    const lacking = service ? missing.find((m) => m.service === service)?.householdCodes.length ?? 0 : 0;
+    const status = service && f.importMode === 'NOT_COLLECTED' ? { text: 'Không thu kỳ này', tone: '' }
+      : lacking ? { text: `${lacking} hộ chưa nhập`, tone: 'warn' }
+      : service && !snapshot && f.importMode !== 'IMPORTED' ? { text: 'Chưa nhập', tone: 'warn' }
+      : { text: 'Đã chuẩn bị', tone: 'good' };
+    const excluded = bills ? bills.exclusions.filter((x) => x.feeTypeCode === f.code).length : f.excludedCount;
+    return { fee: f, status, excluded, lines: bills ? feeLines(bills, f.code) : [] };
+  });
+  const ready = cards.filter((c) => c.status.tone !== 'warn').length;
+
+  const offered = selected ? Object.entries(actions).filter(([key]) => selected.allowedActions.includes(key)
+    && (key !== 'SUBMIT' || (revision === null && bills?.revision === null && bills.version === selected.version))
+    && (key !== 'ISSUE' || (!!bills && bills.revision === selected.latestRevision && bills.version === selected.version))) : [];
+
+  const banners = <>
+    {notice && <p className="banner banner-success" role="status">{notice}</p>}
+    {error && !action && !dialog && (data || selected) && <div role="alert" className="notice-box notice-warning">{error}{view !== 'fee' && <> <button type="button" className="btn btn-secondary" onClick={() => setGeneration((n) => n + 1)}>Tải lại</button></>}</div>}
+  </>;
+  const reasons = selected && <>
+    {selected.returnReason && <p className="notice-box notice-warning">Lý do trả lại: {selected.returnReason}</p>}
+    {selected.cancelReason && <p className="notice-box notice-warning">Lý do hủy: {selected.cancelReason}</p>}
+    {missing.length > 0 && selected.allowedActions.includes('SUBMIT') && <p className="notice-box notice-warning">Còn thiếu dữ liệu import: {missingText}.</p>}
+  </>;
+
+  return <div ref={top} className="wayfinding-page finance-page bill-page">
+    {!selected && <>
+      <ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
+        actions={accountant ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(thisMonth()); setDueDate(''); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
+      {banners}
+      {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
+        ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
+        : <section className="bill-panel" aria-labelledby="period-list-title">
+          <div className="bill-panelhead"><div><h2 id="period-list-title">Danh sách kỳ thu</h2><small>Chọn một kỳ để chuẩn bị các khoản phí.</small></div><span className="bill-status">{data.totalElements} kỳ</span></div>
+          <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="period-list-title">
+            <table className="ledger-table">
+              <thead><tr><th scope="col">Kỳ thu</th><th scope="col">Hạn nộp</th><th scope="col" className="align-right">Số hộ</th><th scope="col" className="align-right">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col"><span className="sr-only">Mở</span></th></tr></thead>
+              <tbody>{data.content.map((p) => <tr key={p.id}>
+                <td data-label="Kỳ thu"><strong>Tháng {monthLabel(p.period)}</strong></td>
+                <td data-label="Hạn nộp" className="tabular">{formatBusinessDate(p.dueDate)}</td>
+                <td data-label="Số hộ" className="align-right tabular">{p.householdCount ?? '—'}</td>
+                <td data-label="Tổng tiền" className="align-right tabular">{p.total == null ? '—' : formatVndDecimal(p.total)}</td>
+                <td data-label="Trạng thái"><div className="badge-stack"><StatusBadge label={STATUS_LABEL[p.status] ?? p.status} tone={tone(p.status)} />{p.expired && <span className="field-hint">Đã hết tháng · Chỉ xem</span>}</div></td>
+                <td><button type="button" className="btn btn-secondary btn-sm" disabled={busy} aria-label={`Mở kỳ thu ${monthLabel(p.period)}`} onClick={() => open(p)}>Mở kỳ thu <Icon name="chevron" size={14} /></button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang kỳ thu" disabled={busy} />
+        </section>}
+    </>}
+
+    {selected && view === 'fee' && fee && <>
+      {banners}
+      <FeeWorkspace key={`${selected.id}-${fee.code}`} period={selected} fee={fee} bills={bills} generation={generation} busy={busy} onBusy={setBusy}
+        editable={accountant && selected.status === 'DRAFT' && selected.allowedActions.includes('SUBMIT')}
+        canImport={accountant && selected.allowedActions.some((a) => a === 'SUBMIT' || a === 'WITHDRAW')}
+        onBack={() => setView('period')} onSaved={(message) => { setNotice(message); setView('period'); reload(selected.id); }}
+        onChanged={() => reload(selected.id)} onAuthError={failure} />
+    </>}
+
+    {selected && (view === 'period' || (view === 'fee' && !fee)) && <section className="bill-view" aria-label={`Kỳ ${monthLabel(selected.period)}`}>
+      <header className="bill-heading">
+        <div>
+          <button type="button" className="bill-back" disabled={busy} onClick={close}><Icon name="arrow-left" size={15} /> Danh sách kỳ thu</button>
+          <h1>Kỳ thu tháng {monthLabel(selected.period)}</h1>
+          <p>Hạn nộp {formatBusinessDate(selected.dueDate)}{bills ? ` · ${bills.householdCount} hộ gia đình` : ''} · <StatusBadge label={STATUS_LABEL[selected.status] ?? selected.status} tone={tone(selected.status)} />{selected.expired ? ' · Kỳ cũ chỉ tra cứu, không thể thay đổi.' : ''}</p>
         </div>
-        <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang kỳ thu" disabled={busy} />
-      </section>}
-    {user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE')) && (
-      <form id="billing-draft" tabIndex={-1} className="surface-box surface-box-pad stack-form" onSubmit={save}>
-        <h2 className="box-title">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</h2>
-        <p className="field-hint">Kỳ thu gồm toàn bộ hộ đang hoạt động, với phí quản lý và phí rác. Kế toán trình, Ban quản trị duyệt phát hành.</p>
-        <fieldset className="form-grid s08-fieldset" disabled={busy}>
-          <legend className="sr-only">Thông tin kỳ thu</legend>
-          <label className="form-field">Tháng thu<input className="input" type="month" value={period} disabled={!!selected} onChange={(e) => setPeriod(e.target.value)} required /></label>
-          <label className="form-field">Hạn nộp<input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></label>
-        </fieldset>
-        <div className="s08-actions"><button className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : selected ? 'Lưu hạn nộp' : 'Tạo kỳ thu'}</button></div>
-      </form>
-    )}
-    {selected && <section className="surface-box surface-box-pad s08-period-detail" aria-labelledby="period-detail-title">
-      <div className="s08-title-row"><h2 id="period-detail-title" className="box-title">Kỳ {selected.period}</h2><StatusBadge label={status[selected.status]} tone={selected.status === 'ISSUED' ? 'paid' : 'neutral'} /></div>
-      <p className="s08-description">Hạn nộp {formatBusinessDate(selected.dueDate)}{selected.expired ? '. Kỳ cũ chỉ tra cứu, không thể thay đổi.' : ''}</p>
-      {selected.returnReason && <p className="notice-box notice-warning">Lý do trả lại: {selected.returnReason}</p>}
-      {selected.cancelReason && <p className="notice-box notice-warning">Lý do hủy: {selected.cancelReason}</p>}
-      {selected.latestRevision > 0 && <div className="s08-actions">
-        {!history ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setHistory(true); setRevision(selected.latestRevision); setPreviewPage(0); }}>Xem bản trình</button>
-          : <><label className="form-field s08-revision-field">Bản trình<select className="select" disabled={busy} value={revision} onChange={(e) => { setRevision(Number(e.target.value)); setPreviewPage(0); }}>{Array.from({ length: selected.latestRevision }, (_, i) => <option key={i + 1} value={i + 1}>Bản trình số {i + 1}</option>)}</select></label>
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setHistory(false); setPreviewPage(0); }}>{['ISSUED', 'CANCELLED'].includes(selected.status) ? 'Xem hóa đơn' : 'Xem hiện tại'}</button></>}
-      </div>}
-      {preview && <>
-        <p className="notice-box notice-info">{preview.householdCount} hộ · {formatVndDecimal(preview.total)}{preview.revision ? ` · Bản trình số ${preview.revision}` : ' · Xem trước theo dữ liệu hiện tại'}</p>
-        <div className="s08-billing-items">{preview.households.content.map((h) => <article key={h.householdId}>
-          <h3 className="box-title">{h.householdCode} · {h.apartmentCode}</h3>
-          <p className="field-hint">Diện tích {h.areaM2} m²</p>
-          <dl className="s08-billing-lines">{h.lines.map((line) => <div key={line.feeTypeCode}><dt>{line.feeTypeName}</dt><dd className="tabular">{formatVndDecimal(line.amount)}</dd></div>)}<div><dt><strong>Tổng</strong></dt><dd className="tabular"><strong>{formatVndDecimal(h.total)}</strong></dd></div></dl>
-        </article>)}</div>
-        <Pager page={previewPage} totalPages={preview.households.totalPages} onPageChange={setPreviewPage} label="Phân trang hộ trong bản trình" disabled={busy} />
-      </>}
-      {invoices && <>
-        <h3 className="box-title">Hóa đơn</h3>
-        <div className="s08-billing-items">{invoices.content.map((invoice) => <article key={invoice.id}>
-          <h4 className="box-title">{invoice.householdCode} · {invoice.apartmentCode}</h4>
-          <StatusBadge label={invoice.status === 'CANCELLED' ? 'Đã hủy' : 'Đã phát hành'} tone={invoice.status === 'CANCELLED' ? 'neutral' : 'paid'} />
-          <dl className="s08-billing-lines">{invoice.lines.map((line) => <div key={line.feeTypeCode}><dt>{line.feeTypeName}</dt><dd className="tabular">{formatVndDecimal(line.amount)}</dd></div>)}<div><dt><strong>Tổng</strong></dt><dd className="tabular"><strong>{formatVndDecimal(invoice.total)}</strong></dd></div></dl>
-        </article>)}</div>
-        <Pager page={previewPage} totalPages={invoices.totalPages} onPageChange={setPreviewPage} label="Phân trang hóa đơn" disabled={busy} />
-      </>}
-      {!preview && !invoices && !error && <p className="s08-description" role="status">Đang tải chi tiết kỳ thu…</p>}
-      <div className="s08-actions">{Object.entries(actions).filter(([key]) => selected.allowedActions.includes(key) && (key !== 'SUBMIT' || (!history && preview?.revision === null && preview.version === selected.version)) && (key !== 'ISSUE' || (preview && preview.revision === selected.latestRevision && preview.version === selected.version))).map(([key, label]) => <button className={key === 'ISSUE' || key === 'SUBMIT' ? 'btn btn-primary' : 'btn btn-secondary'} type="button" disabled={busy} key={key} onClick={() => { setReason(''); setError(''); setAction(key); }}>{label}</button>)}<button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { savedDraft = null; setSelected(null); }}>Đóng chi tiết</button></div>
+        {accountant && selected.allowedActions.includes('UPDATE') && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setError(''); setDueDate(selected.dueDate); setDialog('due'); }}>Sửa hạn nộp</button>}
+      </header>
+      {banners}
+      {reasons}
+      <div className="bill-summary">
+        <div><small>{selected.status === 'ISSUED' || selected.status === 'CANCELLED' ? 'Tổng tiền' : 'Tổng tiền dự kiến'}</small><strong>{bills ? formatVndDecimal(bills.total) : '—'}</strong></div>
+        <div><small>Khoản phí đã chuẩn bị</small><strong>{cards.length ? `${ready} / ${cards.length}` : '—'}</strong></div>
+        <div><small>Hộ trong kỳ</small><strong>{bills ? bills.householdCount : '—'}</strong></div>
+        <div><small>Lượt miễn phí</small><strong>{bills ? bills.exclusions.length : '—'}</strong><span>Theo từng khoản phí</span></div>
+      </div>
+      <div className="bill-sectionhead">
+        <div><h2>Các khoản phí của kỳ</h2><p>Chọn một khoản phí để xem{accountant && selected.status === 'DRAFT' ? ' và chỉnh sửa' : ''} danh sách hộ.</p></div>
+        <span className="bill-status">{cards.length} khoản</span>
+      </div>
+      {cards.length === 0 ? <p className="bill-empty" role="status">{error ? 'Chưa tải được các khoản phí.' : bills ? 'Chưa có khoản phí.' : 'Đang tải các khoản phí…'}</p>
+        : <div className="bill-feegrid">{cards.map(({ fee: f, status, excluded, lines }) => <button key={f.code} type="button" className="bill-fee" disabled={busy} aria-label={`${f.name}: ${status.text}${bills ? `, ${formatVndDecimal(feeTotal(bills, f.code))}, ${lines.length} hộ` : ''}${excluded ? `, miễn ${excluded}` : ''}`} onClick={() => { setNotice(''); setFeeCode(f.code); setView('fee'); }}>
+          <span className="bill-feetop">
+            <span className="bill-feeicon"><Icon name={feeIcon(f)} size={17} /></span>
+            <span><span className="bill-feename">{f.name}</span><small>{f.code.startsWith('CUSTOM_') ? 'Tự tạo' : f.excludable ? 'Tùy hộ' : 'Bắt buộc'} · {METHOD_LABEL[f.method] ?? f.method}</small></span>
+            <Icon name="chevron" size={16} />
+          </span>
+          <strong className="bill-total">{bills ? formatVndDecimal(feeTotal(bills, f.code)) : '—'}</strong>
+          <small>{unitText(f.method, lines[0]?.unitPrice)}</small>
+          <span className="bill-feefooter"><span className={`bill-status ${status.tone}`}>{status.text}</span><small>{bills ? `${lines.length} hộ` : ''}{excluded ? ` · miễn ${excluded}` : ''}</small></span>
+        </button>)}</div>}
+      <div className="bill-footer">
+        <div role="status"><strong>{missing.length ? 'Còn khoản phí chưa hoàn tất' : 'Đã chuẩn bị đủ dữ liệu'}</strong><small>{FOOTER[selected.status]}</small></div>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setNotice(''); setView('preview'); }}>Xem bản trình <Icon name="chevron" size={15} /></button>
+      </div>
     </section>}
-    <ConfirmDialog open={!!action} title={`${actions[action] ?? ''} kỳ ${selected?.period ?? ''}`} consequence={`${(action === 'SUBMIT' ? preview?.householdCount : selected?.householdCount) ?? 0} hộ, tổng ${formatVndDecimal((action === 'SUBMIT' ? preview?.total : selected?.total) ?? '0')}, bản trình số ${selected?.latestRevision ?? 0}.`} confirmLabel={actions[action] ?? 'Xác nhận'} busy={busy} onConfirm={() => void execute()} onCancel={() => { savedDraft = null; setAction(''); }}>{error && <p role="alert">{error}</p>}{['RETURN', 'CANCEL'].includes(action) && <label className="form-field">Lý do <textarea className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}</ConfirmDialog>
+
+    {selected && view === 'preview' && <section className="bill-view" aria-label={`Bản trình kỳ ${monthLabel(selected.period)}`}>
+      <header className="bill-heading">
+        <div>
+          <button type="button" className="bill-back" disabled={busy} onClick={() => { if (revision !== null) { setRevision(null); setBills(null); } setView('period'); }}><Icon name="arrow-left" size={15} /> Các khoản phí của kỳ</button>
+          <h1>Bản trình kỳ thu</h1>
+          <p><span>Kỳ thu tháng {monthLabel(selected.period)}{bills ? bills.revision ? ` · Bản trình số ${bills.revision}` : selected.status === 'DRAFT' ? ' · Xem trước theo dữ liệu hiện tại' : '' : ''}</span> · <StatusBadge label={STATUS_LABEL[selected.status] ?? selected.status} tone={tone(selected.status)} /></p>
+        </div>
+        {selected.latestRevision > 0 && <label className="form-field s08-revision-field">Bản trình<select className="select" disabled={busy} value={revision ?? ''} onChange={(e) => { setError(''); setBills(null); setRevision(e.target.value ? Number(e.target.value) : null); }}>
+            <option value="">{selected.status === 'ISSUED' || selected.status === 'CANCELLED' ? 'Hóa đơn' : 'Hiện tại'}</option>
+            {Array.from({ length: selected.latestRevision }, (_, i) => <option key={i + 1} value={i + 1}>Bản trình số {i + 1}</option>)}
+          </select></label>}
+      </header>
+      {banners}
+      {reasons}
+      {!bills ? <p className="bill-empty" role="status">{error ? 'Chưa tải được bản trình.' : 'Đang tải chi tiết kỳ thu…'}</p> : <>
+        <div className="bill-summary">
+          <div><small>Tổng tiền</small><strong>{formatVndDecimal(bills.total)}</strong></div>
+          <div><small>Hộ gia đình</small><strong>{bills.householdCount}</strong></div>
+          <div><small>Lượt miễn phí</small><strong>{bills.exclusions.length}</strong></div>
+          <div><small>Khoản phí</small><strong>{billed.length}</strong></div>
+        </div>
+        <InvoicePreview key={`${selected.id}-${revision}`} bills={bills} subtitle={`Kỳ ${monthLabel(selected.period)}`} showExclusions={user?.role !== 'RESIDENT'}
+          issued={revision === null && (selected.status === 'ISSUED' || selected.status === 'CANCELLED')} />
+      </>}
+      <div className="bill-footer">
+        <div role="status"><strong>{FOOTER[selected.status]}</strong><small>{bills ? `${bills.householdCount} hộ · ${formatVndDecimal(bills.total)}` : ''}</small></div>
+        <div className="s08-actions">
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { if (revision !== null) { setRevision(null); setBills(null); } setView('period'); }}>Quay lại</button>
+          {offered.map(([key, label]) => <button className={key === 'ISSUE' || key === 'SUBMIT' ? 'btn btn-primary' : 'btn btn-secondary'} type="button" key={key} disabled={busy || (key === 'SUBMIT' && missing.length > 0)} onClick={() => { setReason(''); setError(''); setAction(key); }}>{(key === 'SUBMIT' || key === 'ISSUE') && <Icon name="check" size={16} />} {label}</button>)}
+        </div>
+      </div>
+    </section>}
+
+    <FormDialog open={!!dialog} title={dialog === 'due' ? 'Sửa hạn nộp' : 'Tạo kỳ thu mới'} submitLabel={dialog === 'due' ? 'Lưu hạn nộp' : 'Xác nhận tạo'} busy={busy}
+      description="Kỳ thu gồm toàn bộ hộ đang hoạt động. Kế toán trình, Ban quản trị duyệt phát hành."
+      onCancel={() => { savedDraft = null; setDialog(null); setError(''); }} onSubmit={(e) => void save(e)}>
+      <label className="form-field">Tháng thu<input className="input" type="month" value={period} disabled={dialog === 'due'} onChange={(e) => setPeriod(e.target.value)} required /></label>
+      <label className="form-field">Hạn nộp<input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></label>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </FormDialog>
+    <ConfirmDialog open={!!action} title={`${actions[action] ?? ''} kỳ ${selected ? monthLabel(selected.period) : ''}`} consequence={`${(action === 'SUBMIT' ? bills?.householdCount : selected?.householdCount) ?? 0} hộ, tổng ${formatVndDecimal((action === 'SUBMIT' ? bills?.total : selected?.total) ?? '0')}, bản trình số ${selected?.latestRevision ?? 0}.`} confirmLabel={actions[action] ?? 'Xác nhận'} busy={busy} onConfirm={() => void execute()} onCancel={() => { savedDraft = null; setAction(''); }}>
+      {error && <p role="alert">{error}</p>}
+      {['RETURN', 'CANCEL'].includes(action) && <label className="form-field">Lý do <textarea className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
+    </ConfirmDialog>
   </div>;
 }

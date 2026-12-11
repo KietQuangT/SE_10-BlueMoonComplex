@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.data.domain.PageRequest;
@@ -95,6 +96,7 @@ public class BillingPeriodService {
         var lines = snapshotLines(source);
         BigDecimal total = lines.stream().map(BillingSnapshotStore.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         var submission = snapshots.save(id, nextRevision, actor, now, lines, source.households().size(), total);
+        snapshots.saveExclusions(submission.id(), source.exclusions());
         period.markSubmitted(actor, now);
         periods.flush();
         audit.record(actor, "BILLING_PERIOD_SUBMITTED", "BillingPeriod", Long.toString(id),
@@ -111,7 +113,9 @@ public class BillingPeriodService {
         var source = lockSource(period);
         if (!source.missingImports().isEmpty()) throw new ConflictException("IMPORT_INCOMPLETE");
         long submissionId = snapshots.submissionId(id, revision);
-        if (!snapshotInputs(snapshots.inputs(submissionId)).matches(source.inputs())) {
+        // inputs() chỉ thấy khoản có dòng tiền; so thêm cặp bị bỏ để bắt loại bị ngừng hoặc lý do bị xóa sau khi trình.
+        if (!snapshotInputs(snapshots.inputs(submissionId)).matches(source.inputs())
+                || !excludedPairs(snapshots.submissionExclusions(submissionId)).equals(excludedPairs(source.exclusions()))) {
             throw new ConflictException("BILLING_INPUT_CHANGED");
         }
         var now = clock.instant();
@@ -165,13 +169,21 @@ public class BillingPeriodService {
         return reason.strip();
     }
 
+    /** excluded: khóa "householdId:code" của các cặp hộ, khoản bị bỏ. */
     private record Source(List<HouseholdLookup.BillingHousehold> households, List<BillingSnapshotStore.Rate> rates,
-                          List<BillingSnapshotStore.ImportedLine> imported, List<BillingSnapshotStore.MissingImport> missingImports, Map<String,Long> counts) {
+                          List<BillingSnapshotStore.ImportedLine> imported, List<BillingSnapshotStore.MissingImport> missingImports, Map<String,Long> counts,
+                          List<BillingSnapshotStore.Exclusion> exclusions, Set<String> excluded) {
         BillingInputs inputs() {
+            // Bản trình chỉ biết loại có dòng, nên loại không còn hộ nào phải bị bỏ ở đây.
+            var charged = snapshotLines(this).stream().map(BillingSnapshotStore.Line::code).collect(java.util.stream.Collectors.toSet());
             return new BillingInputs(households.stream().map(h -> new BillingInputs.Household(h.id(), h.areaM2())).toList(),
-                    rates.stream().filter(r -> r.method() != CalculationMethod.PER_VEHICLE || counts.keySet().stream().anyMatch(k -> k.endsWith(":" + r.code()))).map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(),
+                    rates.stream().filter(r -> charged.contains(r.code())).map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(),
                     imported.stream().collect(java.util.stream.Collectors.toMap(i -> i.householdId()+":"+i.code(), BillingSnapshotStore.ImportedLine::amount)), counts);
         }
+    }
+
+    private static Set<String> excludedPairs(List<BillingSnapshotStore.Exclusion> exclusions) {
+        return exclusions.stream().map(e -> e.householdId() + ":" + e.typeId()).collect(java.util.stream.Collectors.toSet());
     }
 
     private static BillingInputs snapshotInputs(BillingSnapshotStore.SnapshotInputs inputs) {
@@ -179,15 +191,16 @@ public class BillingPeriodService {
                 inputs.rates().stream().map(r -> new BillingInputs.Rate(r.code(), r.rateId(), r.unitPrice(), r.method())).toList(), inputs.importedAmounts(), inputs.vehicleCounts());
     }
 
-    private List<BillingSnapshotStore.Line> snapshotLines(Source source) {
+    private static List<BillingSnapshotStore.Line> snapshotLines(Source source) {
         var lines = new ArrayList<BillingSnapshotStore.Line>();
         var calculator = new FeeCalculator();
         for (var household : source.households()) {
             for (var rate : source.rates()) {
+                if (source.excluded().contains(household.id() + ":" + rate.code())) continue;
                 long count = source.counts().getOrDefault(household.id() + ":" + rate.code(), 0L);
-                if (rate.method() == CalculationMethod.PER_VEHICLE && count == 0) continue;
+                if (rate.method().counted() && count == 0) continue;
                 BigDecimal area = rate.method() == CalculationMethod.AREA ? household.areaM2() : null;
-                BigDecimal quantity = rate.method() == CalculationMethod.PER_VEHICLE ? BigDecimal.valueOf(count) : area == null ? BigDecimal.ONE : area;
+                BigDecimal quantity = rate.method().counted() ? BigDecimal.valueOf(count) : area == null ? BigDecimal.ONE : area;
                 lines.add(new BillingSnapshotStore.Line(household.id(), household.householdCode(), household.apartmentCode(),
                         area, rate.typeId(), rate.code(), rate.name(), rate.method(), quantity, rate.unitPrice(),
                         rate.rateId(), calculator.calculate(rate.method(), area, quantity, rate.unitPrice())));
@@ -209,7 +222,31 @@ public class BillingPeriodService {
         var rates = snapshots.lockRates(YearMonth.parse(period.getPeriod()).atDay(1));
         var counts = households.lockVehicleCountsForBilling();
         validateVehicleRates(counts, rates);
-        return new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active), counts);
+        return source(period.getPeriod(), active, rates, counts);
+    }
+
+    /** Chỉ đọc thường: lockSource gọi sau các khóa, khóa thêm nhân khẩu có thể deadlock với ghi cư trú. */
+    private Source source(String period, List<HouseholdLookup.BillingHousehold> active, List<BillingSnapshotStore.Rate> rates, Map<String,Long> vehicleCounts) {
+        var exclusions = snapshots.exclusions(period);
+        var excluded = exclusions.stream().map(e -> e.householdId() + ":" + e.code()).collect(java.util.stream.Collectors.toSet());
+        return new Source(active, rates, snapshots.importedLines(period), snapshots.missingImports(period, active),
+                withMemberCounts(vehicleCounts, active, rates, excluded), exclusions, excluded);
+    }
+
+    private Map<String,Long> withMemberCounts(Map<String,Long> vehicleCounts, List<HouseholdLookup.BillingHousehold> active,
+                                              List<BillingSnapshotStore.Rate> rates, Set<String> excluded) {
+        var counts = new HashMap<>(vehicleCounts);
+        var members = households.memberCountsForBilling();
+        for (var rate : rates) {
+            if (rate.method() != CalculationMethod.PER_MEMBER) continue;
+            for (var household : active) {
+                Long count = members.get(household.id());
+                String key = household.id() + ":" + rate.code();
+                // Cặp bị bỏ không được vào counts: bản trình không có nó, để lại là BILLING_INPUT_CHANGED giả.
+                if (count != null && !excluded.contains(key)) counts.put(key, count);
+            }
+        }
+        return counts;
     }
 
     private void validateVehicleRates(Map<String,Long> counts, List<BillingSnapshotStore.Rate> rates) {
@@ -256,7 +293,7 @@ public class BillingPeriodService {
         var rates = snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1));
         var counts = households.listVehicleCountsForBilling();
         validateVehicleRates(counts, rates);
-        var source = new Source(active, rates, snapshots.importedLines(period.getPeriod()), snapshots.missingImports(period.getPeriod(), active), counts);
+        var source = source(period.getPeriod(), active, rates, counts);
         var lines = snapshotLines(source);
         var items = lines.stream().map(line -> new BillingReadStore.Item(line.householdId(), line.householdCode(),
                 line.apartmentCode(), line.areaM2(), line.code(), line.name(), line.method(), line.quantity(),
@@ -264,7 +301,8 @@ public class BillingPeriodService {
         BigDecimal total = lines.stream().map(BillingSnapshotStore.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         var householdsPage = householdsPage(items, page, size);
         return new BillingSubmissionResponse(null, null, null, active.size(), total.toPlainString(), period.getVersion(), householdsPage,
-                source.missingImports().stream().map(m -> new BillingSubmissionResponse.MissingImport(m.service(), m.householdCodes())).toList());
+                source.missingImports().stream().map(m -> new BillingSubmissionResponse.MissingImport(m.service(), m.householdCodes())).toList(),
+                exclusionResponses(source.exclusions()));
     }
 
     @Transactional(readOnly = true)
@@ -296,7 +334,13 @@ public class BillingPeriodService {
         var content = householdResponses(reads.items(submission.id(), page, size));
         var households = new PageResponse<>(content, page, size, submission.count(), pages(submission.count(), size));
         return new BillingSubmissionResponse(submission.revision(), submission.submittedAt(), submission.submittedBy(),
-                submission.count(), submission.total().toPlainString(), period.getVersion(), households);
+                submission.count(), submission.total().toPlainString(), period.getVersion(), households, List.of(),
+                exclusionResponses(snapshots.submissionExclusions(submission.id())));
+    }
+
+    private static List<BillingSubmissionResponse.Exclusion> exclusionResponses(List<BillingSnapshotStore.Exclusion> exclusions) {
+        return exclusions.stream().map(e -> new BillingSubmissionResponse.Exclusion(e.code(), e.name(), e.householdId(),
+                e.householdCode(), e.apartmentCode(), e.reason())).toList();
     }
 
     private PageResponse<BillingHouseholdResponse> householdsPage(List<BillingReadStore.Item> items, int page, int size) {

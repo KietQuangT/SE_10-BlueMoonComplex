@@ -8,9 +8,17 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { formatMonthYear, formatVndDecimal } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
+import { FeeTypesSection } from './FeeTypesSection';
 
 interface Draft { editing: FeeRate | null; feeTypeId: string; month: string; price: string }
 let savedDraft: { username: string; draft: Draft } | null = null;
+
+// Loại phí nhập từ tệp (điện, nước, internet) không có đơn giá.
+const isPriced = (type: FeeType) => type.calculationMethod !== 'IMPORTED' && !type.stoppedAt;
+
+function currentMonth(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date());
+}
 
 function nextMonth(): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).formatToParts(new Date());
@@ -44,6 +52,7 @@ function ApiFeeRatesPage() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(() => canWrite && savedDraft?.username === user?.username ? savedDraft.draft : null);
   const [deleting, setDeleting] = useState<FeeRate | null>(null);
+  const [confirmCurrent, setConfirmCurrent] = useState(false);
   const priceRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { if (draft) priceRef.current?.focus(); }, [!!draft, draft?.editing?.id]);
@@ -66,12 +75,12 @@ function ApiFeeRatesPage() {
   const changeDraft = (next: Draft | null) => { if (!next) savedDraft = null; setDraft(next); };
   const showError = (err: unknown) => {
     const message = handleCallFailure(err);
-    if (err instanceof ApiHttpError && err.problem.code === 'INVALID_DATE') return 'Tháng hiệu lực không hợp lệ. Chọn tháng sau tháng hiện tại.';
+    if (err instanceof ApiHttpError && err.problem.code === 'INVALID_DATE') return 'Tháng hiệu lực không hợp lệ. Chọn từ tháng hiện tại trở đi.';
     if (err instanceof ApiHttpError && err.problem.code === 'VALIDATION') return 'Đơn giá chưa hợp lệ. Kiểm tra lại số tiền.';
     return message;
   };
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const save = async (event?: React.FormEvent) => {
+    event?.preventDefault();
     if (!draft || busy) return;
     const normalized = draft.price.trim().replace(',', '.');
     if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(normalized) || !/[1-9]/.test(normalized)) {
@@ -82,10 +91,17 @@ function ApiFeeRatesPage() {
       setError('Chọn loại phí.');
       return;
     }
-    if (!draft.editing && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.month) || draft.month < nextMonth())) {
-      setError('Tháng hiệu lực không hợp lệ. Chọn tháng sau tháng hiện tại.');
+    if (!draft.editing && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.month) || draft.month < currentMonth())) {
+      setError('Tháng hiệu lực không hợp lệ. Chọn từ tháng hiện tại trở đi.');
       return;
     }
+    // Đơn giá tháng hiện tại khóa ngay khi tạo (D25), nên hỏi lại trước khi gửi.
+    if (!draft.editing && draft.month === currentMonth() && !confirmCurrent) {
+      setError('');
+      setConfirmCurrent(true);
+      return;
+    }
+    setConfirmCurrent(false);
     setBusy(true);
     setError('');
     try {
@@ -118,16 +134,18 @@ function ApiFeeRatesPage() {
     finally { setBusy(false); }
   };
   return <div className="wayfinding-page finance-page">
-    <ScreenHeader screenCode="M-20" contract="api-live" tierLabel="Mức C" title="Đơn giá các loại phí" description="Đơn giá áp dụng theo tháng. Đơn giá của tháng hiện tại và các tháng đã qua không sửa được." actions={canWrite ? <button type="button" className="btn btn-primary" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: types[0] ? String(types[0].id) : '', month: nextMonth(), price: '' }); }}>Thêm đơn giá</button> : undefined} />
+    <ScreenHeader screenCode="M-20" contract="api-live" tierLabel="Mức C" title="Đơn giá các loại phí" description="Đơn giá áp dụng theo tháng. Đơn giá của tháng hiện tại và các tháng đã qua không sửa được." actions={canWrite ? <button type="button" className="btn btn-primary" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: String(types.find(isPriced)?.id ?? ''), month: nextMonth(), price: '' }); }}>Thêm đơn giá</button> : undefined} />
     {!canWrite && <div className="banner banner-info">Bạn chỉ xem được đơn giá của các loại phí; chỉ Kế toán được thêm, sửa hoặc xóa.</div>}
     {success && <div className="banner banner-success" role="status">{success}</div>}
     {error && !draft && !deleting && <div className="banner banner-error" role="alert">{error}</div>}
     {draft && <div className="surface-box surface-box-pad" role="region" aria-label={draft.editing ? 'Sửa đơn giá' : 'Thêm đơn giá'}><h2 className="box-title">{draft.editing ? 'Sửa đơn giá' : 'Thêm đơn giá'}</h2><form className="stack-form" noValidate onSubmit={(e) => void save(e)}>
-      {!draft.editing && <div className="form-grid"><div className="form-field"><label className="field-label" htmlFor="fee-type">Loại phí</label><select id="fee-type" className="select" value={draft.feeTypeId} onChange={(e) => changeDraft({ ...draft, feeTypeId: e.target.value })}><option value="">Chọn loại phí</option>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div><div className="form-field"><label className="field-label" htmlFor="fee-month">Tháng hiệu lực</label><input id="fee-month" className="input" type="month" min={nextMonth()} value={draft.month} onChange={(e) => changeDraft({ ...draft, month: e.target.value })} /></div></div>}
+      {!draft.editing && <div className="form-grid"><div className="form-field"><label className="field-label" htmlFor="fee-type">Loại phí</label><select id="fee-type" className="select" value={draft.feeTypeId} onChange={(e) => changeDraft({ ...draft, feeTypeId: e.target.value })}><option value="">Chọn loại phí</option>{types.filter(isPriced).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div><div className="form-field"><label className="field-label" htmlFor="fee-month">Tháng hiệu lực</label><input id="fee-month" className="input" type="month" min={currentMonth()} value={draft.month} onChange={(e) => changeDraft({ ...draft, month: e.target.value })} /></div></div>}
       {draft.editing && <p>{draft.editing.feeTypeName} · {formatMonthYear(draft.editing.effectiveFrom)}</p>}
       <div className="form-field"><label className="field-label" htmlFor="fee-price">Đơn giá</label><input id="fee-price" ref={priceRef} className="input" type="text" inputMode="decimal" value={draft.price} aria-describedby={error ? 'fee-error' : undefined} onChange={(e) => changeDraft({ ...draft, price: e.target.value })} /></div>
       {error && <p id="fee-error" className="field-error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { changeDraft(null); setError(''); }}>Hủy</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu'}</button></div>
     </form></div>}
+    {(types.length > 0 || (!loading && !loadError)) && <FeeTypesSection types={types} canWrite={canWrite} version={version} onChanged={() => setVersion((v) => v + 1)}
+      onSetPrice={(t) => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: String(t.id), month: nextMonth(), price: '' }); priceRef.current?.focus(); }} />}
     <section className="surface-box" aria-labelledby="fee-rates-title">
       <div className="box-toolbar">
         <h2 className="box-title" id="fee-rates-title">Danh sách đơn giá</h2>
@@ -137,6 +155,7 @@ function ApiFeeRatesPage() {
       {!loading && !loadError && data && <PaginationBar label="Phân trang đơn giá" page={page} pageSize={size} totalItems={data.totalElements} onPageChange={setPage} onPageSizeChange={setSize} />}
       <p className="field-hint finance-table-note">Ví dụ: 10.000 đ × 50 m² = 500.000 đ cho Phí quản lý.</p>
     </section>
+    <ConfirmDialog open={confirmCurrent} title={`Tạo đơn giá tháng ${draft ? formatMonthYear(`${draft.month}-01`) : ''}?`} consequence="Đơn giá tháng hiện tại không sửa hoặc xóa được." confirmLabel="Tạo đơn giá" busy={busy} onCancel={() => setConfirmCurrent(false)} onConfirm={() => void save()} />
     <ConfirmDialog open={!!deleting} title={`Xóa đơn giá của ${deleting?.feeTypeName ?? ''} từ tháng ${deleting ? formatMonthYear(deleting.effectiveFrom) : ''}?`} consequence="Thao tác này không hoàn tác." confirmLabel="Xóa" confirmTone="danger" busy={busy} onCancel={() => { setDeleting(null); setError(''); }} onConfirm={() => void remove()}>{error && <p role="alert">{error}</p>}</ConfirmDialog>
   </div>;
 }

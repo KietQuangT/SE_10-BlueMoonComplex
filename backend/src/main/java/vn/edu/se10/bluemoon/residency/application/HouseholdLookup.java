@@ -12,6 +12,8 @@ public interface HouseholdLookup {
     List<BillingHousehold> listActiveForBilling();
     java.util.Map<String, Long> lockVehicleCountsForBilling();
     java.util.Map<String, Long> listVehicleCountsForBilling();
+    /** Số nhân khẩu đang ở hoặc tạm vắng theo householdId; hộ 0 người không có khóa. Đọc thường, không khóa. */
+    java.util.Map<Long, Long> memberCountsForBilling();
     Optional<String> findStatus(long id);
     Optional<BigDecimal> findAreaM2(long householdId);
 }

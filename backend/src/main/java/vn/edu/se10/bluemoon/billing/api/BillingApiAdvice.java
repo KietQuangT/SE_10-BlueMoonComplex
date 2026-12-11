@@ -10,7 +10,7 @@ import vn.edu.se10.bluemoon.billing.application.FeeImportInvalidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes = {BillingPeriodController.class, FeeImportController.class, VoluntaryController.class})
+@RestControllerAdvice(assignableTypes = {BillingPeriodController.class, FeeImportController.class, VoluntaryController.class, FeeChargeController.class})
 public class BillingApiAdvice {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     ProblemDetail invalidFilter(MethodArgumentTypeMismatchException exception) {

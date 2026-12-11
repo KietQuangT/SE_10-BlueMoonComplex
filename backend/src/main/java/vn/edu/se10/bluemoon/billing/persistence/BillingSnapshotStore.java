@@ -44,20 +44,63 @@ public class BillingSnapshotStore {
     public List<Rate> readRates(LocalDate month) { return rates(month, false); }
 
     private List<Rate> rates(LocalDate month, boolean lock) {
+        // ponytail: STRAIGHT_JOIN chỉ cố định bảng dẫn; khóa trên fee_types theo kế hoạch optimizer chọn (bảng nhỏ thì
+        // quét cả bảng). Tạo loại hoặc đơn giá đúng lúc trình, duyệt: tệ nhất một bên nhận 500 và rollback, thử lại
+        // được. Nâng cấp: khóa không phụ thuộc kế hoạch.
+        // Sắp tăng dần để khớp chiều chỉ mục (sắp giảm đã thấy MySQL quét cả bảng fee_rates); put sau cùng là giá mới nhất.
         String sql = """
                 SELECT t.id, t.code, t.name, t.calculation_method, r.id AS rate_id, r.unit_price
                 FROM fee_rates r FORCE INDEX (uq_fee_rates_type_month)
-                JOIN fee_types t ON t.id = r.fee_type_id
-                WHERE t.calculation_method IN ('AREA', 'PER_HOUSEHOLD', 'PER_VEHICLE') AND r.effective_from <= ?
-                ORDER BY r.fee_type_id, r.effective_from DESC
+                STRAIGHT_JOIN fee_types t ON t.id = r.fee_type_id
+                WHERE t.calculation_method IN ('AREA', 'PER_HOUSEHOLD', 'PER_VEHICLE', 'PER_MEMBER') AND t.stopped_at IS NULL AND r.effective_from <= ?
+                ORDER BY r.fee_type_id, r.effective_from
                 """ + (lock ? " FOR UPDATE" : "");
         List<Rate> rows = jdbc.query(sql, (rs, row) -> new Rate(rs.getLong("id"), rs.getString("code"), rs.getString("name"),
                 CalculationMethod.valueOf(rs.getString("calculation_method")), rs.getLong("rate_id"),
                 rs.getBigDecimal("unit_price")), month);
         Map<String, Rate> latest = new LinkedHashMap<>();
-        rows.forEach(rate -> latest.putIfAbsent(rate.code(), rate));
+        rows.forEach(rate -> latest.put(rate.code(), rate));
         if (!latest.containsKey("MANAGEMENT_FEE") || !latest.containsKey("WASTE_FEE")) throw new ConflictException("FEE_RATE_UNAVAILABLE");
         return List.copyOf(latest.values());
+    }
+
+    public record Exclusion(long householdId, String householdCode, String apartmentCode,
+                            long typeId, String code, String name, String reason) { }
+
+    /** Hộ bị bỏ khỏi khoản phí của tháng: phí tùy chỉnh và dịch vụ nhập; chỉ hộ ACTIVE và loại chưa ngừng. */
+    public List<Exclusion> exclusions(String period) {
+        return jdbc.query("""
+                SELECT h.id AS household_id, h.household_code, h.apartment_code, t.id AS fee_type_id,
+                       t.code AS fee_type_code, t.name AS fee_type_name, e.reason
+                FROM (SELECT household_id, fee_type_id, reason FROM fee_exclusions WHERE period=?
+                      UNION ALL
+                      SELECT a.household_id, a.fee_type_id, a.exclude_reason FROM fee_import_amounts a
+                      JOIN fee_import_services s ON s.period=a.period AND s.fee_type_id=a.fee_type_id AND s.mode='IMPORTED'
+                      WHERE a.period=? AND a.exclude_reason IS NOT NULL) e
+                JOIN households h ON h.id=e.household_id AND h.status='ACTIVE'
+                JOIN fee_types t ON t.id=e.fee_type_id AND t.stopped_at IS NULL
+                ORDER BY t.id, h.id
+                """, BillingSnapshotStore::exclusion, period, period);
+    }
+
+    public void saveExclusions(long submissionId, List<Exclusion> exclusions) {
+        jdbc.batchUpdate("""
+                INSERT INTO billing_submission_exclusions (submission_id, household_id, household_code, apartment_code,
+                fee_type_id, fee_type_code, fee_type_name, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, exclusions.stream().map(e -> new Object[]{submissionId, e.householdId(), e.householdCode(),
+                e.apartmentCode(), e.typeId(), e.code(), e.name(), e.reason()}).toList());
+    }
+
+    public List<Exclusion> submissionExclusions(long submissionId) {
+        return jdbc.query("""
+                SELECT household_id, household_code, apartment_code, fee_type_id, fee_type_code, fee_type_name, reason
+                FROM billing_submission_exclusions WHERE submission_id=? ORDER BY fee_type_id, household_id
+                """, BillingSnapshotStore::exclusion, submissionId);
+    }
+
+    private static Exclusion exclusion(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new Exclusion(rs.getLong("household_id"), rs.getString("household_code"), rs.getString("apartment_code"),
+                rs.getLong("fee_type_id"), rs.getString("fee_type_code"), rs.getString("fee_type_name"), rs.getString("reason"));
     }
 
     public List<ImportedLine> importedLines(String period) {
@@ -138,7 +181,7 @@ public class BillingSnapshotStore {
         jdbc.query("SELECT household_id,fee_type_code,amount FROM billing_submission_items WHERE submission_id=? AND calculation_method='IMPORTED'",
                 (RowCallbackHandler) rs -> imported.put(rs.getLong(1)+":"+rs.getString(2),rs.getBigDecimal(3)), submissionId);
         Map<String,Long> counts = new java.util.HashMap<>();
-        jdbc.query("SELECT household_id,fee_type_code,quantity FROM billing_submission_items WHERE submission_id=? AND calculation_method='PER_VEHICLE'",
+        jdbc.query("SELECT household_id,fee_type_code,quantity FROM billing_submission_items WHERE submission_id=? AND calculation_method IN ('PER_VEHICLE','PER_MEMBER')",
                 (RowCallbackHandler) rs -> counts.put(rs.getLong(1)+":"+rs.getString(2),rs.getBigDecimal(3).longValueExact()), submissionId);
         return new SnapshotInputs(households, rates, imported, counts);
     }

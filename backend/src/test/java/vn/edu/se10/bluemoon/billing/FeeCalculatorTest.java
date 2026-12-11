@@ -27,6 +27,16 @@ class FeeCalculatorTest {
     }
 
     @Test
+    void chargesEveryMemberBeforeRounding() {
+        var calculator = new FeeCalculator();
+        assertEquals(new BigDecimal("30002"), calculator.calculate(CalculationMethod.PER_MEMBER, null, new BigDecimal("3"), new BigDecimal("10000.50")));
+        for (BigDecimal quantity : new BigDecimal[] { null, BigDecimal.ZERO }) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> calculator.calculate(CalculationMethod.PER_MEMBER, null, quantity, BigDecimal.ONE));
+        }
+    }
+
+    @Test
     void roundsEachFeeToWholeDong() {
         FeeCalculator calculator = new FeeCalculator();
         assertEquals(new BigDecimal("500000"), calculator.calculate(CalculationMethod.AREA, new BigDecimal("50"), BigDecimal.ONE, new BigDecimal("10000")));

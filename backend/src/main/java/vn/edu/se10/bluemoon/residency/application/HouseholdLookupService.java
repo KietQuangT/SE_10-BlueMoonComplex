@@ -12,7 +12,10 @@ import vn.edu.se10.bluemoon.residency.persistence.HouseholdRepository;
 public class HouseholdLookupService implements HouseholdLookup {
     private final HouseholdRepository repository;
     private final vn.edu.se10.bluemoon.residency.persistence.VehicleStore vehicles;
-    public HouseholdLookupService(HouseholdRepository repository, vn.edu.se10.bluemoon.residency.persistence.VehicleStore vehicles) {
+    private final vn.edu.se10.bluemoon.residency.persistence.ResidentRepository residents;
+    public HouseholdLookupService(HouseholdRepository repository, vn.edu.se10.bluemoon.residency.persistence.VehicleStore vehicles,
+            vn.edu.se10.bluemoon.residency.persistence.ResidentRepository residents) {
+        this.residents = residents;
         this.vehicles = vehicles;
         this.repository = repository;
     }
@@ -32,6 +35,11 @@ public class HouseholdLookupService implements HouseholdLookup {
     public java.util.Map<String, Long> lockVehicleCountsForBilling() { return vehicles.activeCounts(true); }
     @Transactional(readOnly = true)
     public java.util.Map<String, Long> listVehicleCountsForBilling() { return vehicles.activeCounts(false); }
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, Long> memberCountsForBilling() {
+        return residents.countCurrentByHousehold().stream()
+                .collect(java.util.stream.Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+    }
     public Optional<String> findStatus(long id) {
         return repository.findById(id).map(h -> h.getStatus());
     }

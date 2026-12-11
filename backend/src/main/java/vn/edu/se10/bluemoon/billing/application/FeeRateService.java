@@ -8,6 +8,7 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,37 @@ public class FeeRateService {
         return types.findAll(Sort.by("id")).stream().map(FeeTypeResponse::from).toList();
     }
 
+    @Transactional
+    public FeeTypeResponse createType(CreateFeeTypeRequest request, long actor) {
+        CalculationMethod method = request.calculationMethod();
+        if (method != CalculationMethod.PER_HOUSEHOLD && method != CalculationMethod.AREA && method != CalculationMethod.PER_MEMBER) {
+            throw new BadRequestException("VALIDATION");
+        }
+        String code = "CUSTOM_" + UUID.randomUUID().toString().replace("-", "");
+        FeeType type;
+        try {
+            type = types.saveAndFlush(new FeeType(code, request.name(), method));
+        } catch (DataIntegrityViolationException exception) {
+            if (duplicateKey(exception, "uq_fee_types_active_name")) throw new ConflictException("FEE_TYPE_NAME_EXISTS");
+            throw exception;
+        }
+        LocalDate month = currentMonth();
+        rates.saveAndFlush(new FeeRate(type, request.unitPrice(), month, actor, clock.instant()));
+        audit.record(actor, "FEE_TYPE_CREATED", "FeeType", type.getId().toString(), Map.of("code", code,
+                "calculationMethod", method.name(), "unitPrice", request.unitPrice().toPlainString(), "effectiveFrom", month.toString()));
+        return FeeTypeResponse.from(type);
+    }
+
+    @Transactional
+    public FeeTypeResponse stopType(long id, long actor) {
+        FeeType type = types.lockById(id).orElseThrow(() -> new NotFoundException("FEE_TYPE_NOT_FOUND"));
+        if (!type.isCustom()) throw new ConflictException("FEE_TYPE_NOT_CUSTOM");
+        if (type.getStoppedAt() != null) throw new ConflictException("FEE_TYPE_ALREADY_STOPPED");
+        type.stop(clock.instant());
+        audit.record(actor, "FEE_TYPE_STOPPED", "FeeType", type.getId().toString(), Map.of("code", type.getCode()));
+        return FeeTypeResponse.from(type);
+    }
+
     @Transactional(readOnly = true)
     public FeeRatePage list(Long typeId, int page, int size) {
         if (page < 0 || size < 1 || size > 100) {
@@ -55,6 +87,7 @@ public class FeeRateService {
         }
         FeeType type = types.findById(request.feeTypeId()).orElseThrow(() -> new NotFoundException("FEE_TYPE_NOT_FOUND"));
         if (type.getCalculationMethod() == CalculationMethod.IMPORTED) throw new BadRequestException("FEE_TYPE_NOT_PRICED");
+        if (type.getStoppedAt() != null) throw new ConflictException("FEE_TYPE_STOPPED");
         if (rates.existsByFeeTypeIdAndEffectiveFrom(request.feeTypeId(), request.effectiveFrom())) {
             throw new ConflictException("FEE_RATE_DUPLICATE_MONTH");
         }
@@ -62,7 +95,7 @@ public class FeeRateService {
         try {
             rate = rates.saveAndFlush(rate);
         } catch (DataIntegrityViolationException exception) {
-            if (duplicateMonth(exception)) {
+            if (duplicateKey(exception, "uq_fee_rates_type_month")) {
                 throw new ConflictException("FEE_RATE_DUPLICATE_MONTH");
             }
             throw exception;
@@ -110,10 +143,10 @@ public class FeeRateService {
         audit.record(actor, action, "FeeRate", rate.getId().toString(), changes);
     }
 
-    private boolean duplicateMonth(Throwable failure) {
+    private boolean duplicateKey(Throwable failure, String index) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof SQLException sql && sql.getErrorCode() == 1062
-                    && sql.getMessage() != null && sql.getMessage().contains("uq_fee_rates_type_month")) {
+                    && sql.getMessage() != null && sql.getMessage().contains(index)) {
                 return true;
             }
         }
