@@ -65,6 +65,7 @@ public class SecurityConfig {
                     "/api/v1/resident/invoices",
                     "/api/v1/resident/invoices/*",
                     "/api/v1/resident/receipts",
+                    "/api/v1/resident/receipts/*",
                     "/api/v1/resident/credit-allocations",
                     "/api/v1/resident/billing-summary").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/residency-declarations", "/api/v1/residency-declarations/*/cancel").hasRole("RESIDENT")
@@ -80,6 +81,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/households", "/api/v1/households/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/households/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/invoices/*/receipts", "/api/v1/invoices/*/payment-summary", "/api/v1/payment-invoices", "/api/v1/households/*/credit-allocations", "/api/v1/households/*/credit-balance").hasAnyRole("ADMIN", "ACCOUNTANT")
+                .requestMatchers(HttpMethod.GET, "/api/v1/receipts/*").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/invoices/*/receipts", "/api/v1/receipts/*/void", "/api/v1/households/*/credit-allocations", "/api/v1/credit-allocations/*/reverse").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/fee-types", "/api/v1/fee-rates", "/api/v1/fee-preview").hasAnyRole("ADMIN", "ACCOUNTANT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/fee-rates").hasRole("ACCOUNTANT")
