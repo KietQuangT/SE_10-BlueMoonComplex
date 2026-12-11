@@ -1,6 +1,8 @@
 package vn.edu.se10.bluemoon.billing.application;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -9,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.se10.bluemoon.billing.api.FeeImportResponse;
 import vn.edu.se10.bluemoon.billing.persistence.BillingPeriod;
@@ -57,25 +60,39 @@ public class FeeImportService {
         }
         if (!errors.isEmpty()) throw new FeeImportInvalidException(errors);
         Long feeTypeId = jdbc.queryForObject("SELECT id FROM fee_types WHERE code=? AND calculation_method='IMPORTED'", Long.class, typeCode);
+        List<AmountRow> rows = new ArrayList<>(parsed.rows().size());
+        for (int i = 0; i < parsed.rows().size(); i++) rows.add(new AmountRow(householdIds.get(i), parsed.rows().get(i).amount(), null));
+        var now = replaceRows(period, service, feeTypeId, rows, actor);
+        return new FeeImportResponse(service, "IMPORTED", rows.size(), now);
+    }
+
+    public record AmountRow(long householdId, BigDecimal amount, String excludeReason) { }
+
+    /** Thay mọi dòng của một dịch vụ trong tháng (CSV và bảng nhập). Người gọi đã khóa kỳ và kiểm dữ liệu. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Instant replaceRows(BillingPeriod period, String service, long feeTypeId, List<AmountRow> rows, long actor) {
         var now = clock.instant();
         jdbc.update("""
                 INSERT INTO fee_import_services(period,fee_type_id,mode,row_count,updated_by,updated_at)
                 VALUES(?,?,'IMPORTED',?,?,?)
                 ON DUPLICATE KEY UPDATE mode='IMPORTED',row_count=VALUES(row_count),updated_by=VALUES(updated_by),updated_at=VALUES(updated_at)
-                """, period.getPeriod(), feeTypeId, parsed.rows().size(), actor, Timestamp.from(now));
+                """, period.getPeriod(), feeTypeId, rows.size(), actor, Timestamp.from(now));
         jdbc.update("DELETE FROM fee_import_amounts WHERE period=? AND fee_type_id=?", period.getPeriod(), feeTypeId);
-        List<Map.Entry<FeeImportCsv.CsvRow, Long>> batch = new ArrayList<>(parsed.rows().size());
-        for (int i = 0; i < parsed.rows().size(); i++) batch.add(Map.entry(parsed.rows().get(i), householdIds.get(i)));
-        jdbc.batchUpdate("INSERT INTO fee_import_amounts(period,fee_type_id,household_id,amount) VALUES(?,?,?,?)", batch, 500,
-                (statement, item) -> {
+        jdbc.batchUpdate("INSERT INTO fee_import_amounts(period,fee_type_id,household_id,amount,exclude_reason) VALUES(?,?,?,?,?)", rows, 500,
+                (statement, row) -> {
                     statement.setString(1, period.getPeriod());
                     statement.setLong(2, feeTypeId);
-                    statement.setLong(3, item.getValue());
-                    statement.setBigDecimal(4, item.getKey().amount());
+                    statement.setLong(3, row.householdId());
+                    statement.setBigDecimal(4, row.amount());
+                    statement.setString(5, row.excludeReason());
                 });
-        audit.record(actor, "FEE_IMPORT_REPLACED", "BillingPeriod", Long.toString(id),
-                Map.of("period", period.getPeriod(), "service", service, "rowCount", Integer.toString(parsed.rows().size())));
-        return new FeeImportResponse(service, "IMPORTED", parsed.rows().size(), now);
+        audit.record(actor, "FEE_IMPORT_REPLACED", "BillingPeriod", period.getId().toString(),
+                Map.of("period", period.getPeriod(), "service", service, "rowCount", Integer.toString(rows.size())));
+        return now;
+    }
+
+    static String serviceOf(String typeCode) {
+        return TYPES.stream().filter(entry -> entry.getValue().equals(typeCode)).map(Map.Entry::getKey).findFirst().orElseThrow();
     }
 
     @Transactional

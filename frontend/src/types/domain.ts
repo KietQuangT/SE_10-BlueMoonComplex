@@ -48,6 +48,7 @@ export interface ProblemDetailError {
   title?: string;
   detail?: string;
   code?: string;
+  errors?: { line: number; code: string }[];
   requestId?: string;
 }
 

@@ -113,13 +113,57 @@ it('creates a rate with an exact decimal and first day of the month', async () =
   expect(fees.createFeeRate).toHaveBeenCalledWith({ feeTypeId: 1, unitPrice: '7000.50', effectiveFrom: '2026-12-01' });
 });
 
-it('rejects the current month', async () => {
+it('rejects a past month', async () => {
   vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
   render(<FeeRatesPage />);
   await screen.findByText('7.000,50 đ');
   fireEvent.click(screen.getByRole('button', { name: 'Thêm đơn giá' }));
-  fireEvent.change(screen.getByLabelText('Tháng hiệu lực'), { target: { value: '2026-11' } });
+  fireEvent.change(screen.getByLabelText('Tháng hiệu lực'), { target: { value: '2026-10' } });
   fireEvent.change(screen.getByLabelText('Đơn giá'), { target: { value: '7000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Tháng hiệu lực không hợp lệ');
+  expect(fees.createFeeRate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+});
+
+it('qa18 creates a current-month rate only after confirmation', async () => {
+  vi.setSystemTime(new Date('2026-12-11T00:00:00Z'));
+  vi.mocked(fees.createFeeRate).mockResolvedValueOnce(rates[0]);
+  render(<FeeRatesPage />);
+  await screen.findByText('7.000,50 đ');
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm đơn giá' }));
+  fireEvent.change(screen.getByLabelText('Tháng hiệu lực'), { target: { value: '2026-12' } });
+  fireEvent.change(screen.getByLabelText('Đơn giá'), { target: { value: '70000' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+  expect(screen.getByText('Đơn giá tháng hiện tại không sửa hoặc xóa được.')).toBeInTheDocument();
+  expect(fees.createFeeRate).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo đơn giá', hidden: true }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Đã thêm đơn giá');
+  expect(fees.createFeeRate).toHaveBeenCalledTimes(1);
+  expect(fees.createFeeRate).toHaveBeenCalledWith({ feeTypeId: 1, unitPrice: '70000', effectiveFrom: '2026-12-01' });
+});
+
+it('offers only fee types that take a rate', async () => {
+  vi.mocked(fees.fetchFeeTypes).mockResolvedValueOnce([
+    { id: 5, code: 'ELECTRICITY_FEE', name: 'Tiền điện', calculationMethod: 'IMPORTED', unit: 'MONTH' },
+    { id: 4, code: 'CAR_FEE', name: 'Phí ô tô', calculationMethod: 'PER_VEHICLE', unit: 'VEHICLE' },
+  ] as never);
+  render(<FeeRatesPage />);
+  await screen.findByText('7.000,50 đ');
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm đơn giá' }));
+  const select = screen.getByLabelText('Loại phí', { selector: '#fee-type' });
+  expect(select).toHaveValue('4');
+  expect(Array.from((select as HTMLSelectElement).options).map((o) => o.text)).toEqual(['Chọn loại phí', 'Phí ô tô']);
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+});
+
+it('qa19 rejects last month without calling the server', async () => {
+  vi.setSystemTime(new Date('2026-12-11T00:00:00Z'));
+  render(<FeeRatesPage />);
+  await screen.findByText('7.000,50 đ');
+  fireEvent.click(screen.getByRole('button', { name: 'Thêm đơn giá' }));
+  fireEvent.change(screen.getByLabelText('Tháng hiệu lực'), { target: { value: '2026-11' } });
+  fireEvent.change(screen.getByLabelText('Đơn giá'), { target: { value: '70000' } });
   fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Tháng hiệu lực không hợp lệ');
   expect(fees.createFeeRate).not.toHaveBeenCalled();

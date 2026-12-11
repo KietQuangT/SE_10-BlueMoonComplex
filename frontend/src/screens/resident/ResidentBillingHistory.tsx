@@ -96,9 +96,15 @@ export function formatResidentQuantity(line: {
   quantity: string;
   areaM2?: string | null;
 }): string {
-  if (line.calculationMethod === 'PER_HOUSEHOLD' || line.unit === 'HOUSEHOLD') {
+  const count =
+    line.calculationMethod === 'PER_HOUSEHOLD' || line.unit === 'HOUSEHOLD' ? 'hộ'
+    : line.calculationMethod === 'PER_VEHICLE' || line.unit === 'VEHICLE' ? 'xe'
+    : line.calculationMethod === 'IMPORTED' || line.unit === 'MONTH' ? 'tháng'
+    : line.calculationMethod === 'PER_MEMBER' || line.unit === 'MEMBER' ? 'người'
+    : null;
+  if (count) {
     const qty = line.quantity.replace(/\.0+$/, '').replace(/(\.[0-9]*[1-9])0+$/, '$1');
-    return `${qty} hộ`;
+    return `${qty} ${count}`;
   }
   if (line.areaM2) {
     return `${line.areaM2} m²`;

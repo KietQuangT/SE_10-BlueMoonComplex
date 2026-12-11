@@ -18,7 +18,7 @@ public class FeeImportCsv {
     public static final int MAX_BYTES = 2_097_152;
     public static final int MAX_ROWS = 5_000;
     private static final Pattern PERIOD = Pattern.compile("[0-9]{4}-(0[1-9]|1[0-2])");
-    private static final Pattern AMOUNT = Pattern.compile("[0-9]{1,10}");
+    static final Pattern AMOUNT = Pattern.compile("[0-9]{1,10}");
     public record CsvRow(int line, String householdCode, String period, String service, BigDecimal amount) { }
     public record RowError(int line, String code) { }
     public record Parsed(List<CsvRow> rows, List<RowError> errors) { }

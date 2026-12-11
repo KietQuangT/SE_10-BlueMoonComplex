@@ -1,6 +1,19 @@
 import { ApiHttpError } from './client';
 
 const BY_CODE: Record<string, string> = {
+  FEE_TYPE_NAME_EXISTS: 'Tên loại phí đã được dùng.',
+  FEE_TYPE_NOT_CUSTOM: 'Không thể ngừng loại phí hệ thống.',
+  FEE_TYPE_ALREADY_STOPPED: 'Loại phí đã ngừng.',
+  FEE_TYPE_STOPPED: 'Loại phí đã ngừng.',
+  FEE_NOT_EXCLUDABLE: 'Khoản này bắt buộc, không thể bỏ hộ.',
+  FEE_NOT_APPLICABLE: 'Khoản phí không áp dụng cho kỳ này.',
+  EXCLUSION_INVALID: 'Danh sách hộ không hợp lệ. Tải lại rồi thử lại.',
+  IMPORT_INCOMPLETE: 'Còn thiếu dữ liệu điện, nước hoặc internet. Nhập đủ hoặc đánh dấu không thu rồi trình lại.',
+  IMPORT_TOO_LARGE: 'Tệp quá lớn: tối đa 2 MB và 5.000 dòng.',
+  FEE_RATE_UNAVAILABLE: 'Thiếu đơn giá áp dụng cho kỳ này. Kiểm tra màn Đơn giá.',
+  BILLING_PERIOD_EXPIRED: 'Kỳ thu đã hết tháng, không thể thay đổi.',
+  INVALID_STATE: 'Trạng thái đã thay đổi. Tải lại rồi kiểm tra.',
+  NO_ACTIVE_HOUSEHOLDS: 'Không có hộ đang hoạt động để lập kỳ thu.',
   INVALID_REPORT_FILTER: 'Bộ lọc chưa hợp lệ. Kiểm tra kỳ thu hoặc khoảng ngày rồi thử lại.',
   REPORT_TOO_LARGE: 'Báo cáo vượt giới hạn 50.000 dòng.',
   PASSWORD_CHANGE_REQUIRED: 'Bạn cần đổi mật khẩu trước khi tiếp tục. Mở hồ sơ để đổi mật khẩu.',

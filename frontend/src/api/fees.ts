@@ -4,9 +4,12 @@ export interface FeeType {
   id: number;
   code: string;
   name: string;
-  calculationMethod: 'AREA' | 'PER_HOUSEHOLD';
+  calculationMethod: 'AREA' | 'PER_HOUSEHOLD' | 'PER_VEHICLE' | 'IMPORTED' | 'PER_MEMBER';
   unit: string;
+  custom?: boolean;
+  stoppedAt?: string | null;
 }
+export type CustomMethod = 'PER_HOUSEHOLD' | 'AREA' | 'PER_MEMBER';
 
 export interface FeeRate {
   id: number;
@@ -27,6 +30,9 @@ export interface FeeRatePage {
   totalPages: number;
 }
 
+export const createFeeType = (body: { name: string; calculationMethod: CustomMethod; unitPrice: string }) =>
+  sendAuthenticatedWrite<FeeType>('/api/v1/fee-types', 'POST', body);
+export const stopFeeType = (id: number) => sendAuthenticatedWrite<FeeType>(`/api/v1/fee-types/${id}/stop`, 'POST');
 export const fetchFeeTypes = () => getAuthenticated<FeeType[]>('/api/v1/fee-types');
 export const fetchFeeRates = (feeTypeId: string, page: number, size: number) => {
   const params = new URLSearchParams({ page: String(page), size: String(size) });
