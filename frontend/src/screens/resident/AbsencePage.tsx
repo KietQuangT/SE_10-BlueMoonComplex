@@ -129,136 +129,140 @@ function DemoAbsencePage(): React.ReactElement {
         </div>
       ) : null}
 
-      <section className="surface-box surface-box-pad" aria-labelledby="absence-form-title">
-        <h2 id="absence-form-title" className="box-title">
-          Tạo đơn mới
-        </h2>
-        <form onSubmit={onSubmit} noValidate className="form-grid absence-form">
-          <div className="form-field span-2">
-            <label className="field-label" htmlFor="abs-resident">
-              Người vắng mặt
-            </label>
-            <select
-              id="abs-resident"
-              className="select"
-              value={absenceDraft.residentId}
-              onChange={(e) => update('residentId', e.target.value)}
-              aria-invalid={Boolean(errors.residentId)}
-              aria-describedby={errors.residentId ? 'abs-resident-err' : undefined}
-            >
-              <option value="">Chọn thành viên trong hộ</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.fullName} ({m.relationshipToHead})
-                </option>
-              ))}
-            </select>
-            {errors.residentId ? (
-              <span id="abs-resident-err" className="field-error">
-                {errors.residentId}
-              </span>
-            ) : null}
+      <div className="resident-split">
+        <section className="surface-box" aria-labelledby="absence-form-title">
+          <div className="box-toolbar">
+            <h2 id="absence-form-title" className="box-title">Tạo đơn mới</h2>
           </div>
-          <div className="form-field">
-            <label className="field-label" htmlFor="abs-from">
-              Từ ngày
-            </label>
-            <input
-              id="abs-from"
-              type="date"
-              className="input"
-              value={absenceDraft.effectiveDate}
-              onChange={(e) => update('effectiveDate', e.target.value)}
-              aria-invalid={Boolean(errors.effectiveDate)}
-              aria-describedby={errors.effectiveDate ? 'abs-from-err' : undefined}
-            />
-            {errors.effectiveDate ? (
-              <span id="abs-from-err" className="field-error">
-                {errors.effectiveDate}
-              </span>
-            ) : null}
-          </div>
-          <div className="form-field">
-            <label className="field-label" htmlFor="abs-to">
-              <span>Đến ngày</span>
-              <ContractBadge kind="assumed" />
-            </label>
-            <input
-              id="abs-to"
-              type="date"
-              className="input"
-              value={absenceDraft.endDateAssumed}
-              onChange={(e) => update('endDateAssumed', e.target.value)}
-              aria-invalid={Boolean(errors.endDateAssumed)}
-              aria-describedby={errors.endDateAssumed ? 'abs-to-err' : 'abs-to-hint'}
-            />
-            {errors.endDateAssumed ? (
-              <span id="abs-to-err" className="field-error">{errors.endDateAssumed}</span>
-            ) : (
-              <span id="abs-to-hint" className="field-hint">
-                Chưa có cột trong DB.
-              </span>
-            )}
-          </div>
-          <div className="form-field span-2">
-            <label className="field-label" htmlFor="abs-reason">
-              <span>Lý do</span>
-              <span className="field-hint tabular">{absenceDraft.reason.length}/255</span>
-            </label>
-            <textarea
-              id="abs-reason"
-              className="textarea"
-              rows={3}
-              maxLength={255}
-              value={absenceDraft.reason}
-              onChange={(e) => update('reason', e.target.value)}
-              aria-invalid={Boolean(errors.reason)}
-              aria-describedby={errors.reason ? 'abs-reason-err' : undefined}
-            />
-            {errors.reason ? (
-              <span id="abs-reason-err" className="field-error">
-                {errors.reason}
-              </span>
-            ) : null}
-          </div>
-          <div className="form-field span-2 sticky-mobile-cta">
-            <button type="submit" className="btn btn-primary" disabled={effective === 'submitting'}>
-              {effective === 'submitting' ? 'Đang gửi đơn...' : 'Gửi đơn khai báo'}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <h2 className="section-heading">Đơn của tôi</h2>
-      <section className="surface-box">
-        {myForms.length === 0 ? (
-          <div className="state-panel">
-            <h3>Bạn chưa gửi đơn nào</h3>
-            <p>Đơn khai báo tạm vắng đã gửi và kết quả duyệt sẽ hiện ở đây.</p>
-          </div>
-        ) : (
-          <ul className="form-history">
-            {myForms.map((f) => (
-              <li key={f.id}>
-                <div className="mobile-row-top">
-                  <strong>{nameOf(f.residentId)}</strong>
-                  <ChangeStatusBadge status={f.status} />
-                </div>
-                <span className="field-hint tabular">
-                  {formatBusinessDate(f.effectiveDate)}
-                  {f.endDateAssumed ? ` – ${formatBusinessDate(f.endDateAssumed)}` : ''} · {f.reason}
+          <form onSubmit={onSubmit} noValidate className="surface-box-pad form-grid absence-form">
+            <div className="form-field span-2">
+              <label className="field-label" htmlFor="abs-resident">
+                Người vắng mặt
+              </label>
+              <select
+                id="abs-resident"
+                className="select"
+                value={absenceDraft.residentId}
+                onChange={(e) => update('residentId', e.target.value)}
+                aria-invalid={Boolean(errors.residentId)}
+                aria-describedby={errors.residentId ? 'abs-resident-err' : undefined}
+              >
+                <option value="">Chọn thành viên trong hộ</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} ({m.relationshipToHead})
+                  </option>
+                ))}
+              </select>
+              {errors.residentId ? (
+                <span id="abs-resident-err" className="field-error">
+                  {errors.residentId}
                 </span>
-                {f.status === 'REJECTED' ? (
-                  <span className="reject-reason">
-                    Lý do từ chối: {f.rejectReasonAssumed || 'Ban quản trị chưa ghi lý do'}{' '}
-                    <ContractBadge kind="assumed" />
+              ) : null}
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="abs-from">
+                Từ ngày
+              </label>
+              <input
+                id="abs-from"
+                type="date"
+                className="input"
+                value={absenceDraft.effectiveDate}
+                onChange={(e) => update('effectiveDate', e.target.value)}
+                aria-invalid={Boolean(errors.effectiveDate)}
+                aria-describedby={errors.effectiveDate ? 'abs-from-err' : undefined}
+              />
+              {errors.effectiveDate ? (
+                <span id="abs-from-err" className="field-error">
+                  {errors.effectiveDate}
+                </span>
+              ) : null}
+            </div>
+            <div className="form-field">
+              <label className="field-label" htmlFor="abs-to">
+                <span>Đến ngày</span>
+                <ContractBadge kind="assumed" />
+              </label>
+              <input
+                id="abs-to"
+                type="date"
+                className="input"
+                value={absenceDraft.endDateAssumed}
+                onChange={(e) => update('endDateAssumed', e.target.value)}
+                aria-invalid={Boolean(errors.endDateAssumed)}
+                aria-describedby={errors.endDateAssumed ? 'abs-to-err' : 'abs-to-hint'}
+              />
+              {errors.endDateAssumed ? (
+                <span id="abs-to-err" className="field-error">{errors.endDateAssumed}</span>
+              ) : (
+                <span id="abs-to-hint" className="field-hint">
+                  Chưa có cột trong DB.
+                </span>
+              )}
+            </div>
+            <div className="form-field span-2">
+              <label className="field-label" htmlFor="abs-reason">
+                <span>Lý do</span>
+                <span className="field-hint tabular">{absenceDraft.reason.length}/255</span>
+              </label>
+              <textarea
+                id="abs-reason"
+                className="textarea"
+                rows={3}
+                maxLength={255}
+                value={absenceDraft.reason}
+                onChange={(e) => update('reason', e.target.value)}
+                aria-invalid={Boolean(errors.reason)}
+                aria-describedby={errors.reason ? 'abs-reason-err' : undefined}
+              />
+              {errors.reason ? (
+                <span id="abs-reason-err" className="field-error">
+                  {errors.reason}
+                </span>
+              ) : null}
+            </div>
+            <div className="form-field span-2 resident-form-actions">
+              <button type="submit" className="btn btn-primary" disabled={effective === 'submitting'}>
+                {effective === 'submitting' ? 'Đang gửi đơn...' : 'Gửi đơn khai báo'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="surface-box" aria-labelledby="absence-history-title">
+          <div className="box-toolbar">
+            <h2 id="absence-history-title" className="box-title">Đơn của tôi</h2>
+          </div>
+          {myForms.length === 0 ? (
+            <div className="state-panel">
+              <h3>Bạn chưa gửi đơn nào</h3>
+              <p>Đơn khai báo tạm vắng đã gửi và kết quả duyệt sẽ hiện ở đây.</p>
+            </div>
+          ) : (
+            <ul className="form-history">
+              {myForms.map((f) => (
+                <li key={f.id}>
+                  <div className="mobile-row-top">
+                    <strong>{nameOf(f.residentId)}</strong>
+                    <ChangeStatusBadge status={f.status} />
+                  </div>
+                  <span className="field-hint tabular">
+                    {formatBusinessDate(f.effectiveDate)}
+                    {f.endDateAssumed ? ` – ${formatBusinessDate(f.endDateAssumed)}` : ''} · {f.reason}
                   </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                  {f.status === 'REJECTED' ? (
+                    <span className="reject-reason">
+                      Lý do từ chối: {f.rejectReasonAssumed || 'Ban quản trị chưa ghi lý do'}{' '}
+                      <ContractBadge kind="assumed" />
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </>
   );
 }

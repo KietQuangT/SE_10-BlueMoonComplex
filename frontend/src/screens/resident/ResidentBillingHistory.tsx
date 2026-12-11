@@ -231,7 +231,7 @@ export function ReceiptHistoryBlock({
         />
       ) : (
         <>
-          <div className="table-scroll s10-desktop-table">
+          <div className="table-scroll">
             <table className="ledger-table">
               <thead>
                 <tr>
@@ -284,39 +284,6 @@ export function ReceiptHistoryBlock({
             </table>
           </div>
 
-          <ul className="s10-card-list">
-            {data.content.map((r) => (
-              <li key={r.receiptId} className="s10-card-item">
-                <div className="mobile-row-top">
-                  <strong>#{r.receiptId} · Kỳ {formatPeriod(r.period)}</strong>
-                  <ResidentReceiptStatusBadge status={r.status} voidedAt={r.voidedAt} />
-                </div>
-                <div className="field-hint">
-                  Ngày thực thu: {formatBusinessDate(r.paidOn)} · Ghi nhận: {formatInstantVn(r.recordedAt)}
-                </div>
-                <div>
-                  Tiền đã nộp: <strong>{formatVnd(r.amount)}</strong>
-                </div>
-                <div className="field-hint">
-                  Áp dụng: {formatVnd(r.appliedAmount)} · Số dư phát sinh ban đầu: {formatVnd(r.creditAmount)}
-                </div>
-                {(r.hasLateReason || r.hasVoidReason) && (
-                  <div>
-                    <span className="badge badge-neutral">
-                      {r.hasVoidReason ? 'Đã lưu lý do hủy tại BQL' : 'Ghi nhận muộn (có lý do)'}
-                    </span>
-                  </div>
-                )}
-                {showInvoiceLink && (
-                  <div style={{ marginTop: '4px' }}>
-                    <Link to={`/resident/invoices/${r.invoiceId}`} className="btn btn-ghost btn-sm">
-                      Xem hóa đơn
-                    </Link>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
 
           <Pager
             page={page}
@@ -460,7 +427,7 @@ export function AllocationHistoryBlock({
         />
       ) : (
         <>
-          <div className="table-scroll s10-desktop-table">
+          <div className="table-scroll">
             <table className="ledger-table">
               <thead>
                 <tr>
@@ -505,34 +472,6 @@ export function AllocationHistoryBlock({
             </table>
           </div>
 
-          <ul className="s10-card-list">
-            {data.content.map((a) => (
-              <li key={a.allocationId} className="s10-card-item">
-                <div className="mobile-row-top">
-                  <strong>#{a.allocationId} · Kỳ {formatPeriod(a.period)}</strong>
-                  <ResidentAllocationStatusBadge status={a.status} reversedAt={a.reversedAt} />
-                </div>
-                <div>
-                  Số tiền bù trừ: <strong>{formatVnd(a.amount)}</strong>
-                </div>
-                <div className="field-hint">
-                  Ghi nhận: {formatInstantVn(a.recordedAt)}
-                </div>
-                {a.hasReverseReason && (
-                  <div>
-                    <span className="badge badge-neutral">Đã lưu lý do đảo tại BQL</span>
-                  </div>
-                )}
-                {showInvoiceLink && (
-                  <div style={{ marginTop: '4px' }}>
-                    <Link to={`/resident/invoices/${a.invoiceId}`} className="btn btn-ghost btn-sm">
-                      Xem hóa đơn
-                    </Link>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
 
           <Pager
             page={page}

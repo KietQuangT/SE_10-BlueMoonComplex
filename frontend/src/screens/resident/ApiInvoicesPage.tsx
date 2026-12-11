@@ -223,23 +223,23 @@ export function ApiInvoicesPage(): React.ReactElement {
 
   return (
     <>
-      <div className="s10-toolbar-row">
-        <ScreenHeader
-          screenCode="M-32"
-          title="Hóa đơn và lịch sử đóng phí"
-          description="Chỉ hiển thị hóa đơn của hộ bạn. Nộp tiền mặt trực tiếp cho Ban quản lý hoặc Kế toán."
-          contract="api-live"
-          tierLabel="Mức A"
-        />
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleReloadAll}
-          aria-label="Tải lại toàn bộ dữ liệu"
-        >
-          Tải lại
-        </button>
-      </div>
+      <ScreenHeader
+        screenCode="M-32"
+        title="Hóa đơn và lịch sử đóng phí"
+        description="Chỉ hiển thị hóa đơn của hộ bạn. Nộp tiền mặt trực tiếp cho Ban quản lý hoặc Kế toán."
+        contract="api-live"
+        tierLabel="Mức A"
+        actions={
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleReloadAll}
+            aria-label="Tải lại toàn bộ dữ liệu"
+          >
+            Tải lại
+          </button>
+        }
+      />
 
       {/* Summary strip */}
       {summaryLoading ? (
@@ -247,45 +247,30 @@ export function ApiInvoicesPage(): React.ReactElement {
       ) : summaryError ? (
         <ErrorRetryPanel message={summaryError} onRetry={() => void loadSummary()} />
       ) : summary ? (
-        <section className="wayfinding-strip" aria-label="Tóm tắt nghĩa vụ của hộ">
-          <div className="wayfinding-station">
-            <span className="station-title">
-              <span className={`station-node${summary.outstandingInvoiceCount > 0 ? ' amber' : ''}`} />
-              Còn nợ bắt buộc
-            </span>
-            <span className={`station-figure${summary.outstandingInvoiceCount > 0 ? ' due' : ''}`}>
-              {formatVnd(summary.totalOutstanding)}
-            </span>
-            <span className="station-sub">
-              {summary.outstandingInvoiceCount} hóa đơn còn nợ
-            </span>
-          </div>
-
-          <div className="wayfinding-station">
-            <span className="station-title">
-              <span className={`station-node${summary.nearestDueDate ? '' : ' neutral'}`} />
-              Hạn nộp gần nhất
-            </span>
-            <span className="station-figure">
-              {summary.nearestDueDate ? formatBusinessDate(summary.nearestDueDate) : '—'}
-            </span>
-            <span className="station-sub">
-              {summary.nearestDueDate
-                ? summary.nearestDuePeriod
-                  ? `Kỳ ${formatPeriod(summary.nearestDuePeriod)}`
-                  : 'Hạn nộp gần nhất'
-                : 'Không có hóa đơn còn nợ'}
-            </span>
-          </div>
-
-          <div className="wayfinding-station">
-            <span className="station-title">
-              <span className="station-node neutral" />
-              Số dư để bù trừ
-            </span>
-            <span className="station-figure">{formatVnd(summary.creditBalance)}</span>
-            <span className="station-sub">Số dư dùng bù trừ hóa đơn, không tự trừ nợ</span>
-          </div>
+        <section className="resident-balance" aria-label="Tóm tắt nghĩa vụ của hộ">
+          <span className="field-hint">Còn nợ bắt buộc</span>
+          <strong className="resident-money tabular">{formatVnd(summary.totalOutstanding)}</strong>
+          <p>{summary.outstandingInvoiceCount} hóa đơn còn nợ</p>
+          <dl className="resident-facts detail-dl">
+            <div>
+              <dt>Hạn nộp gần nhất</dt>
+              <dd className="tabular">
+                {summary.nearestDueDate ? formatBusinessDate(summary.nearestDueDate) : '—'}
+              </dd>
+              <dd className="field-hint">
+                {summary.nearestDueDate
+                  ? summary.nearestDuePeriod
+                    ? `Kỳ ${formatPeriod(summary.nearestDuePeriod)}`
+                    : 'Hạn nộp gần nhất'
+                  : 'Không có hóa đơn còn nợ'}
+              </dd>
+            </div>
+            <div>
+              <dt>Số dư để bù trừ</dt>
+              <dd className="tabular">{formatVnd(summary.creditBalance)}</dd>
+              <dd className="field-hint">Số dư dùng bù trừ hóa đơn, không tự trừ nợ</dd>
+            </div>
+          </dl>
         </section>
       ) : null}
 
@@ -363,7 +348,7 @@ export function ApiInvoicesPage(): React.ReactElement {
           </div>
         ) : (
           <>
-            <div className="table-scroll invoice-desktop-table">
+            <div className="table-scroll">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -420,29 +405,6 @@ export function ApiInvoicesPage(): React.ReactElement {
               </table>
             </div>
 
-            <ul className="invoice-mobile-list">
-              {invoicesData.content.map((inv) => (
-                <li key={inv.invoiceId}>
-                  <button
-                    type="button"
-                    className="invoice-mobile-item mobile-row-btn"
-                    onClick={() => navigate(`/resident/invoices/${inv.invoiceId}`)}
-                  >
-                    <span className="mobile-row-top">
-                      <strong className="tabular">Kỳ {formatPeriod(inv.period)}</strong>
-                      <ResidentInvoiceStatusBadge
-                        invoiceStatus={inv.invoiceStatus}
-                        paymentStatus={inv.paymentStatus}
-                      />
-                    </span>
-                    <span className="mobile-row-figure tabular">{formatVnd(inv.remaining)}</span>
-                    <span className="field-hint">
-                      Hạn nộp {formatBusinessDate(inv.dueDate)} · Tổng {formatVnd(inv.total)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
 
             <Pager
               page={invoicePage}
