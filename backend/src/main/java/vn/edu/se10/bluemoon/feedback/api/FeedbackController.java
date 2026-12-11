@@ -26,7 +26,8 @@ public class FeedbackController {
     public FeedbackController(FeedbackService service) { this.service=service; }
     @PostMapping("/resident/feedback")
     public ResponseEntity<FeedbackResponse> submit(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request) {
-        if (!(request instanceof MultipartHttpServletRequest multipart))
+        var multipart=org.springframework.web.util.WebUtils.getNativeRequest(request,MultipartHttpServletRequest.class);
+        if (multipart==null)
             return ResponseEntity.status(HttpStatus.CREATED).body(service.submit(user,null,List.of(),true));
         boolean invalid=!Set.of("images").containsAll(multipart.getMultiFileMap().keySet()) || !Set.of("description").containsAll(multipart.getParameterMap().keySet());
         return ResponseEntity.status(HttpStatus.CREATED).body(service.submit(user,multipart.getParameter("description"),multipart.getFiles("images"),invalid));
