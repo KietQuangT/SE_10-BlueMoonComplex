@@ -19,7 +19,7 @@ function fakeCanvas() {
   const ctx = new Proxy<Record<string, unknown>>({}, {
     get(target, key) {
       if (key in target) return target[key as string];
-      if (key === 'createRadialGradient') return () => ({ addColorStop: () => {} });
+      if (key === 'createRadialGradient' || key === 'createLinearGradient') return (...args: unknown[]) => { calls.push([key, ...args]); return { addColorStop: () => {} }; };
       return (...args: unknown[]) => { calls.push([key, ...args]); };
     },
     set(target, key, value) {
@@ -58,6 +58,18 @@ it('draws an identical still sky at different elapsed times', () => {
   }
 });
 
+it('draws round stars and moving meteors on the connected dark sky', () => {
+  const { element, calls } = fakeCanvas();
+  document.documentElement.dataset.theme = 'dark';
+  drawLoginSky(element, frame);
+  expect(calls).toContainEqual(['fillStyle', '#142432']);
+  expect(calls.filter(call => call[0] === 'arc').length).toBeGreaterThanOrEqual(120);
+  expect(calls.some(call => call[0] === 'createLinearGradient')).toBe(false);
+  calls.length = 0;
+  drawLoginSky(element, { ...frame, moving: true, elapsed: 500 });
+  expect(calls.some(call => call[0] === 'createLinearGradient')).toBe(true);
+});
+
 it('repaints both canvases on theme change while paused and unsubscribes on unmount', async () => {
   const painters = new Set<(value: motion.ArtFrame) => void>();
   const unsubscribes: ReturnType<typeof vi.fn>[] = [];
@@ -75,7 +87,7 @@ it('repaints both canvases on theme change while paused and unsubscribes on unmo
   calls.length = 0;
   await act(async () => { document.documentElement.dataset.theme = 'light'; });
   expect(calls.filter(call => call[0] === 'fillStyle' && call[1] === '#f8fafb').length).toBeGreaterThan(0);
-  expect(calls.filter(call => call[0] === 'fillStyle' && call[1] === '#f8fafb').length).toBeGreaterThan(0);
+  expect(calls.some(call => call[0] === 'createRadialGradient')).toBe(true);
   result.unmount();
   expect(unsubscribes).toHaveLength(2);
   expect(unsubscribes.every(unsubscribe => unsubscribe.mock.calls.length === 1)).toBe(true);

@@ -20,7 +20,7 @@ function contextFor(element: HTMLCanvasElement) {
   return new Proxy<Record<string, unknown>>({}, {
     get(target, key) {
       if (key in target) return target[key as string];
-      if (key === 'createRadialGradient') return (...args: unknown[]) => {
+      if (key === 'createRadialGradient' || key === 'createLinearGradient') return (...args: unknown[]) => {
         output.push([key, ...args]);
         return { addColorStop: (...stop: unknown[]) => output.push(['addColorStop', ...stop]) };
       };
