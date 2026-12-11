@@ -7,12 +7,16 @@ const blocks = [
   { x: 402, y: 175, w: 163, h: 219, d: 40, cols: 6, rows: 8, front: '#42647e', side: '#22384c' },
   { x: 579, y: 265, w: 86, h: 129, d: 23, cols: 3, rows: 4, front: '#344e65', side: '#203344' },
 ];
+const lightColors: Record<string, string> = {'#142432': '#f8fafb', '#84a7c3': '#e1e7ec', '#9dbbd0': '#284e76', '#607f96': '#537894', '#263c4f': '#b1c2d1', '#7795aa': '#c6d3de', '#b1cadb': '#284e76', '#c0d0db': '#36526a', '#b0c3d0': '#36526a', '#182e40': '#284e76', '#1e384c': '#e8edf0', '#91adbf': '#537894', '#adc0cd': '#36526a', '#122b3e': '#dce4eb', '#324e63': '#b1c2d1', '#b1c6d6': '#284e76', '#a0bacd': '#36526a', '#9ab4c7': '#537894', '#304a5d': '#c6d3de', '#203a4c': '#b1c2d1', '#9eb5c4': '#284e76', '#86a7b9': '#36526a', '#577b8e': '#537894', '#b4c5cc': '#284e76', '#b7b79e': '#537894', '#4e7088': '#36526a', '#36526a': '#b1c2d1', '#1c3245': '#91adbf', '#537894': '#c6d3de', '#263f54': '#9eb5c4', '#42647e': '#b1c2d1', '#22384c': '#91adbf', '#344e65': '#c6d3de', '#203344': '#9eb5c4', 'rgba(181,204,217,.38)': 'rgba(40,78,118,.38)'};
+
 export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: ArtFrame) {
+  const light = document.documentElement.dataset.theme === 'light';
+  const color = (dark: string) => light ? lightColors[dark] ?? dark : dark;
   const f = fit(canvas);
   if (!f) return;
   const { ctx: c, w, h } = f;
   c.clearRect(0, 0, w, h);
-  c.fillStyle = '#142432';
+  c.fillStyle = color('#142432');
   c.fillRect(0, 0, w, h);
   const mobile = w <= 680 && h < 420;
   const top = mobile ? 49 : 78,
@@ -39,7 +43,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
   c.save();
   c.translate(mx * 0.5, my * 0.5);
   c.globalAlpha = wash;
-  c.fillStyle = '#84a7c3';
+  c.fillStyle = color('#84a7c3');
   c.beginPath();
   c.arc(501, 146, 118, 0, Math.PI * 2);
   c.fill();
@@ -72,7 +76,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
   c.translate(mx * 0.5, my * 0.5);
   c.beginPath();
   c.arc(501, 146, 124, -Math.PI * 0.65, -Math.PI * 0.65 + Math.PI * 2 * ink);
-  c.strokeStyle = '#9dbbd0';
+  c.strokeStyle = color('#9dbbd0');
   c.lineWidth = 0.8;
   c.stroke();
   c.restore();
@@ -85,7 +89,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [745 - i * 14, y],
       ],
       smooth(ink * 1.6 - i * 0.11),
-      '#607f96',
+      color('#607f96'),
       i === 0 ? 1.6 : 0.6,
     );
   }
@@ -102,7 +106,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
       [63, 305],
       [63, 394],
     ],
-    '#263c4f',
+    color('#263c4f'),
   );
   poly(
     c,
@@ -114,7 +118,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
       [737, 289],
       [737, 394],
     ],
-    '#263c4f',
+    color('#263c4f'),
   );
   c.restore();
   blocks.forEach((b, i) => {
@@ -143,7 +147,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + ww, y + hh],
         [x, y + hh],
       ],
-      b.front,
+      color(b.front),
     );
     poly(
       c,
@@ -153,7 +157,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + ww + d, y + hh - 18],
         [x + ww, y + hh],
       ],
-      b.side,
+      color(b.side),
     );
     poly(
       c,
@@ -163,10 +167,10 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + ww + d, y - 18],
         [x + ww, y],
       ],
-      '#7795aa',
+      color('#7795aa'),
     );
     c.restore();
-    pen(c, outline, p, '#b1cadb', 1.35);
+    pen(c, outline, p, color('#b1cadb'), 1.35);
     pen(
       c,
       [
@@ -175,7 +179,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + ww + d, y - 18],
       ],
       p,
-      '#c0d0db',
+      color('#c0d0db'),
       1.25,
     );
     pen(
@@ -185,7 +189,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + ww, y + hh],
       ],
       p,
-      '#b0c3d0',
+      color('#b0c3d0'),
       1.15,
     );
     const gap = ww / cols,
@@ -203,7 +207,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
           [x + ww + d - 2, yy + rh - 20],
         ],
         1,
-        '#182e40',
+        color('#182e40'),
         0.8,
       );
       for (let k = 0; k < cols; k++) {
@@ -214,9 +218,9 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         const glow = smooth((sec - 3.9 - variation * 1.5) / 0.7),
           litNow = lit && glow > 0.02;
         const wave = 0.84 + 0.16 * Math.sin(time * 0.7 + i + j * 0.6 + k);
-        c.fillStyle = litNow ? `rgba(221,213,174,${glow * wave})` : '#1e384c';
+        c.fillStyle = litNow ? light ? `rgba(248,250,251,${glow * wave})` : `rgba(221,213,174,${glow * wave})` : color('#1e384c');
         c.fillRect(xx, yy + 2, wwin, Math.max(3, rh * 0.58));
-        c.strokeStyle = '#91adbf';
+        c.strokeStyle = color('#91adbf');
         c.lineWidth = 0.55;
         c.strokeRect(xx, yy + 2, wwin, Math.max(3, rh * 0.58));
         if (variation > 0.58)
@@ -227,7 +231,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
               [xx + wwin * 0.5, yy + 2 + rh * 0.58],
             ],
             1,
-            '#adc0cd',
+            color('#adc0cd'),
             0.55,
           );
       }
@@ -242,7 +246,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
             [xx + d * 0.28, yy2 + rh * 0.48 - 4],
             [xx, yy2 + rh * 0.48],
           ],
-          '#122b3e',
+          color('#122b3e'),
         );
       }
     }
@@ -254,7 +258,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
           [x + k * gap, y + hh],
         ],
         1,
-        'rgba(181,204,217,.38)',
+        color('rgba(181,204,217,.38)'),
         0.65,
       );
     c.restore();
@@ -271,9 +275,9 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
       ];
       c.save();
       c.globalAlpha = a;
-      poly(c, pts, '#324e63');
+      poly(c, pts, color('#324e63'));
       c.restore();
-      pen(c, pts, p, '#b1c6d6', 0.9);
+      pen(c, pts, p, color('#b1c6d6'), 0.9);
       pen(
         c,
         [
@@ -282,7 +286,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
           [tx + 29, ty - 35],
         ],
         p,
-        '#a0bacd',
+        color('#a0bacd'),
         0.8,
       );
     }
@@ -296,7 +300,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
           [x + ww + d - 1, y + j * 7 - 16],
         ],
         1,
-        '#9ab4c7',
+        color('#9ab4c7'),
         0.65,
       );
     c.restore();
@@ -312,7 +316,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
       [699, 414],
       [62, 414],
     ],
-    '#304a5d',
+    color('#304a5d'),
   );
   poly(
     c,
@@ -322,7 +326,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
       [650, 431],
       [108, 431],
     ],
-    '#203a4c',
+    color('#203a4c'),
   );
   c.restore();
   const trees = [
@@ -342,7 +346,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + dx, y - r],
       ],
       p,
-      '#9eb5c4',
+      color('#9eb5c4'),
       1.3,
     );
     const rand = seeded(800 + i);
@@ -360,7 +364,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
           [xx + 4, yy - 3],
         ],
         1,
-        j % 4 === 0 ? '#86a7b9' : '#577b8e',
+        j % 4 === 0 ? color('#86a7b9') : color('#577b8e'),
         0.8 + rand() * 0.6,
       );
     }
@@ -373,7 +377,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
     const xx = 235 + ((time * 8 + j * 158) % 285),
       yy = 419 + j * 3;
     const step = Math.sin(time * 5 + j);
-    c.fillStyle = '#b4c5cc';
+    c.fillStyle = color('#b4c5cc');
     c.beginPath();
     c.arc(xx, yy - 10, 2, 0, Math.PI * 2);
     c.fill();
@@ -385,7 +389,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [xx - 2 - step * 2, yy + 3],
       ],
       1,
-      '#b4c5cc',
+      color('#b4c5cc'),
       1.1,
     );
     pen(
@@ -395,7 +399,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [xx + 2 + step * 2, yy + 3],
       ],
       1,
-      '#b4c5cc',
+      color('#b4c5cc'),
       1.1,
     );
   }
@@ -416,7 +420,7 @@ export function drawArt(canvas: HTMLCanvasElement, { elapsed, cursor, moving }: 
         [x + len + drift, y],
       ],
       1,
-      i % 8 === 0 ? '#b7b79e' : '#4e7088',
+      i % 8 === 0 ? color('#b7b79e') : color('#4e7088'),
       i % 8 === 0 ? 1.15 : 0.65,
     );
   }

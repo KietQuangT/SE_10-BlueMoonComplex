@@ -14,6 +14,7 @@ it('lets the visitor pause and resume the decorative login background', () => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem });
   const { container } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
   expect(container.querySelector('canvas.bm-login-art')).toHaveAttribute('aria-hidden', 'true');
+  expect(container.querySelector('.login-main canvas.bm-login-sky')).toHaveAttribute('aria-hidden', 'true');
   const pause = screen.getByRole('button', { name: 'Tạm dừng chuyển động' });
   fireEvent.click(pause);
   const resume = screen.getByRole('button', { name: 'Bật chuyển động' });
