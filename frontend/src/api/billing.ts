@@ -3,7 +3,7 @@ export interface Page<T> { content: T[]; page: number; size: number; totalElemen
 export interface Period { id: number; period: string; dueDate: string; status: string; version: number; latestRevision: number; expired: boolean; editable: boolean; allowedActions: string[]; householdCount: number | null; total: string | null; returnReason: string | null; cancelReason: string | null }
 export interface Line { feeTypeCode: string; feeTypeName: string; quantity: string; unitPrice: string; amount: string }
 export interface Household { householdId: number; householdCode: string; apartmentCode: string; areaM2: string; lines: Line[]; total: string }
-export interface Submission { revision: number | null; householdCount: number; total: string; version: number; households: Page<Household> }
+export interface Submission { revision: number | null; householdCount: number; total: string; version: number; households: Page<Household>; missingImports?: { service: string; householdCodes: string[] }[] }
 export const listBillingPeriods = (page: number) => getAuthenticated<Page<Period>>(`/api/v1/billing-periods?page=${page}&size=10`);
 export const createPeriod = (period: string, dueDate: string) => sendAuthenticatedWrite<Period>('/api/v1/billing-periods', 'POST', { period, dueDate });
 export const updatePeriod = (id: number, dueDate: string, version: number) => sendAuthenticatedWrite<Period>(`/api/v1/billing-periods/${id}`, 'PATCH', { dueDate, version });

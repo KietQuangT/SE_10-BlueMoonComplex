@@ -25,9 +25,9 @@ export interface ResidentInvoiceSummary {
 export interface ResidentInvoiceLine {
   feeTypeCode: string;
   feeTypeName: string;
-  calculationMethod: 'AREA' | 'PER_HOUSEHOLD';
+  calculationMethod: 'AREA' | 'PER_HOUSEHOLD' | 'PER_VEHICLE' | 'IMPORTED';
   quantity: string;
-  unit: 'M2' | 'HOUSEHOLD';
+  unit: 'M2' | 'HOUSEHOLD' | 'VEHICLE' | 'MONTH';
   areaM2: string | null;
   unitPrice: string;
   amount: string;

@@ -9,6 +9,7 @@ import * as voluntary from '../api/voluntary';
 const state = vi.hoisted(() => ({ role: 'ADMIN', username: 'user' }));
 vi.mock('../state/AppStateContext', () => ({ useAppState: () => ({ user: { role: state.role, username: state.username }, handleCallFailure: messageForError }) }));
 vi.mock('../api/billing', () => ({ listBillingPeriods: vi.fn(), periodPreview: vi.fn(), periodInvoices: vi.fn(), periodSubmission: vi.fn(), createPeriod: vi.fn(), updatePeriod: vi.fn(), periodAction: vi.fn() }));
+vi.mock('../api/feeImports', () => ({ listFeeImports: vi.fn(async () => []), uploadFeeImport: vi.fn(), markNotCollected: vi.fn() }));
 vi.mock('../api/voluntary', () => ({ listCampaigns: vi.fn(), listContributions: vi.fn(), listDonors: vi.fn(), recordContribution: vi.fn(), saveCampaign: vi.fn(), campaignAction: vi.fn(), voidContribution: vi.fn() }));
 const page = <T,>(content: T[]) => ({ content, page: 0, size: 10, totalElements: content.length, totalPages: 1 });
 const campaignOpensOn = '2000-01-01';

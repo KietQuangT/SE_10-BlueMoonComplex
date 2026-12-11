@@ -38,6 +38,10 @@ export async function parseProblem(res: Response): Promise<ProblemDetailError> {
     title: typeof payload.title === 'string' ? payload.title : undefined,
     detail: typeof payload.detail === 'string' ? payload.detail : undefined,
     code: typeof payload.code === 'string' ? payload.code : undefined,
+    // Chỉ giữ số dòng và mã lỗi; không mang nội dung ô tệp import lên giao diện.
+    errors: Array.isArray(payload.errors)
+      ? (payload.errors as Record<string, unknown>[]).map((e) => ({ line: Number(e?.line), code: String(e?.code) }))
+      : undefined,
     requestId,
   };
 }
@@ -147,7 +151,7 @@ export async function sendAuthenticatedWrite<TResponse>(
         [tokenObj.headerName]: tokenObj.token,
         ...extraHeaders,
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof Blob ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
   };
 
