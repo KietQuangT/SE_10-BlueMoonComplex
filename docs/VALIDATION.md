@@ -422,7 +422,7 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Chưa kiểm: hai kế toán thao tác cùng lúc.
 - Còn thiếu của V2-60: màn xe, thông báo, phản ánh, nút QR. Loại phí tùy chỉnh và chọn hộ theo kỳ (Sơn yêu cầu 11/12/2026) là V2-12, mục dưới, chung PR.
 
-### V2-12 — loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ — 11/12/2026 (chưa tick)
+### V2-12 — loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ — 11/12/2026 (đã tick)
 
 - Phạm vi theo D46: ba cách tính (mỗi hộ, diện tích, số thành viên); bỏ hộ khỏi phí tùy chỉnh, điện, nước, internet kèm lý do; migration `V18`; UI.
 - Lệnh và kết quả (backend): `qa-full.sh` ba lượt liên tiếp trên cây `8b2ce2ef`, mỗi lượt unit 534/0 lỗi và integration 367/0 lỗi, 4 bỏ qua. Sau lượt này backend chỉ sửa một chú thích trong test.
@@ -434,4 +434,6 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - **Thiết kế lại giao diện kỳ thu (cùng ngày, theo file mẫu):** ba màn danh sách kỳ, không gian kỳ, danh sách hộ từng khoản; bản trình thẻ/bảng; mục loại phí tự tạo ở Đơn giá. Backend không đổi. `npm test` 343/343, `npm run build` đạt; 10 đột biến (phạm vi thao tác hàng loạt, lý do, số tiền, quyền sửa, chặn rời trang, khóa phiên bản khi trình và phát hành, đọc đủ trang) đều làm test đỏ. Review Opus chỉ đọc: một lỗi chặn (rời màn khi đang lưu) đã sửa kèm test.
 - Kiểm hiển thị: Chrome headless chạy app thật với **API giả** ở 1440, 1024, 768, 390, 360, cả sáng và tối, vai kế toán và ban quản trị: không tràn ngang, không lỗi console; cư dân vào đường dẫn kỳ thu bị route guard phía client chặn (chưa kiểm 403 của server cho các màn này).
 - Khác file mẫu do API không trả dữ liệu: không có tên chủ hộ; tải CSV và "Không thu" ghi ngay (không chờ "Lưu danh sách"); tổng tiền kỳ nháp ở danh sách kỳ để "—"; nút Back của trình duyệt và đăng xuất không hỏi khi còn thay đổi chưa lưu.
-- Chưa kiểm: giao diện mới với backend thật (đăng nhập thật), điện thoại thật. Chưa báo Quân (phải báo trước khi merge).
+- Verifier trên `main` đã merge (`e209046`): unit 534/0, integration 367/0 lỗi, 4 bỏ qua; 4 ca này chạy riêng với user có quyền tạo schema: 4/4. `npm test` 343/343, build đạt.
+- Sơn báo đã thử tay trên bản công khai với backend thật (`e209046`) và đạt (coordinator không quan sát).
+- Chưa kiểm: điện thoại thật. PR #89 đã merge trước khi báo Quân.
