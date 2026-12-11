@@ -104,7 +104,7 @@ class FeedbackIT {
     }
     @Test void qa02_migrateFrom18() throws Exception {
         String schema="qa_feedback_"+UUID.randomUUID().toString().replace("-","");
-        try {
+        try (AutoCloseable dropSchema=()->jdbc.execute("DROP DATABASE IF EXISTS "+schema)) {
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).createSchemas(true).target("18").load().migrate();
             try(var c=dataSource.getConnection()) {
                 String original=c.getCatalog(); c.setCatalog(schema);
@@ -119,7 +119,15 @@ class FeedbackIT {
                     assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM feedback",Integer.class)); assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM feedback_images",Integer.class));
                 } finally { c.setCatalog(original); }
             }
-        } finally { jdbc.execute("DROP DATABASE IF EXISTS "+schema); }
+        } catch (Exception failure) {
+            for (Throwable cause=failure;cause!=null;cause=cause.getCause()) {
+                if (cause instanceof java.sql.SQLException sql && (sql.getErrorCode()==1044 || sql.getErrorCode()==1142))
+                    Assumptions.abort("BLOCKED qa02: MySQL lacks CREATE DATABASE privilege");
+                if (cause.getMessage()!=null && cause.getMessage().toLowerCase(Locale.ROOT).contains("access denied") && cause.getMessage().toLowerCase(Locale.ROOT).contains("database"))
+                    Assumptions.abort("BLOCKED qa02: MySQL lacks CREATE DATABASE privilege");
+            }
+            throw failure;
+        }
     }
     @Test void qa03_submitAndAudit() throws Exception {
         var r=send(ra1,"  Bóng đèn hỏng  ",file("images",image("jpeg",5,5)),file("images",image("png",5,5))); long f=id(r); var b=body(r);
