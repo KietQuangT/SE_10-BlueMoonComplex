@@ -412,3 +412,12 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `-Pintegration verify` trên MySQL 8.4 dùng một lần, user như CI: 533 unit, 328 integration, 0 lỗi, 3 skip.
 - `ReceiptPrintIT`: 10/10, do worker và verifier chạy riêng, khớp. Review Opus: đạt.
 - Chưa kiểm: trang in, PDF tiếng Việt (V2-23); đăng nhập/session thật; đua hủy với đọc. Phần log của qa09 vẫn đạt khi không có dòng log; HEAD và dấu `/` cuối chưa gửi request. Hộ `INACTIVE` đọc được biên lai (Sơn chốt giữ), chưa có ca test.
+
+### V2-60 lượt 1 — UI import điện, nước, internet và trình kỳ thu — 11/12/2026 (chưa tick)
+
+- Chỉ `frontend/`: panel import ở màn kỳ thu; màn Đơn giá cho tạo đơn giá tháng hiện tại (có xác nhận); hóa đơn cư dân hiện đúng đơn vị `xe`, `tháng`.
+- `npm test` 308/308, `npm run build` qua (sau cùng thêm câu hướng dẫn khi bấm nhầm "Không thu" và 1 test, chỉ người viết chạy). Verifier chạy lại độc lập 306/306 và 31 đột biến (30 đỏ); đột biến còn sống được thêm 1 test, chỉ người viết chạy.
+- QA verifier: vòng 1 19/20 (qa08 assert yếu, đã sửa), vòng 2 20/20. Prepass Codex nêu 2 lỗi, đã sửa. Review Opus: đạt, không lỗi chặn. Sau review và QA vòng 2 còn một dòng sửa và một test, chỉ người viết chạy. Hồ sơ ở `_agents_workspace/V2-60/` (ngoài repo).
+- Sơn tự thử trên backend dev: trình được kỳ 2026-12, sang Chờ duyệt, tổng đúng (M-01); rộng 360px đạt (M-02). Theo lời Sơn, không lưu ảnh.
+- Chưa kiểm: hai kế toán thao tác cùng lúc.
+- Còn thiếu của V2-60: màn xe, thông báo, phản ánh, nút QR. Loại phí tùy chỉnh (Sơn yêu cầu 11/12/2026) là việc riêng, chưa có hợp đồng.

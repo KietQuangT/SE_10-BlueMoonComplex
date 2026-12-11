@@ -3,6 +3,7 @@ import { ApiHttpError } from '../../api/client';
 import { createPeriod, listBillingPeriods, periodAction, periodPreview, periodInvoices, periodSubmission, updatePeriod, type Invoice, type Page, type Period, type Submission } from '../../api/billing';
 import { StatusBadge } from '../../components/Badge';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { FeeImportPanel, SERVICE_LABEL } from './FeeImportPanel';
 import { Pager } from './Pager';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
@@ -29,6 +30,8 @@ export function ApiBillingPage() {
   function failure(e: unknown) { if (e instanceof ApiHttpError && e.problem.code === 'STALE_VERSION') { setSelected(null); setHistory(false); } if (e instanceof ApiHttpError && e.problem.status === 401 && user) savedDraft = { username: user.username, period, dueDate, selected, reason, action: ['RETURN', 'CANCEL'].includes(action) ? action : '' }; if (e instanceof ApiHttpError && e.problem.code === 'BILLING_INPUT_CHANGED') { handleCallFailure(e); setSelected(null); setError('Dữ liệu tính phí đã thay đổi. Kế toán cần rút và trình lại kỳ thu.'); } else setError(handleCallFailure(e)); }
   async function save(e: React.FormEvent<HTMLFormElement>) { e.preventDefault(); if (busy) return; if (!dueDate || !e.currentTarget.checkValidity()) { setError('Ngày hạn nộp chưa hợp lệ. Kiểm tra rồi thử lại.'); return; } setBusy(true); setError(''); try { if (selected && selected.allowedActions.includes('UPDATE')) await updatePeriod(selected.id, dueDate, selected.version); else await createPeriod(period, dueDate); savedDraft = null; setSelected(null); setGeneration((n) => n + 1); } catch (err) { failure(err); } finally { setBusy(false); } }
   async function execute() { if (!selected || busy) return; if (['RETURN', 'CANCEL'].includes(action) && !reason.trim()) { setError('Nhập lý do trước khi xác nhận.'); return; } setBusy(true); setError(''); try { const body = action === 'ISSUE' ? { version: selected.version, revision: selected.latestRevision } : ['RETURN', 'CANCEL'].includes(action) ? { version: selected.version, reason: reason.trim() } : { version: selected.version }; await periodAction(selected.id, action.toLowerCase(), body); savedDraft = null; setAction(''); setReason(''); setSelected(null); setGeneration((n) => n + 1); } catch (e) { failure(e); setAction(''); } finally { setBusy(false); } }
+  const missing = preview?.missingImports ?? [];
+  const missingText = missing.map((m) => SERVICE_LABEL[m.service as keyof typeof SERVICE_LABEL] ?? m.service).join(', ');
   return <div className="wayfinding-page finance-page"><ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
     actions={user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE'))
       ? <a className="btn btn-primary" href="#billing-draft">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</a> : undefined} />
@@ -56,7 +59,7 @@ export function ApiBillingPage() {
     {user?.role === 'ACCOUNTANT' && (!selected || selected.allowedActions.includes('UPDATE')) && (
       <form id="billing-draft" tabIndex={-1} className="surface-box surface-box-pad stack-form" onSubmit={save}>
         <h2 className="box-title">{selected ? 'Sửa hạn nộp' : 'Lập kỳ thu'}</h2>
-        <p className="field-hint">Kỳ thu gồm toàn bộ hộ đang hoạt động, với phí quản lý và phí rác. Kế toán trình, Ban quản trị duyệt phát hành.</p>
+        <p className="field-hint">Kỳ thu gồm toàn bộ hộ đang hoạt động, với phí quản lý, phí rác, phí xe và tiền điện, nước, internet. Kế toán trình, Ban quản trị duyệt phát hành.</p>
         <fieldset className="form-grid s08-fieldset" disabled={busy}>
           <legend className="sr-only">Thông tin kỳ thu</legend>
           <label className="form-field">Tháng thu<input className="input" type="month" value={period} disabled={!!selected} onChange={(e) => setPeriod(e.target.value)} required /></label>
@@ -75,6 +78,12 @@ export function ApiBillingPage() {
           : <><label className="form-field s08-revision-field">Bản trình<select className="select" disabled={busy} value={revision} onChange={(e) => { setRevision(Number(e.target.value)); setPreviewPage(0); }}>{Array.from({ length: selected.latestRevision }, (_, i) => <option key={i + 1} value={i + 1}>Bản trình số {i + 1}</option>)}</select></label>
             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { setHistory(false); setPreviewPage(0); }}>{['ISSUED', 'CANCELLED'].includes(selected.status) ? 'Xem hóa đơn' : 'Xem hiện tại'}</button></>}
       </div>}
+      {!history && ['DRAFT', 'PENDING_APPROVAL'].includes(selected.status) && <FeeImportPanel
+        key={selected.id} periodId={selected.id} generation={generation} busy={busy} onBusy={setBusy} missing={missing}
+        pending={selected.status === 'PENDING_APPROVAL'}
+        canWrite={user?.role === 'ACCOUNTANT' && selected.allowedActions.some((a) => a === 'SUBMIT' || a === 'WITHDRAW')}
+        onChanged={() => setGeneration((n) => n + 1)} onAuthError={failure}
+      />}
       {preview && <>
         <p className="notice-box notice-info">{preview.householdCount} hộ · {formatVndDecimal(preview.total)}{preview.revision ? ` · Bản trình số ${preview.revision}` : ' · Xem trước theo dữ liệu hiện tại'}</p>
         <div className="s08-billing-items">{preview.households.content.map((h) => <article key={h.householdId}>
@@ -94,7 +103,8 @@ export function ApiBillingPage() {
         <Pager page={previewPage} totalPages={invoices.totalPages} onPageChange={setPreviewPage} label="Phân trang hóa đơn" disabled={busy} />
       </>}
       {!preview && !invoices && !error && <p className="s08-description" role="status">Đang tải chi tiết kỳ thu…</p>}
-      <div className="s08-actions">{Object.entries(actions).filter(([key]) => selected.allowedActions.includes(key) && (key !== 'SUBMIT' || (!history && preview?.revision === null && preview.version === selected.version)) && (key !== 'ISSUE' || (preview && preview.revision === selected.latestRevision && preview.version === selected.version))).map(([key, label]) => <button className={key === 'ISSUE' || key === 'SUBMIT' ? 'btn btn-primary' : 'btn btn-secondary'} type="button" disabled={busy} key={key} onClick={() => { setReason(''); setError(''); setAction(key); }}>{label}</button>)}<button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { savedDraft = null; setSelected(null); }}>Đóng chi tiết</button></div>
+      {missing.length > 0 && selected.allowedActions.includes('SUBMIT') && <p className="notice-box notice-warning">Còn thiếu dữ liệu import: {missingText}.</p>}
+      <div className="s08-actions">{Object.entries(actions).filter(([key]) => selected.allowedActions.includes(key) && (key !== 'SUBMIT' || (!history && preview?.revision === null && preview.version === selected.version)) && (key !== 'ISSUE' || (preview && preview.revision === selected.latestRevision && preview.version === selected.version))).map(([key, label]) => <button className={key === 'ISSUE' || key === 'SUBMIT' ? 'btn btn-primary' : 'btn btn-secondary'} type="button" disabled={busy || (key === 'SUBMIT' && missing.length > 0)} key={key} onClick={() => { setReason(''); setError(''); setAction(key); }}>{label}</button>)}<button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { savedDraft = null; setSelected(null); }}>Đóng chi tiết</button></div>
     </section>}
     <ConfirmDialog open={!!action} title={`${actions[action] ?? ''} kỳ ${selected?.period ?? ''}`} consequence={`${(action === 'SUBMIT' ? preview?.householdCount : selected?.householdCount) ?? 0} hộ, tổng ${formatVndDecimal((action === 'SUBMIT' ? preview?.total : selected?.total) ?? '0')}, bản trình số ${selected?.latestRevision ?? 0}.`} confirmLabel={actions[action] ?? 'Xác nhận'} busy={busy} onConfirm={() => void execute()} onCancel={() => { savedDraft = null; setAction(''); }}>{error && <p role="alert">{error}</p>}{['RETURN', 'CANCEL'].includes(action) && <label className="form-field">Lý do <textarea className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}</ConfirmDialog>
   </div>;

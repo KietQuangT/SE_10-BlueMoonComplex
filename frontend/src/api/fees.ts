@@ -4,7 +4,7 @@ export interface FeeType {
   id: number;
   code: string;
   name: string;
-  calculationMethod: 'AREA' | 'PER_HOUSEHOLD';
+  calculationMethod: 'AREA' | 'PER_HOUSEHOLD' | 'PER_VEHICLE' | 'IMPORTED';
   unit: string;
 }
 
