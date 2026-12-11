@@ -36,7 +36,10 @@ export type IconName =
   | 'car'
   | 'trash'
   | 'grid'
-  | 'list';
+  | 'list'
+  | 'qr'
+  | 'print'
+  | 'refresh';
 
 interface IconProps {
   name: IconName;
@@ -330,6 +333,30 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
           {title ? <title>{title}</title> : null}
           <rect x="3" y="4" width="18" height="4" rx="1" />
           <path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4" />
+        </svg>
+      );
+    case 'qr':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <rect x="3" y="3" width="7" height="7" />
+          <rect x="14" y="3" width="7" height="7" />
+          <rect x="3" y="14" width="7" height="7" />
+          <path d="M14 14h3v3h-3zM21 14v7h-7" />
+        </svg>
+      );
+    case 'print':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 12h.01" />
+        </svg>
+      );
+    case 'refresh':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M20 7v5h-5M4 17v-5h5M4.8 8a8 8 0 0 1 13-2L20 12M4 12l2.2 6a8 8 0 0 0 13-2" />
         </svg>
       );
   }

@@ -64,6 +64,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
             { to: '/admin/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
             { to: '/admin/billing-periods', label: 'Kỳ thu bắt buộc', icon: 'receipt' },
             { to: '/admin/collections', label: 'Tra cứu thu tiền', icon: 'wallet' },
+            { to: '/admin/payment-requests', label: 'Yêu cầu thanh toán', icon: 'qr' },
           ],
         },
         {
@@ -80,6 +81,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           heading: 'Phí',
           items: [
             { to: '/accountant/collections', label: 'Thu tiền mặt', icon: 'wallet' },
+            { to: '/accountant/payment-requests', label: 'Yêu cầu thanh toán', icon: 'qr' },
             { to: '/accountant/fee-rates', label: 'Đơn giá phí', icon: 'coins' },
             { to: '/accountant/billing-periods', label: 'Kỳ thu bắt buộc', icon: 'receipt' },
             { to: '/accountant/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
@@ -134,12 +136,14 @@ const PROFILE: NavItem = { to: '/profile', label: 'Hồ sơ và đổi mật kh�
 const REPORTS: Readonly<Record<string, string>> = {
   '/admin/reports/residency': 'Báo cáo lưu trú',
   '/accountant/collection-rate': 'Báo cáo tỷ lệ thu',
+  '/resident/payment-request': 'Thanh toán QR',
+  '/resident/payment-wallet': 'Ví mô phỏng',
 };
 
 export function AppShell(): React.ReactElement {
   const { user, households, logout, mode, forcedUiState } = useAppState();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state: routeState } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const railRef = useRef<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -192,7 +196,16 @@ export function AppShell(): React.ReactElement {
   const activeItem = navItems.find((item) => item.to === pathname)
     ?? navItems.find((item) => !item.end && pathname.startsWith(item.to + '/'));
   const error = forcedUiState === 'unauthorized-401' ? 401 : forcedUiState === 'forbidden-403' ? 403 : undefined;
-  const pageLabel = error ? 'Không thể truy cập' : REPORTS[pathname] ?? activeItem?.label;
+  const isReceiptRoute =
+    pathname.startsWith('/resident/receipts/') || pathname.startsWith('/accountant/receipts/');
+  const isFocusedResidentPayment =
+    user.role === 'RESIDENT' &&
+    (pathname === '/resident/payment-request' ||
+      pathname === '/resident/payment-wallet' ||
+      pathname.startsWith('/resident/receipts/'));
+  const pageLabel = error
+    ? 'Không thể truy cập'
+    : REPORTS[pathname] ?? (isReceiptRoute ? 'Biên lai' : activeItem?.label);
 
   const closeMenu = () => {
     returnFocus.current = true;
@@ -229,13 +242,26 @@ export function AppShell(): React.ReactElement {
     navigate('/login', { replace: true });
   };
 
+  const receiptOrigin =
+    typeof routeState === 'object' && routeState !== null && 'from' in routeState
+      ? (routeState as { from?: unknown }).from
+      : undefined;
   const renderLink = (item: NavItem) => (
     <NavLink
       key={item.to}
       to={item.to}
       end={item.end}
       role={menuOpen ? 'menuitem' : undefined}
-      className={({ isActive }) => `rail-link${isActive ? ' active' : ''}`}
+      className={({ isActive }) => {
+        const isAccountantReceipt = pathname.startsWith('/accountant/receipts/');
+        const receiptFromQueue = receiptOrigin === '/accountant/payment-requests';
+        const extraActive =
+          (item.to === '/resident/invoices' && isFocusedResidentPayment) ||
+          (isAccountantReceipt &&
+            ((receiptFromQueue && item.to === '/accountant/payment-requests') ||
+              (!receiptFromQueue && item.to === '/accountant/collections')));
+        return `rail-link${isActive || extraActive ? ' active' : ''}`;
+      }}
       onClick={() => {
         if (menuOpen && pathname === item.to) closeMenu();
       }}
@@ -253,7 +279,9 @@ export function AppShell(): React.ReactElement {
   );
 
   return (
-    <div className={`app-shell${user.role === 'RESIDENT' ? ' resident-shell' : ''}${menuOpen ? ' rail-open' : ''}`}>
+    <div
+      className={`app-shell${user.role === 'RESIDENT' ? ' resident-shell' : ''}${isFocusedResidentPayment ? ' v223-focused-shell' : ''}${menuOpen ? ' rail-open' : ''}`}
+    >
       <a className="skip-link" href="#main-content" inert={menuOpen}>
         Bỏ qua menu, tới nội dung chính
       </a>

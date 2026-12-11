@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   fetchResidentBillingSummary,
   fetchResidentInvoices,
@@ -10,6 +10,15 @@ import {
 } from '../../api/residentBilling';
 import { ApiHttpError } from '../../api/client';
 import { messageForError } from '../../api/errors';
+import {
+  buildCreatePaymentRequestCommand,
+  fetchCurrentPaymentRequest,
+  getResidentHadRequest,
+  isLocallyExpired,
+  markResidentHadRequest,
+  type ResidentPaymentRequest,
+} from '../../api/paymentRequests';
+import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import {
@@ -20,12 +29,15 @@ import {
 } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
 import { Pager } from '../s08/Pager';
+import { CreatePaymentRequestDialog } from '../paymentRequests/CreatePaymentRequestDialog';
+import { useResidentPaymentCommand } from '../paymentRequests/useResidentPaymentCommand';
 import {
   AllocationHistoryBlock,
   ReceiptHistoryBlock,
   ResidentInvoiceStatusBadge,
 } from './ResidentBillingHistory';
 import './s10.css';
+import '../paymentRequests/paymentLedger.css';
 
 export function ApiInvoicesPage(): React.ReactElement {
   const navigate = useNavigate();
@@ -48,6 +60,17 @@ export function ApiInvoicesPage(): React.ReactElement {
   const [invoicesLoading, setInvoicesLoading] = useState(true);
   const [invoicesError, setInvoicesError] = useState<string | null>(null);
 
+  // V2-23 payment request state
+  const { pending: pendingCommand, storageError, busy: cmdBusy, execute } =
+    useResidentPaymentCommand();
+  const [currentRequest, setCurrentRequest] = useState<ResidentPaymentRequest | null>(null);
+  const [currentLoading, setCurrentLoading] = useState(true);
+  const [currentMissing, setCurrentMissing] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [paymentBanner, setPaymentBanner] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
   // Filter state
   const [periodInput, setPeriodInput] = useState('');
   const [statusInput, setStatusInput] = useState<InvoiceFilterStatus>('ALL');
@@ -58,6 +81,7 @@ export function ApiInvoicesPage(): React.ReactElement {
   const isMountedRef = useRef(true);
   const summaryGenRef = useRef(0);
   const invoiceGenRef = useRef(0);
+  const currentGenRef = useRef(0);
   const isBlockedRef = useRef(false);
 
   useEffect(() => {
@@ -66,6 +90,7 @@ export function ApiInvoicesPage(): React.ReactElement {
       isMountedRef.current = false;
       summaryGenRef.current++;
       invoiceGenRef.current++;
+      currentGenRef.current++;
     };
   }, []);
 
@@ -76,6 +101,7 @@ export function ApiInvoicesPage(): React.ReactElement {
       setAuthError(true);
       setSummary(null);
       setInvoicesData(null);
+      setCurrentRequest(null);
       if (err instanceof ApiHttpError && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') {
         navigate('/profile?tab=password');
         return;
@@ -91,6 +117,7 @@ export function ApiInvoicesPage(): React.ReactElement {
       isBlockedRef.current = true;
       setSummary(null);
       setInvoicesData(null);
+      setCurrentRequest(null);
       if (err instanceof ApiHttpError && err.problem.code === 'PASSWORD_CHANGE_REQUIRED') {
         navigate('/profile?tab=password');
         return;
@@ -165,11 +192,55 @@ export function ApiInvoicesPage(): React.ReactElement {
     }
   }, [appliedPeriod, appliedStatus, invoicePage, handleAuthError, handleForbiddenError]);
 
+  const loadCurrentRequest = useCallback(async () => {
+    const gen = ++currentGenRef.current;
+    const keyAtStart = userKeyRef.current;
+    setCurrentLoading(true);
+    try {
+      const res = await fetchCurrentPaymentRequest();
+      if (!isMountedRef.current || userKeyRef.current !== keyAtStart || currentGenRef.current !== gen || isBlockedRef.current) return;
+      if (isLocallyExpired(res.expiresAt)) {
+        setCurrentRequest(null);
+        setCurrentMissing(true);
+      } else {
+        setCurrentRequest(res);
+        setCurrentMissing(false);
+        if (user?.username) {
+          markResidentHadRequest(user.username, user.householdId);
+        }
+      }
+    } catch (err: unknown) {
+      if (!isMountedRef.current || userKeyRef.current !== keyAtStart || currentGenRef.current !== gen) return;
+      if (err instanceof ApiHttpError) {
+        if (err.problem.status === 401) {
+          handleAuthError(err);
+          return;
+        }
+        if (err.problem.status === 403) {
+          handleForbiddenError(err);
+          return;
+        }
+        if (err.problem.status === 404 && err.problem.code === 'PAYMENT_REQUEST_NOT_FOUND') {
+          setCurrentRequest(null);
+          setCurrentMissing(true);
+          return;
+        }
+      }
+      setCurrentRequest(null);
+      setCurrentMissing(false);
+    } finally {
+      if (isMountedRef.current && userKeyRef.current === keyAtStart && currentGenRef.current === gen) {
+        setCurrentLoading(false);
+      }
+    }
+  }, [handleAuthError, handleForbiddenError, user?.householdId, user?.username]);
+
   useEffect(() => {
     if (!authError && !forbiddenError) {
       void loadSummary();
+      void loadCurrentRequest();
     }
-  }, [loadSummary, reloadTrigger, authError, forbiddenError]);
+  }, [loadSummary, loadCurrentRequest, reloadTrigger, authError, forbiddenError]);
 
   useEffect(() => {
     if (!authError && !forbiddenError) {
@@ -195,10 +266,105 @@ export function ApiInvoicesPage(): React.ReactElement {
     isBlockedRef.current = false;
     setForbiddenError(null);
     setAuthError(false);
+    setPaymentError(null);
+    setReloadTrigger((prev) => prev + 1);
+  };
+
+  const handleCreateAllDebt = async () => {
+    if (!summary || cmdBusy || pendingCommand || storageError) return;
+    const keyAtStart = userKeyRef.current;
+    setCreateError(null);
+    setPaymentError(null);
+    setPaymentBanner(null);
+    const command = buildCreatePaymentRequestCommand({
+      invoiceId: null,
+      label: 'Tạo yêu cầu thanh toán tổng nợ',
+    });
+    const result = await execute(command, true);
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart) return;
+
+    if (result.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      setCreateDialogOpen(false);
+      navigate('/profile?tab=password');
+      return;
+    }
+
+    if (result.ok) {
+      currentGenRef.current += 1;
+      setCreateDialogOpen(false);
+      if (result.reconciledCurrent) {
+        setCurrentRequest(result.reconciledCurrent);
+        setCurrentMissing(false);
+        navigate('/resident/payment-request');
+        return;
+      }
+      setCurrentRequest(null);
+      setCurrentMissing(true);
+      setPaymentBanner(
+        'Yêu cầu thanh toán không còn hiệu lực trên máy chủ. Công nợ và lịch sử đã được tải lại.',
+      );
+      setReloadTrigger((prev) => prev + 1);
+      return;
+    }
+
+    if (result.error) {
+      if (
+        result.errorCode === 'NOTHING_TO_PAY' ||
+        result.errorCode === 'HOUSEHOLD_HAS_CREDIT' ||
+        result.errorCode === 'IDEMPOTENCY_CONFLICT'
+      ) {
+        setCreateDialogOpen(false);
+        setPaymentError(result.error);
+        setReloadTrigger((prev) => prev + 1);
+      } else if (result.unknownOutcome || !result.errorCode) {
+        setCreateDialogOpen(false);
+        setPaymentError(result.error);
+      } else {
+        setCreateError(result.error);
+      }
+    }
+  };
+
+  const handleRetryPending = async () => {
+    if (!pendingCommand || cmdBusy || storageError) return;
+    const keyAtStart = userKeyRef.current;
+    setPaymentError(null);
+    setPaymentBanner(null);
+    const result = await execute(pendingCommand, false);
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart) return;
+
+    if (result.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      navigate('/profile?tab=password');
+      return;
+    }
+
+    if (result.ok) {
+      currentGenRef.current += 1;
+      if (result.reconciledCurrent) {
+        setCurrentRequest(result.reconciledCurrent);
+        setCurrentMissing(false);
+        navigate('/resident/payment-request');
+        return;
+      }
+      setCurrentRequest(null);
+      setCurrentMissing(true);
+      setPaymentBanner('Đã đối soát thao tác: hiện không còn yêu cầu đang chờ.');
+      setReloadTrigger((prev) => prev + 1);
+      return;
+    }
+
+    if (result.error) {
+      setPaymentError(result.error);
+    }
     setReloadTrigger((prev) => prev + 1);
   };
 
   const isFiltered = Boolean(appliedPeriod || appliedStatus !== 'ALL');
+  const hadRequest = user?.username ? getResidentHadRequest(user.username, user.householdId) : false;
+  const cmdBlocked = cmdBusy || Boolean(pendingCommand) || Boolean(storageError);
+  const summaryOutstanding = summary ? BigInt(summary.totalOutstanding || '0') : 0n;
+  const summaryCredit = summary ? BigInt(summary.creditBalance || '0') : 0n;
+  const canCreateAllDebt = Boolean(summary) && summaryOutstanding > 0n && summaryCredit === 0n;
 
   if (authError) {
     return (
@@ -241,6 +407,45 @@ export function ApiInvoicesPage(): React.ReactElement {
         }
       />
 
+      {storageError ? (
+        <div className="notice-box notice-danger" role="alert" style={{ marginBottom: '16px' }}>
+          {storageError}
+        </div>
+      ) : null}
+
+      {paymentError ? (
+        <div className="notice-box notice-danger" role="alert" style={{ marginBottom: '16px' }}>
+          {paymentError}
+        </div>
+      ) : null}
+
+      {paymentBanner ? (
+        <div className="notice-box notice-info" role="status" style={{ marginBottom: '16px' }}>
+          {paymentBanner}
+        </div>
+      ) : null}
+
+      {pendingCommand ? (
+        <section
+          className="notice-box notice-warn v223-pending-banner"
+          aria-label="Thao tác chưa rõ kết quả"
+        >
+          <h2>Thao tác chưa rõ kết quả</h2>
+          <p>{pendingCommand.label}</p>
+          <p className="v223-muted">
+            Hệ thống giữ nguyên mã định danh giao dịch để tránh tạo yêu cầu trùng lặp. Thử gửi lại đúng thao tác này để đối soát.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={cmdBusy}
+            onClick={() => void handleRetryPending()}
+          >
+            {cmdBusy ? 'Đang đối soát...' : 'Thử gửi lại'}
+          </button>
+        </section>
+      ) : null}
+
       {/* Summary strip */}
       {summaryLoading ? (
         <SkeletonRows rows={1} />
@@ -248,29 +453,105 @@ export function ApiInvoicesPage(): React.ReactElement {
         <ErrorRetryPanel message={summaryError} onRetry={() => void loadSummary()} />
       ) : summary ? (
         <section className="resident-balance" aria-label="Tóm tắt nghĩa vụ của hộ">
-          <span className="field-hint">Còn nợ bắt buộc</span>
-          <strong className="resident-money tabular">{formatVnd(summary.totalOutstanding)}</strong>
-          <p>{summary.outstandingInvoiceCount} hóa đơn còn nợ</p>
-          <dl className="resident-facts detail-dl">
+          <div className="v223-balance-grid">
             <div>
-              <dt>Hạn nộp gần nhất</dt>
-              <dd className="tabular">
-                {summary.nearestDueDate ? formatBusinessDate(summary.nearestDueDate) : '—'}
-              </dd>
-              <dd className="field-hint">
-                {summary.nearestDueDate
-                  ? summary.nearestDuePeriod
-                    ? `Kỳ ${formatPeriod(summary.nearestDuePeriod)}`
-                    : 'Hạn nộp gần nhất'
-                  : 'Không có hóa đơn còn nợ'}
-              </dd>
+              <span className="field-hint">Còn nợ bắt buộc</span>
+              <strong className="resident-money tabular">{formatVnd(summary.totalOutstanding)}</strong>
+              <p>{summary.outstandingInvoiceCount} hóa đơn còn nợ</p>
+              <dl className="resident-facts detail-dl">
+                <div>
+                  <dt>Hạn nộp gần nhất</dt>
+                  <dd className="tabular">
+                    {summary.nearestDueDate ? formatBusinessDate(summary.nearestDueDate) : '—'}
+                  </dd>
+                  <dd className="field-hint">
+                    {summary.nearestDueDate
+                      ? summary.nearestDuePeriod
+                        ? `Kỳ ${formatPeriod(summary.nearestDuePeriod)}`
+                        : 'Hạn nộp gần nhất'
+                      : 'Không có hóa đơn còn nợ'}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Số dư để bù trừ</dt>
+                  <dd className="tabular">{formatVnd(summary.creditBalance)}</dd>
+                  <dd className="field-hint">Số dư dùng bù trừ hóa đơn, không tự trừ nợ</dd>
+                </div>
+              </dl>
             </div>
+
+            <div className="v223-balance-cta">
+              {summaryCredit > 0n ? (
+                <div className="v223-notice v223-notice-warn" role="note">
+                  <Icon name="alert" size={17} />
+                  <div>
+                    <strong>Hộ đang có số dư nộp thừa</strong>
+                    <p>Vui lòng liên hệ kế toán để bù trừ số dư. Không thể tạo yêu cầu thanh toán QR.</p>
+                  </div>
+                </div>
+              ) : summaryOutstanding === 0n ? (
+                <div className="v223-notice" role="note">
+                  <Icon name="info" size={17} />
+                  <div>
+                    <strong>Không còn công nợ</strong>
+                    <p>Hộ của bạn hiện không còn hóa đơn nào cần thanh toán.</p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={cmdBlocked}
+                    onClick={() => {
+                      setCreateError(null);
+                      setCreateDialogOpen(true);
+                    }}
+                  >
+                    <Icon name="qr" size={17} />
+                    Thanh toán tổng nợ
+                  </button>
+                  <small className="v223-muted">QR mô phỏng · Không chuyển tiền thật</small>
+                </>
+              )}
+              {currentRequest ? (
+                <Link to="/resident/payment-request" className="btn btn-secondary">
+                  Xem yêu cầu đang chờ
+                </Link>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      {currentRequest ? (
+        <section
+          className="surface-box v223-request-banner"
+          aria-label="Yêu cầu thanh toán đang chờ"
+        >
+          <div className="v223-row v223-between">
             <div>
-              <dt>Số dư để bù trừ</dt>
-              <dd className="tabular">{formatVnd(summary.creditBalance)}</dd>
-              <dd className="field-hint">Số dư dùng bù trừ hóa đơn, không tự trừ nợ</dd>
+              <span className="v223-status v223-status-warn">
+                {currentRequest.stale ? 'Số nợ đã thay đổi' : 'Chờ kế toán xác nhận'}
+              </span>
+              <strong className="tabular">
+                Yêu cầu #{currentRequest.requestId} · {formatVnd(currentRequest.amount)}
+              </strong>
             </div>
-          </dl>
+            <Link to="/resident/payment-request" className="btn btn-secondary btn-sm">
+              Xem yêu cầu
+            </Link>
+          </div>
+        </section>
+      ) : !currentLoading && currentMissing && hadRequest ? (
+        <section
+          className="surface-box v223-request-banner v223-request-banner-muted"
+          aria-label="Trạng thái yêu cầu thanh toán"
+        >
+          <strong>Không còn yêu cầu đang chờ.</strong>
+          <p>
+            Yêu cầu có thể đã được xử lý, bị hủy hoặc hết hạn. Hãy kiểm tra hóa đơn và lịch sử phiếu thu để biết kết quả thanh toán.
+          </p>
         </section>
       ) : null}
 
@@ -430,6 +711,23 @@ export function ApiInvoicesPage(): React.ReactElement {
         onForbiddenError={handleForbiddenError}
         showInvoiceLink={true}
       />
+
+      {canCreateAllDebt && summary ? (
+        <CreatePaymentRequestDialog
+          open={createDialogOpen}
+          scope="ALL"
+          amount={summary.totalOutstanding}
+          invoiceCount={summary.outstandingInvoiceCount}
+          existingPending={currentRequest}
+          busy={cmdBusy}
+          error={createError}
+          onConfirm={() => void handleCreateAllDebt()}
+          onCancel={() => {
+            setCreateDialogOpen(false);
+            setCreateError(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }

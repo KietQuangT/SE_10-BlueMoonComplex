@@ -250,12 +250,22 @@ export function ReceiptHistoryBlock({
                   <th scope="col" className="align-right">Số dư phát sinh</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Lý do</th>
+                  <th scope="col">
+                    <span className="sr-only">Biên lai</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {data.content.map((r) => (
                   <tr key={r.receiptId}>
-                    <td className="tabular">#{r.receiptId}</td>
+                    <td className="tabular">
+                      <span>#{r.receiptId}</span>
+                      {r.method ? (
+                        <span className="field-hint" style={{ display: 'block', marginTop: '2px' }}>
+                          {r.method === 'QR_SIM' ? 'QR mô phỏng' : 'Tiền mặt'}
+                        </span>
+                      ) : null}
+                    </td>
                     <td className="tabular">
                       {showInvoiceLink ? (
                         <Link to={`/resident/invoices/${r.invoiceId}`} className="table-link">
@@ -283,6 +293,17 @@ export function ReceiptHistoryBlock({
                       ) : (
                         '—'
                       )}
+                    </td>
+                    <td className="align-right">
+                      <Link
+                        to={`/resident/receipts/${r.receiptId}`}
+                        state={{
+                          from: invoiceId != null ? `/resident/invoices/${invoiceId}` : '/resident/invoices',
+                        }}
+                        className="btn btn-ghost btn-sm v223-table-action"
+                      >
+                        {r.status === 'VOIDED' ? 'Xem trạng thái' : 'Xem biên lai'}
+                      </Link>
                     </td>
                   </tr>
                 ))}

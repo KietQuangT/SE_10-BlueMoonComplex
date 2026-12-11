@@ -56,6 +56,16 @@ const BY_CODE: Record<string, string> = {
     'Mật khẩu mới phải có chữ hoa, chữ thường, chữ số và ký tự đặc biệt (kể cả khoảng trắng).',
   PASSWORD_SAME_AS_CURRENT: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
   ACCOUNT_NOT_LOCKED: 'Tài khoản không còn dấu vết khóa để mở (hoặc là tài khoản Ban quản trị).',
+  NOTHING_TO_PAY: 'Hộ hiện không còn công nợ cần thanh toán.',
+  INVOICE_NOT_PAYABLE: 'Hóa đơn này không còn đủ điều kiện thanh toán. Hãy tải lại để kiểm tra.',
+  INVOICE_NOT_FOUND: 'Không tìm thấy hóa đơn hoặc hóa đơn không thuộc hộ của bạn.',
+  HOUSEHOLD_HAS_CREDIT: 'Hộ đang có số dư nộp thừa. Vui lòng liên hệ kế toán để được hỗ trợ bù trừ.',
+  PAYMENT_REQUEST_NOT_FOUND: 'Không tìm thấy yêu cầu thanh toán đang chờ.',
+  PAYMENT_REQUEST_NOT_PENDING: 'Yêu cầu thanh toán không còn ở trạng thái chờ xử lý hoặc đã hết hạn.',
+  STALE: 'Công nợ hoặc số dư của hộ đã thay đổi so với lúc tạo yêu cầu.',
+  INVALID_IDEMPOTENCY_KEY: 'Mã định danh giao dịch không hợp lệ. Vui lòng tải lại trang rồi thử lại.',
+  RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu hoặc bạn không có quyền xem.',
+  RECEIPT_VOIDED: 'Phiếu thu đã bị hủy nên không thể in biên lai.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
