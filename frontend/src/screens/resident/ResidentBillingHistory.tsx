@@ -100,6 +100,7 @@ export function formatResidentQuantity(line: {
     line.calculationMethod === 'PER_HOUSEHOLD' || line.unit === 'HOUSEHOLD' ? 'hộ'
     : line.calculationMethod === 'PER_VEHICLE' || line.unit === 'VEHICLE' ? 'xe'
     : line.calculationMethod === 'IMPORTED' || line.unit === 'MONTH' ? 'tháng'
+    : line.calculationMethod === 'PER_MEMBER' || line.unit === 'MEMBER' ? 'người'
     : null;
   if (count) {
     const qty = line.quantity.replace(/\.0+$/, '').replace(/(\.[0-9]*[1-9])0+$/, '$1');

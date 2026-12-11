@@ -8,7 +8,7 @@ public record BillingLineResponse(String feeTypeCode, String feeTypeName, Calcul
     public static BillingLineResponse of(String code, String name, CalculationMethod method, BigDecimal quantity,
                                          BigDecimal area, BigDecimal price, Long rateId, BigDecimal amount) {
         return new BillingLineResponse(code, name, method, quantity.toPlainString(), method == CalculationMethod.AREA ? "M2" :
-                method == CalculationMethod.IMPORTED ? "MONTH" : method == CalculationMethod.PER_VEHICLE ? "VEHICLE" : "HOUSEHOLD",
+                method == CalculationMethod.IMPORTED ? "MONTH" : method == CalculationMethod.PER_VEHICLE ? "VEHICLE" : method == CalculationMethod.PER_MEMBER ? "MEMBER" : "HOUSEHOLD",
                 area == null ? null : area.toPlainString(), price.toPlainString(), rateId, amount.toPlainString());
     }
 }
