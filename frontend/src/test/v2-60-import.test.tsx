@@ -24,6 +24,9 @@ let tokens: string[];
 const imp = (service: string, mode: string | null = null, rowCount = 0) => ({ service, mode, rowCount, updatedAt: null });
 const previewBody = (missingImports: unknown[] = []) => ({ revision: null, householdCount: 2, total: '530000', version: 2, households: page([]), missingImports });
 
+const CHARGES = (['ELECTRICITY', 'WATER', 'INTERNET'] as const).map((s, i) => ({ feeTypeId: i + 5, code: `${s}_FEE`, name: `Tiền ${['điện', 'nước', 'internet'][i]}`, calculationMethod: 'IMPORTED', excludable: true, excludedCount: 0, importMode: null }));
+const NAME: Record<string, string> = { 'Điện': 'Tiền điện', 'Nước': 'Tiền nước', 'Internet': 'Tiền internet' };
+
 const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
   const method = init.method ?? 'GET';
   if (url === '/api/v1/auth/csrf') return json({ body: { headerName: 'X-CSRF-TOKEN', token: tokens.shift() ?? 't1' } });
@@ -33,6 +36,9 @@ const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
   if (url.startsWith(`${BASE}?`)) return json({ body: page([period]) });
   if (url.startsWith(`${BASE}/1/preview`)) return json(preview);
   if (url === `${BASE}/1/imports`) return json({ body: imports });
+  if (url === `${BASE}/1/charges`) return json({ body: CHARGES });
+  if (url.startsWith(`${BASE}/1/charges/`)) return json({ body: { version: 2, households: [] } });
+  if (url === `${BASE}/1` && method === 'GET') return json({ body: period });
   if (method === 'PUT') return json({ body: { service: url.split('/').pop(), mode: 'IMPORTED', rowCount: 1 } });
   if (url.endsWith('/not-collected')) return json({ body: { service: 'WATER', mode: 'NOT_COLLECTED', rowCount: 0 } });
   if (url.endsWith('/submit')) return json({ body: period });
@@ -48,23 +54,32 @@ const flush = () => new Promise((r) => setTimeout(r, 20));
 const confirmDialog = () => fireEvent.click(footer()[1]);
 const csv = () => new File(['household_code,period,service,amount\nH001,2026-12,ELECTRICITY,0\n'], 'dien.csv', { type: 'application/vnd.ms-excel' });
 
-async function open() {
+async function open(service = 'Điện') {
   render(<ApiBillingPage />);
-  fireEvent.click(await screen.findByRole('button', { name: '2026-12' }));
-  await screen.findByRole('group', { name: 'Điện' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở kỳ thu 12/2026' }));
+  fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${NAME[service]}:`) }));
+  await screen.findByRole('group', { name: service });
 }
+const ready = (service: string) => waitFor(() => expect(within(group(service)).queryByText('Đang tải…')).not.toBeInTheDocument());
+const openUpload = (service: string) => fireEvent.click(within(group(service)).getByRole('button', { name: 'Tải CSV' }));
 async function pick(service: string, file = csv()) {
-  await waitFor(() => expect(within(group(service)).queryByText('Đang tải…')).not.toBeInTheDocument());
+  await ready(service);
+  openUpload(service);
   fireEvent.change(screen.getByLabelText(`Tệp CSV ${service}`), { target: { files: [file] } });
   return file;
 }
-const upload = (service: string) => fireEvent.click(within(group(service)).getByRole('button', { name: 'Tải lên' }));
+const upload = () => confirmDialog();
 async function failUpload(reply: Reply) {
   replies[`PUT ${BASE}/1/imports/ELECTRICITY`] = [reply];
   await open();
   await pick('Điện');
-  upload('Điện');
+  upload();
   return screen.findByRole('alert');
+}
+async function openPreview() {
+  render(<ApiBillingPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở kỳ thu 12/2026' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Xem bản trình' }));
 }
 
 beforeEach(() => {
@@ -81,24 +96,27 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 it('qa01 shows the three import states', async () => {
   imports = [imp('ELECTRICITY', 'IMPORTED', 2), imp('WATER', 'NOT_COLLECTED'), imp('INTERNET')];
-  await open();
-  expect(await within(group('Điện')).findByText('Đã nhập 2 dòng')).toBeInTheDocument();
-  expect(within(group('Nước')).getByText('Kỳ này không thu')).toBeInTheDocument();
-  expect(within(group('Internet')).getByText('Chưa nhập')).toBeInTheDocument();
-  expect(calls('GET', '/1/imports')).toHaveLength(1);
+  for (const [service, text] of [['Điện', 'Đã nhập 2 dòng'], ['Nước', 'Kỳ này không thu'], ['Internet', 'Chưa nhập']]) {
+    await open(service);
+    expect(await within(group(service)).findByText(text)).toBeInTheDocument();
+    cleanup();
+  }
+  expect(calls('GET', '/1/imports')).toHaveLength(3);
 });
 
 it('qa02 blocks submit and lists missing households', async () => {
   preview = { body: previewBody([{ service: 'INTERNET', householdCodes: ['H001', 'H002'] }]) };
-  await open();
+  await openPreview();
   expect(await screen.findByText('Còn thiếu dữ liệu import: Internet.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Trình duyệt' })).toBeDisabled();
-  expect(within(group('Internet')).getByText('Còn thiếu 2 hộ')).toBeInTheDocument();
+  cleanup();
+  await open('Internet');
+  expect(await within(group('Internet')).findByText('Còn thiếu 2 hộ')).toBeInTheDocument();
   expect(within(group('Internet')).getByText('H001, H002')).toBeInTheDocument();
 });
 
 it('qa03 submits once with the version', async () => {
-  await open();
+  await openPreview();
   const submit = await screen.findByRole('button', { name: 'Trình duyệt' });
   expect(submit).toBeEnabled();
   fireEvent.click(submit);
@@ -110,7 +128,7 @@ it('qa03 submits once with the version', async () => {
 it('qa04 uploads the file itself as text/csv with CSRF and reloads', async () => {
   await open();
   const file = await pick('Điện');
-  upload('Điện');
+  upload();
   expect(await screen.findByText('Đã nhập 1 dòng Điện.')).toBeInTheDocument();
   expect(calls('PUT', '/imports/')).toHaveLength(1);
   const [url, init] = calls('PUT', '/imports/')[0];
@@ -126,18 +144,18 @@ it('qa05 asks before replacing imported data', async () => {
   imports = [imp('ELECTRICITY', 'IMPORTED', 2), imp('WATER'), imp('INTERNET')];
   await open();
   await pick('Điện');
-  upload('Điện');
+  expect(screen.getByText(/Tệp mới thay toàn bộ số tiền/)).toBeInTheDocument();
   cancelDialog();
   await flush();
   expect(calls('PUT', '/imports/')).toHaveLength(0);
-  upload('Điện');
-  confirmDialog();
+  await pick('Điện');
+  upload();
   await waitFor(() => expect(calls('PUT', '/imports/')).toHaveLength(1));
   await screen.findByText('Đã nhập 1 dòng Điện.');
 });
 
 it('qa06 asks before marking a service as not collected', async () => {
-  await open();
+  await open('Nước');
   await within(group('Nước')).findByText('Chưa nhập');
   const skip = () => fireEvent.click(within(group('Nước')).getByRole('button', { name: 'Không thu kỳ này' }));
   skip();
@@ -185,7 +203,7 @@ it.each([
 
 it('qa11 keeps submit blocked after the server reports missing imports', async () => {
   replies[`POST ${BASE}/1/submit`] = [{ status: 409, body: { code: 'IMPORT_INCOMPLETE' } }];
-  await open();
+  await openPreview();
   fireEvent.click(await screen.findByRole('button', { name: 'Trình duyệt' }));
   preview = { body: previewBody([{ service: 'INTERNET', householdCodes: ['H001'] }]) };
   confirmDialog();
@@ -198,10 +216,10 @@ it('qa11 keeps submit blocked after the server reports missing imports', async (
 
 async function expectReadOnly() {
   await open();
-  await waitFor(() => expect(calls('GET', '/1/preview')).toHaveLength(1));
-  expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Điện', 'Nước', 'Internet']);
+  await within(group('Điện')).findByText('Chưa nhập');
+  expect(screen.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Điện']);
   expect(document.querySelector('input[type="file"]')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Tải lên' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Tải CSV' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Không thu kỳ này' })).not.toBeInTheDocument();
   expect(calls('PUT', '/')).toHaveLength(0);
   expect(calls('POST', '/')).toHaveLength(0);
@@ -221,28 +239,30 @@ it('qa13 is read-only for an expired period', async () => {
 it('qa14 warns before re-importing a pending period', async () => {
   period = { ...period, status: 'PENDING_APPROVAL', allowedActions: ['PREVIEW', 'WITHDRAW'] };
   await open();
-  expect(screen.getByLabelText('Tệp CSV Điện')).toBeInTheDocument();
+  expect(within(group('Điện')).getByRole('button', { name: 'Tải CSV' })).toBeInTheDocument();
   expect(screen.getByText('Nhập lại khi đang chờ duyệt sẽ chặn phát hành; cần rút và trình lại.')).toBeInTheDocument();
 });
 
 it('qa15 still allows import when the preview has no fee rate', async () => {
   preview = { status: 409, body: { code: 'FEE_RATE_UNAVAILABLE' } };
-  await open();
+  await open('Internet');
   expect(await screen.findByRole('alert')).toHaveTextContent('Thiếu đơn giá áp dụng cho kỳ này.');
-  expect(screen.getByLabelText('Tệp CSV Internet')).toBeInTheDocument();
-  expect(screen.getAllByRole('group', { name: /Điện|Nước|Internet/ })).toHaveLength(3);
+  await ready('Internet');
+  expect(within(group('Internet')).getByRole('button', { name: 'Tải CSV' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Trình duyệt' })).not.toBeInTheDocument();
 });
 
-it('qa16 uses labelled inputs inside the responsive layout', async () => {
-  await open();
+it('qa16 labels the CSV input and writes nothing without a file', async () => {
   for (const name of ['Điện', 'Nước', 'Internet']) {
+    await open(name);
+    await ready(name);
+    openUpload(name);
     expect(screen.getByLabelText(`Tệp CSV ${name}`)).toHaveAttribute('accept', '.csv,text/csv');
-    expect(group(name).parentElement).toHaveClass('s08-billing-items');
-    const send = within(group(name)).getByRole('button', { name: 'Tải lên' });
-    expect(send).toBeDisabled();
-    expect(send.parentElement).toHaveClass('s08-actions');
+    confirmDialog();
+    expect(await screen.findByText('Chọn tệp CSV.')).toBeInTheDocument();
+    cleanup();
   }
+  expect(calls('PUT', '/imports/')).toHaveLength(0);
 });
 
 it('qa17 retries a rejected CSRF token with the same file', async () => {
@@ -250,7 +270,7 @@ it('qa17 retries a rejected CSRF token with the same file', async () => {
   replies[`PUT ${BASE}/1/imports/ELECTRICITY`] = [{ status: 403 }];
   await open();
   const file = await pick('Điện');
-  upload('Điện');
+  upload();
   await screen.findByText('Đã nhập 1 dòng Điện.');
   const puts = calls('PUT', '/imports/');
   expect(puts).toHaveLength(2);
@@ -269,26 +289,24 @@ it('does not write before the import state is known, and lets the user retry', a
   replies[`GET ${BASE}/1/imports`] = [{ status: 500 }];
   await open();
   const retry = await screen.findByRole('button', { name: 'Tải lại trạng thái import' });
-  fireEvent.change(screen.getByLabelText('Tệp CSV Điện'), { target: { files: [csv()] } });
-  expect(within(group('Điện')).getByRole('button', { name: 'Tải lên' })).toBeDisabled();
+  expect(within(group('Điện')).getByRole('button', { name: 'Tải CSV' })).toBeDisabled();
   expect(within(group('Điện')).getByRole('button', { name: 'Không thu kỳ này' })).toBeDisabled();
   expect(within(group('Điện')).getByText('Chưa tải được trạng thái')).toBeInTheDocument();
   fireEvent.click(retry);
   await within(group('Điện')).findByText('Chưa nhập');
-  expect(within(group('Điện')).getByRole('button', { name: 'Tải lên' })).toBeEnabled();
+  expect(within(group('Điện')).getByRole('button', { name: 'Tải CSV' })).toBeEnabled();
 });
 
-it('keeps the file chosen for another service after one upload', async () => {
+it('forgets the chosen file after it was sent', async () => {
   await open();
   await pick('Điện');
-  await pick('Nước');
-  const water = screen.getByLabelText('Tệp CSV Nước');
-  const electricity = screen.getByLabelText('Tệp CSV Điện');
-  upload('Điện');
+  upload();
   await screen.findByText('Đã nhập 1 dòng Điện.');
-  expect(screen.getByLabelText('Tệp CSV Nước')).toBe(water);
-  expect(screen.getByLabelText('Tệp CSV Điện')).not.toBe(electricity);
-  await waitFor(() => expect(within(group('Nước')).getByRole('button', { name: 'Tải lên' })).toBeEnabled());
+  await ready('Điện');
+  openUpload('Điện');
+  confirmDialog();
+  expect(await screen.findByText('Chọn tệp CSV.')).toBeInTheDocument();
+  expect(calls('PUT', '/imports/')).toHaveLength(1);
 });
 
 it('translates every line code and keeps only line and code', async () => {
@@ -301,28 +319,29 @@ it('translates every line code and keeps only line and code', async () => {
 });
 
 it('locks writing again when the state reload after a write fails', async () => {
-  imports = [imp('ELECTRICITY'), imp('WATER'), imp('INTERNET')];
   await open();
   await pick('Điện');
   replies[`GET ${BASE}/1/imports`] = [{ status: 500 }];
-  upload('Điện');
+  upload();
   await screen.findByRole('button', { name: 'Tải lại trạng thái import' });
-  fireEvent.change(screen.getByLabelText('Tệp CSV Điện'), { target: { files: [csv()] } });
-  expect(within(group('Điện')).getByRole('button', { name: 'Tải lên' })).toBeDisabled();
+  expect(within(group('Điện')).getByRole('button', { name: 'Tải CSV' })).toBeDisabled();
   expect(calls('PUT', '/imports/')).toHaveLength(1);
 });
 
 it('tells the accountant how to undo a mistaken "not collected"', async () => {
   imports = [imp('ELECTRICITY'), imp('WATER', 'NOT_COLLECTED'), imp('INTERNET')];
-  await open();
   const hint = 'Bấm nhầm? Tải lại tệp CSV để bỏ đánh dấu.';
-  expect(await within(group('Nước')).findByText(hint)).toBeInTheDocument();
+  await open('Điện');
+  await ready('Điện');
   expect(within(group('Điện')).queryByText(hint)).not.toBeInTheDocument();
   fireEvent.click(within(group('Điện')).getByRole('button', { name: 'Không thu kỳ này' }));
   expect(screen.getByText(/không khôi phục được\. Muốn thu lại thì tải lại tệp CSV\./)).toBeInTheDocument();
   cancelDialog();
+  cleanup();
+  await open('Nước');
+  expect(await within(group('Nước')).findByText(hint)).toBeInTheDocument();
   await pick('Nước');
-  upload('Nước');
+  upload();
   await flush();
   expect(calls('PUT', '/imports/WATER')).toHaveLength(1);
 });

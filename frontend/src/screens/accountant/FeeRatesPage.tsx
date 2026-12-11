@@ -8,12 +8,13 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { formatMonthYear, formatVndDecimal } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
+import { FeeTypesSection } from './FeeTypesSection';
 
 interface Draft { editing: FeeRate | null; feeTypeId: string; month: string; price: string }
 let savedDraft: { username: string; draft: Draft } | null = null;
 
 // Loại phí nhập từ tệp (điện, nước, internet) không có đơn giá.
-const isPriced = (type: FeeType) => type.calculationMethod !== 'IMPORTED';
+const isPriced = (type: FeeType) => type.calculationMethod !== 'IMPORTED' && !type.stoppedAt;
 
 function currentMonth(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date());
@@ -143,6 +144,8 @@ function ApiFeeRatesPage() {
       <div className="form-field"><label className="field-label" htmlFor="fee-price">Đơn giá</label><input id="fee-price" ref={priceRef} className="input" type="text" inputMode="decimal" value={draft.price} aria-describedby={error ? 'fee-error' : undefined} onChange={(e) => changeDraft({ ...draft, price: e.target.value })} /></div>
       {error && <p id="fee-error" className="field-error" role="alert">{error}</p>}<div className="form-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => { changeDraft(null); setError(''); }}>Hủy</button><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu'}</button></div>
     </form></div>}
+    {(types.length > 0 || (!loading && !loadError)) && <FeeTypesSection types={types} canWrite={canWrite} version={version} onChanged={() => setVersion((v) => v + 1)}
+      onSetPrice={(t) => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: String(t.id), month: nextMonth(), price: '' }); priceRef.current?.focus(); }} />}
     <section className="surface-box" aria-labelledby="fee-rates-title">
       <div className="box-toolbar">
         <h2 className="box-title" id="fee-rates-title">Danh sách đơn giá</h2>

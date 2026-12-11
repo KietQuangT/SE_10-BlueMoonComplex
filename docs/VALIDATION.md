@@ -420,4 +420,18 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - QA verifier: vòng 1 19/20 (qa08 assert yếu, đã sửa), vòng 2 20/20. Prepass Codex nêu 2 lỗi, đã sửa. Review Opus: đạt, không lỗi chặn. Sau review và QA vòng 2 còn một dòng sửa và một test, chỉ người viết chạy. Hồ sơ ở `_agents_workspace/V2-60/` (ngoài repo).
 - Sơn tự thử trên backend dev: trình được kỳ 2026-12, sang Chờ duyệt, tổng đúng (M-01); rộng 360px đạt (M-02). Theo lời Sơn, không lưu ảnh.
 - Chưa kiểm: hai kế toán thao tác cùng lúc.
-- Còn thiếu của V2-60: màn xe, thông báo, phản ánh, nút QR. Loại phí tùy chỉnh (Sơn yêu cầu 11/12/2026) là việc riêng, chưa có hợp đồng.
+- Còn thiếu của V2-60: màn xe, thông báo, phản ánh, nút QR. Loại phí tùy chỉnh và chọn hộ theo kỳ (Sơn yêu cầu 11/12/2026) là V2-12, mục dưới, chung PR.
+
+### V2-12 — loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ — 11/12/2026 (chưa tick)
+
+- Phạm vi theo D46: ba cách tính (mỗi hộ, diện tích, số thành viên); bỏ hộ khỏi phí tùy chỉnh, điện, nước, internet kèm lý do; migration `V18`; UI.
+- Lệnh và kết quả (backend): `qa-full.sh` ba lượt liên tiếp trên cây `8b2ce2ef`, mỗi lượt unit 534/0 lỗi và integration 367/0 lỗi, 4 bỏ qua. Sau lượt này backend chỉ sửa một chú thích trong test.
+- 4 ca bỏ qua đều là ca nâng cấp migration, tự bỏ khi user DB không tạo được schema (cả trên CI). Ca nâng cấp V17→V18 (`CustomFeeIT.qa22`) chạy riêng trên DB có quyền: đạt. Ba ca còn lại không chạy lại ở lượt cuối.
+- Đột biến: bỏ kiểm lý do, bỏ lọc hộ bị loại, bỏ khóa kỳ, bỏ so tập loại trừ lúc phát hành, chọn giá cũ đều làm test đỏ.
+- Prepass Codex và review Opus: không lỗi chặn về tiền, quyền, migration. Ba vòng sửa; vòng 3 do Sơn duyệt, chỉ sửa test và chú thích.
+- **Rủi ro còn lại:** tạo loại phí hoặc đơn giá đúng lúc trình hoặc duyệt, tùy kế hoạch truy vấn của MySQL, một bên có thể nhận 500 và rollback (thử lại được, không hỏng dữ liệu; suy từ đọc mã, chưa tái hiện lỗi 500). Không có test giữ chắc `STRAIGHT_JOIN`. Hợp đồng qa38 ghi "không 500": chưa chứng minh được cho mọi kế hoạch.
+- Chấp nhận: ngừng loại theo thành viên mà mọi hộ 0 người không chặn phát hành; tải CSV từ trình duyệt khác không tăng version nên lưu danh sách có thể đè; lưu danh sách cho dịch vụ "Không thu" chuyển sang đã nhập mà không hỏi lại.
+- **Thiết kế lại giao diện kỳ thu (cùng ngày, theo file mẫu):** ba màn danh sách kỳ, không gian kỳ, danh sách hộ từng khoản; bản trình thẻ/bảng; mục loại phí tự tạo ở Đơn giá. Backend không đổi. `npm test` 343/343, `npm run build` đạt; 10 đột biến (phạm vi thao tác hàng loạt, lý do, số tiền, quyền sửa, chặn rời trang, khóa phiên bản khi trình và phát hành, đọc đủ trang) đều làm test đỏ. Review Opus chỉ đọc: một lỗi chặn (rời màn khi đang lưu) đã sửa kèm test.
+- Kiểm hiển thị: Chrome headless chạy app thật với **API giả** ở 1440, 1024, 768, 390, 360, cả sáng và tối, vai kế toán và ban quản trị: không tràn ngang, không lỗi console; cư dân vào đường dẫn kỳ thu bị route guard phía client chặn (chưa kiểm 403 của server cho các màn này).
+- Khác file mẫu do API không trả dữ liệu: không có tên chủ hộ; tải CSV và "Không thu" ghi ngay (không chờ "Lưu danh sách"); tổng tiền kỳ nháp ở danh sách kỳ để "—"; nút Back của trình duyệt và đăng xuất không hỏi khi còn thay đổi chưa lưu.
+- Chưa kiểm: giao diện mới với backend thật (đăng nhập thật), điện thoại thật. Chưa báo Quân (phải báo trước khi merge).

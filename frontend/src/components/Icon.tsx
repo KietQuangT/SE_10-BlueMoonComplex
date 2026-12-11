@@ -28,7 +28,15 @@ export type IconName =
   | 'menu'
   | 'moon'
   | 'close'
-  | 'archive';
+  | 'archive'
+  | 'chevron'
+  | 'zap'
+  | 'drop'
+  | 'wifi'
+  | 'car'
+  | 'trash'
+  | 'grid'
+  | 'list';
 
 interface IconProps {
   name: IconName;
@@ -266,6 +274,54 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
         <svg {...common}>
           {title ? <title>{title}</title> : null}
           <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+      );
+    case 'chevron':
+      return (
+        <svg {...common}>
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+      );
+    case 'zap':
+      return (
+        <svg {...common}>
+          <path d="m13 2-9 12h7l-1 8 10-12h-7z" />
+        </svg>
+      );
+    case 'drop':
+      return (
+        <svg {...common}>
+          <path d="M12 3C9 8 5 12 5 15a7 7 0 0 0 14 0c0-3-4-7-7-12z" />
+        </svg>
+      );
+    case 'wifi':
+      return (
+        <svg {...common}>
+          <path d="M3 9a14 14 0 0 1 18 0M6 13a9 9 0 0 1 12 0M9 17a4 4 0 0 1 6 0M12 21h.01" />
+        </svg>
+      );
+    case 'car':
+      return (
+        <svg {...common}>
+          <path d="M3 16v-5l3-6h12l3 6v5M3 12h18M5 16v3M19 16v3M7 12h.01M17 12h.01" />
+        </svg>
+      );
+    case 'trash':
+      return (
+        <svg {...common}>
+          <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 10v7M14 10v7" />
+        </svg>
+      );
+    case 'grid':
+      return (
+        <svg {...common}>
+          <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />
+        </svg>
+      );
+    case 'list':
+      return (
+        <svg {...common}>
+          <path d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       );
     case 'archive':
