@@ -34,17 +34,15 @@ public class FeedbackController {
     }
     @GetMapping({"/resident/feedback", "/feedback"})
     public ResponseEntity<PageResponse<FeedbackResponse>> list(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request) {
-        boolean resident=request.getRequestURI().contains("/resident/");
-        if (resident) FeedbackService.household(user);
         if (!Set.of("page","size").containsAll(request.getParameterMap().keySet())) throw new BadRequestException("INVALID_FILTER");
         int page,size;
         try { page=Integer.parseInt(request.getParameter("page")==null ? "0" : request.getParameter("page")); size=Integer.parseInt(request.getParameter("size")==null ? "20" : request.getParameter("size")); }
         catch (NumberFormatException ex) { throw new BadRequestException("INVALID_FILTER"); }
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(user,resident,page,size));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(user,page,size));
     }
     @GetMapping({"/resident/feedback/{id}/images/{imageId}", "/feedback/{id}/images/{imageId}"})
-    public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthenticatedUser user, HttpServletRequest request, @PathVariable long id, @PathVariable long imageId) {
-        var image=service.image(user,request.getRequestURI().contains("/resident/"),id,imageId);
+    public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable long id, @PathVariable long imageId) {
+        var image=service.image(user,id,imageId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(image.contentType())).body(image.content());
     }
     @PostMapping("/feedback/purge")

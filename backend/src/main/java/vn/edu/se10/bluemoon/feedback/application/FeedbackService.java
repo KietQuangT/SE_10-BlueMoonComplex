@@ -31,7 +31,7 @@ public class FeedbackService {
     }
     public FeedbackResponse submit(AuthenticatedUser user, String description, List<MultipartFile> files, boolean invalidParts) {
         long household=household(user);
-        active(household);
+        active(household,false);
         if (invalidParts) throw new BadRequestException("VALIDATION");
         if (description==null || description.isBlank()) throw new BadRequestException("VALIDATION");
         String clean=description.strip();
@@ -42,7 +42,7 @@ public class FeedbackService {
         return transaction.execute(status -> {
             store.lockUser(user.userId());
             limit(user.userId());
-            active(household);
+            active(household,true);
             long id=store.insert(household,user.userId(),clean,clock.instant());
             store.insertImages(id,images);
             audit.record(user.userId(),"FEEDBACK_SUBMITTED","Feedback",Long.toString(id),Map.of("householdId",Long.toString(household),"imageCount",Integer.toString(images.size())));
@@ -50,20 +50,23 @@ public class FeedbackService {
         });
     }
     private void limit(long user) { if (store.countRecent(user,clock.instant().minus(Duration.ofHours(24)))>=10) throw new RateLimited(); }
-    private void active(long household) { if (!"ACTIVE".equals(store.householdStatus(household))) throw new ConflictException("HOUSEHOLD_INACTIVE"); }
+    private void active(long household, boolean lock) { if (!"ACTIVE".equals(store.householdStatus(household,lock))) throw new ConflictException("HOUSEHOLD_INACTIVE"); }
     public static long household(AuthenticatedUser user) { if (user.householdId()==null) throw new ForbiddenException("HOUSEHOLD_REQUIRED"); return user.householdId(); }
+    private Long owner(AuthenticatedUser user) {
+        if ("RESIDENT".equals(user.role())) { household(user); return user.userId(); }
+        if ("ADMIN".equals(user.role())) return null;
+        throw new ForbiddenException("FORBIDDEN");
+    }
     @Transactional(readOnly=true)
-    public PageResponse<FeedbackResponse> list(AuthenticatedUser user, boolean resident, int page, int size) {
-        if (resident) household(user);
+    public PageResponse<FeedbackResponse> list(AuthenticatedUser user, int page, int size) {
+        Long owner=owner(user);
         if (page<0 || size<1 || size>100) throw new BadRequestException("INVALID_FILTER");
-        Long owner=resident?user.userId():null;
         long count=store.count(owner);
         return new PageResponse<>(store.list(owner,page,size),page,size,count,(int)((count+size-1)/size));
     }
     @Transactional(readOnly=true)
-    public FeedbackImageSanitizer.Image image(AuthenticatedUser user,boolean resident,long id,long imageId) {
-        if (resident) household(user);
-        var image=store.image(id,imageId,resident?user.userId():null);
+    public FeedbackImageSanitizer.Image image(AuthenticatedUser user,long id,long imageId) {
+        var image=store.image(id,imageId,owner(user));
         if (image==null) throw new NotFoundException("FEEDBACK_NOT_FOUND");
         return image;
     }
