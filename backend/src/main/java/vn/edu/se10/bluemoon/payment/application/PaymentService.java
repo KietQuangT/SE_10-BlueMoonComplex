@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +43,40 @@ public class PaymentService {
     public record Receipt(long receiptId, long invoiceId, String paidOn, String amount, String appliedAmount,
                           String creditAmount, String debtAfter, String status, String recordedAt,
                           boolean hasLateReason, boolean hasVoidReason) { }
+    public record PrintableReceipt(long receiptId, String householdCode, String apartmentCode, String period,
+                                   String paidOn, String method, String amount, String appliedAmount,
+                                   String creditAmount, String disclaimer, String notice) { }
+
+    @Transactional(readOnly = true)
+    public PrintableReceipt residentPrintableReceipt(long receiptId, Long householdId) {
+        if (householdId == null || householdId <= 0) throw new AccessDeniedException("Invalid household");
+        return findPrintableReceipt(" AND r.household_id=?", receiptId, householdId);
+    }
+
+    @Transactional(readOnly = true)
+    public PrintableReceipt printableReceipt(long receiptId) {
+        return findPrintableReceipt("", receiptId);
+    }
+
+    private PrintableReceipt findPrintableReceipt(String scope, Object... args) {
+        String sql = """
+                SELECT r.id, r.status, r.paid_on, r.method, r.amount, r.applied_amount, r.credit_amount,
+                       i.household_code, i.apartment_code, p.period
+                FROM payment_receipts r JOIN invoices i ON i.id=r.invoice_id
+                JOIN billing_periods p ON p.id=i.period_id WHERE r.id=?
+                """;
+        var rows = jdbc.query(sql + scope, (rs, n) -> {
+            if (!"POSTED".equals(rs.getString("status"))) throw new ConflictException("RECEIPT_VOIDED");
+            String method = rs.getString("method");
+            return new PrintableReceipt(rs.getLong("id"), rs.getString("household_code"), rs.getString("apartment_code"),
+                    rs.getString("period"), rs.getDate("paid_on").toLocalDate().toString(), method,
+                    rs.getBigDecimal("amount").toPlainString(), rs.getBigDecimal("applied_amount").toPlainString(),
+                    rs.getBigDecimal("credit_amount").toPlainString(), "Không phải hóa đơn thuế, không chữ ký số.",
+                    "QR_SIM".equals(method) ? "MÔ PHỎNG" : null);
+        }, args);
+        if (rows.isEmpty()) throw new NotFoundException("RECEIPT_NOT_FOUND");
+        return rows.getFirst();
+    }
     public record Allocation(long allocationId, long invoiceId, long householdId, String amount, String debtAfter, String status,
                              boolean hasReverseReason) { }
     public record Balance(long householdId, String balance) { }
