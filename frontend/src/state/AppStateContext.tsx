@@ -98,6 +98,8 @@ interface AppStateValue {
 
   // Real-API data loading (api mode only)
   dataLoadError: boolean;
+  householdListError: boolean;
+  householdsLoading: boolean;
   absenceCount: number;
   refreshAbsenceCount: () => Promise<void>;
   handleCallFailure: (err: unknown) => string;
@@ -164,6 +166,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [qaDrawerOpen, setQaDrawerOpen] = useState<boolean>(false);
   const [absenceCount, setAbsenceCount] = useState(0);
   const [dataLoadError, setDataLoadError] = useState<boolean>(false);
+  const [householdListError, setHouseholdListError] = useState(false);
+  const [householdsLoadedFor, setHouseholdsLoadedFor] = useState<string | null>(null);
+  const [householdsReloading, setHouseholdsReloading] = useState(false);
 
   const emptyDraft = (): AbsenceFormDraft => ({ residentId: '', effectiveDate: '', endDateAssumed: '', reason: '' });
   const demoDraft = (): AbsenceFormDraft => ({ residentId: '1', effectiveDate: '2026-11-12', endDateAssumed: '2026-11-18', reason: '' });
@@ -178,9 +183,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (username != null) draftOwner.current = username;
   };
 
-  const [households, setHouseholds] = useState<Household[]>(INITIAL_HOUSEHOLDS);
+  const [households, setHouseholds] = useState<Household[]>([]);
   const [residents, setResidents] = useState<ResidentMember[]>([]);
-  const [accounts, setAccounts] = useState<AccountRecord[]>(INITIAL_ACCOUNTS);
+  const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [residencyChanges, setResidencyChanges] =
     useState<ResidencyChangeRecord[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(INITIAL_INVOICES);
@@ -233,6 +238,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setMode = (next: DataSourceMode) => {
     if (next === 'demo' && mode === 'api') resetDemoData();
+    if (next === 'api' && mode === 'demo') {
+      setHouseholds([]);
+      setAccounts([]);
+      setHouseholdsLoadedFor(null);
+      setDataLoadError(false);
+      setHouseholdListError(false);
+    }
     selectDraftOwner(next);
     setModeState(next);
     setForcedUiState('normal');
@@ -260,6 +272,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const verifiedMe = await fetchCurrentUser().catch(() => loggedIn);
     setBackendReachable(true);
     selectDraftOwner(mode, verifiedMe.username);
+    setHouseholds([]);
+    setAccounts([]);
+    setHouseholdsLoadedFor(null);
     setUser(verifiedMe);
     setSessionExpiredBanner(false);
     return verifiedMe;
@@ -402,12 +417,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const reloadHouseholds = async () => {
     if (mode !== 'api' || user?.role !== 'ADMIN') return;
+    setHouseholdsReloading(true);
     try {
       setHouseholds(await fetchHouseholds());
       setDataLoadError(false);
+      setHouseholdListError(false);
     } catch (err) {
       handleCallFailure(err);
       setDataLoadError(true);
+      setHouseholdListError(true);
+    } finally {
+      setHouseholdsReloading(false);
     }
   };
 
@@ -450,6 +470,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setResidents([]);
           setResidencyChanges([]);
           setAccounts([]); // no list endpoint for accounts yet: only accounts created in this session appear
+          setHouseholdsLoadedFor(user.username);
+          setHouseholdListError(false);
         } else if (user.role === 'RESIDENT' && user.householdId != null) {
           const mine = await fetchMyResidents(user.householdId);
           if (cancelled) return;
@@ -461,6 +483,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         handleCallFailure(err);
         setDataLoadError(true);
+        if (user.role === 'ADMIN') {
+          setHouseholdsLoadedFor(user.username);
+          setHouseholdListError(true);
+        }
       }
     })();
     return () => {
@@ -794,6 +820,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       collectionRate,
       provisionAccount,
       dataLoadError,
+      householdListError,
+      householdsLoading: mode === 'api' && user?.role === 'ADMIN' && (householdsLoadedFor !== user.username || householdsReloading),
       absenceCount,
       refreshAbsenceCount,
       handleCallFailure,
@@ -832,6 +860,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       voluntaryCampaigns,
       collectionRate,
       absenceCount,
+      dataLoadError,
+      householdListError,
+      householdsLoadedFor,
+      householdsReloading,
     ],
   );
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AmbientBackground } from './art/AmbientBackground';
 import { AppShell } from './components/AppShell';
+import { ErrorRetryPanel, SkeletonRows } from './components/StateFrame';
 import { QaDrawer } from './components/QaDrawer';
 import { SHOW_DEV_TOOLS } from './lib/devTools';
 import { ApiBillingPage } from './screens/s08/ApiBillingPage';
@@ -106,6 +107,13 @@ function RequireRole({ roles }: { roles: RoleCode[] }): React.ReactElement {
   return <Outlet />;
 }
 
+function RequireHouseholds(): React.ReactElement {
+  const { mode, householdsLoading, householdListError, reloadHouseholds } = useAppState();
+  if (mode === 'api' && householdsLoading) return <SkeletonRows rows={6} />;
+  if (mode === 'api' && householdListError) return <ErrorRetryPanel onRetry={reloadHouseholds} />;
+  return <Outlet />;
+}
+
 export function App(): React.ReactElement {
   const { mode, user } = useAppState();
   const residentRouteKey = `${mode}:${user?.username ?? ''}:${user?.householdId ?? ''}`;
@@ -128,11 +136,13 @@ export function App(): React.ReactElement {
           <Route element={<RequireRole roles={['ADMIN']} />}>
             <Route path="/admin/accounts" element={<AccountsPage />} />
             <Route path="/admin/accounts/new" element={<CreateAccountPage />} />
-            <Route path="/admin/households" element={<HouseholdsPage />} />
             <Route path="/admin/households/new" element={<HouseholdFormPage mode="household" />} />
-            <Route path="/admin/households/:id" element={<HouseholdDetailPage />} />
-            <Route path="/admin/households/:id/edit" element={<HouseholdFormPage mode="household" />} />
-            <Route path="/admin/households/:id/residents/new" element={<HouseholdFormPage mode="resident" />} />
+            <Route element={<RequireHouseholds />}>
+              <Route path="/admin/households" element={<HouseholdsPage />} />
+              <Route path="/admin/households/:id" element={<HouseholdDetailPage />} />
+              <Route path="/admin/households/:id/edit" element={<HouseholdFormPage mode="household" />} />
+              <Route path="/admin/households/:id/residents/new" element={<HouseholdFormPage mode="resident" />} />
+            </Route>
             <Route path="/admin/move-outs" element={<MoveOutPage />} />
             <Route path="/admin/absence-approvals" element={<AbsenceApprovalsPage />} />
             <Route path="/admin/voluntary" element={mode === 'api' ? <ApiVoluntaryPage /> : <VoluntaryAdminPage />} />
