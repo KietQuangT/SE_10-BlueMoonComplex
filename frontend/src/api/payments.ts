@@ -2,7 +2,7 @@ import { fetchCurrentUser, getAuthenticated, sendAuthenticatedWrite } from './cl
 import type { Page } from './billing';
 
 export interface PaymentInvoice { invoiceId: number; periodId: number; householdId: number; householdCode: string; apartmentCode: string; period: string; dueDate: string; total: string; settled: string; remaining: string; paymentStatus: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' }
-export interface PaymentReceipt { receiptId: number; invoiceId: number; paidOn: string; amount: string; appliedAmount: string; creditAmount: string; debtAfter: string; status: 'POSTED' | 'VOIDED'; recordedAt: string; recordedBy: number; hasLateReason: boolean; voidedBy: number | null; voidedAt: string | null; hasVoidReason: boolean; activeAllocationCount: number; canVoid: boolean }
+export interface PaymentReceipt { receiptId: number; invoiceId: number; paidOn: string; amount: string; appliedAmount: string; creditAmount: string; debtAfter: string; status: 'POSTED' | 'VOIDED'; recordedAt: string; recordedBy: number; method?: 'CASH' | 'QR_SIM'; hasLateReason: boolean; voidedBy: number | null; voidedAt: string | null; hasVoidReason: boolean; activeAllocationCount: number; canVoid: boolean }
 export interface AllocationSource { receiptId: number; amount: string }
 export interface CreditAllocation { allocationId: number; invoiceId: number; householdId: number; amount: string; debtAfter: string; status: 'ACTIVE' | 'REVERSED'; recordedBy: number; recordedAt: string; reversedBy: number | null; reversedAt: string | null; hasReverseReason: boolean; sources: AllocationSource[] }
 export interface InvoiceDetail { id: number; issuedAt: string; lines: { feeTypeCode: string; feeTypeName: string; amount: string; quantity: string; unitPrice: string }[] }
