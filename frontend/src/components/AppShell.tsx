@@ -4,6 +4,7 @@ import { useAppState } from '../state/AppStateContext';
 import { formatAreaM2, roleDisplayName } from '../lib/format';
 import type { RoleCode } from '../types/domain';
 import { Icon, type IconName } from './Icon';
+import { MotionToggle } from '../art/MotionToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorPage } from '../screens/common/ErrorPage';
 import { useStackedTables } from '../lib/stackTables';
@@ -350,6 +351,7 @@ export function AppShell(): React.ReactElement {
           </div>
           <div className="topbar-actions">
             {mode === 'demo' && <span className="badge badge-assumed">Chế độ Demo</span>}
+            <MotionToggle />
             <ThemeToggle />
           </div>
         </header>

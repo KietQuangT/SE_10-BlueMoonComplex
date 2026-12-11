@@ -61,19 +61,28 @@ export function ApiAbsencePage(): React.ReactElement {
   return <>
     <ScreenHeader screenCode="M-31" title="Khai báo tạm vắng" description="Gửi đơn cho thành viên trong hộ và xem kết quả duyệt." contract="api-live" tierLabel="Mức A" />
     {dataLoadError && <div className="banner banner-error" role="alert">Không tải được danh sách nhân khẩu. Vui lòng tải lại trang rồi thử lại.</div>}
-    <section className="surface-box surface-box-pad"><h2 className="box-title">Tạo đơn mới</h2>
-      <form onSubmit={submit} noValidate className="form-grid absence-form">
-        <div className="form-field span-2"><label className="field-label" htmlFor="abs-resident">Người vắng mặt</label><select id="abs-resident" aria-describedby={invalidField === 'abs-resident' ? 'absence-error' : undefined} className="select" value={draft.residentId} onChange={(e) => update('residentId', e.target.value)} required><option value="">Chọn người vắng mặt</option>{members.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}</select></div>
-        <div className="form-field"><label className="field-label" htmlFor="abs-from">Từ ngày</label><input id="abs-from" aria-describedby={invalidField === 'abs-from' ? 'absence-error' : undefined} className="input" type="date" min={today()} value={draft.effectiveDate} onChange={(e) => update('effectiveDate', e.target.value)} required /></div>
-        <div className="form-field"><label className="field-label" htmlFor="abs-to">Đến ngày (không bắt buộc)</label><input id="abs-to" aria-describedby={invalidField === 'abs-to' ? 'absence-error' : undefined} className="input" type="date" min={draft.effectiveDate} value={draft.endDateAssumed} onChange={(e) => update('endDateAssumed', e.target.value)} /></div>
-        <div className="form-field span-2"><label className="field-label" htmlFor="abs-reason">Lý do ({draft.reason.length}/255)</label><textarea id="abs-reason" aria-describedby={invalidField === 'abs-reason' ? 'absence-error' : undefined} className="textarea" maxLength={255} value={draft.reason} onChange={(e) => update('reason', e.target.value)} required /></div>
-        <div className="form-field span-2 form-actions">{error && cancelId == null && <div id="absence-error" className="banner banner-error" role="alert">{error}</div>}{notice && <div className="banner banner-success" role="status">{notice}</div>}<button className="btn btn-primary sticky-mobile-cta" disabled={busy}>Gửi đơn khai báo</button></div>
-      </form>
-    </section>
-    <h2 className="section-heading">Đơn của tôi</h2>{cancelNotice && <div className="banner banner-success" role="status">{cancelNotice}</div>}<section className="surface-box">
-      {loading ? <SkeletonRows rows={3} /> : loadError ? <ErrorRetryPanel message={loadError} onRetry={() => void load()} /> : !data || data.content.length === 0 ? <EmptyStatePanel title="Chưa có đơn của hộ." description="Đơn mới và kết quả duyệt sẽ hiển thị tại đây sau khi bạn gửi khai báo." /> : <ul className="form-history">{data.content.map((d) => <li key={d.id}><div className="mobile-row-top"><strong>{d.residentName}</strong><ChangeStatusBadge status={d.status} /></div><span>{formatBusinessDate(d.effectiveDate)}{d.endDate ? ` – ${formatBusinessDate(d.endDate)}` : ''} · {d.reason}</span>{d.status === 'REJECTED' && d.decisionNote && <p className="field-hint">Lý do từ chối: {d.decisionNote}</p>}{d.cancellable && <button className="btn btn-secondary" type="button" onClick={() => { setError(''); setNotice(''); setCancelNotice(''); setInvalidField(''); setCancelId(d.id); }}>Hủy đơn</button>}</li>)}</ul>}
-      {data && !loading && !loadError && <PaginationBar label="Phân trang đơn của hộ" page={page} pageSize={size} totalItems={data.totalElements} onPageChange={setPage} onPageSizeChange={setSize} />}
-    </section>
+    <div className="resident-split">
+      <section className="surface-box" aria-labelledby="absence-form-title">
+        <div className="box-toolbar">
+          <h2 id="absence-form-title" className="box-title">Tạo đơn mới</h2>
+        </div>
+        <form onSubmit={submit} noValidate className="surface-box-pad form-grid absence-form">
+          <div className="form-field span-2"><label className="field-label" htmlFor="abs-resident">Người vắng mặt</label><select id="abs-resident" aria-describedby={invalidField === 'abs-resident' ? 'absence-error' : undefined} className="select" value={draft.residentId} onChange={(e) => update('residentId', e.target.value)} required><option value="">Chọn người vắng mặt</option>{members.map((m) => <option key={m.id} value={m.id}>{m.fullName}</option>)}</select></div>
+          <div className="form-field"><label className="field-label" htmlFor="abs-from">Từ ngày</label><input id="abs-from" aria-describedby={invalidField === 'abs-from' ? 'absence-error' : undefined} className="input" type="date" min={today()} value={draft.effectiveDate} onChange={(e) => update('effectiveDate', e.target.value)} required /></div>
+          <div className="form-field"><label className="field-label" htmlFor="abs-to">Đến ngày (không bắt buộc)</label><input id="abs-to" aria-describedby={invalidField === 'abs-to' ? 'absence-error' : undefined} className="input" type="date" min={draft.effectiveDate} value={draft.endDateAssumed} onChange={(e) => update('endDateAssumed', e.target.value)} /></div>
+          <div className="form-field span-2"><label className="field-label" htmlFor="abs-reason">Lý do ({draft.reason.length}/255)</label><textarea id="abs-reason" aria-describedby={invalidField === 'abs-reason' ? 'absence-error' : undefined} className="textarea" maxLength={255} value={draft.reason} onChange={(e) => update('reason', e.target.value)} required /></div>
+          <div className="form-field span-2 resident-form-actions">{error && cancelId == null && <div id="absence-error" className="banner banner-error" role="alert">{error}</div>}{notice && <div className="banner banner-success" role="status">{notice}</div>}<button className="btn btn-primary" disabled={busy}>Gửi đơn khai báo</button></div>
+        </form>
+      </section>
+      <section className="surface-box" aria-labelledby="absence-history-title">
+        <div className="box-toolbar">
+          <h2 id="absence-history-title" className="box-title">Đơn của tôi</h2>
+        </div>
+        {cancelNotice && <div className="banner banner-success" role="status">{cancelNotice}</div>}
+        {loading ? <SkeletonRows rows={3} /> : loadError ? <ErrorRetryPanel message={loadError} onRetry={() => void load()} /> : !data || data.content.length === 0 ? <EmptyStatePanel title="Chưa có đơn của hộ." description="Đơn mới và kết quả duyệt sẽ hiển thị tại đây sau khi bạn gửi khai báo." /> : <ul className="form-history">{data.content.map((d) => <li key={d.id}><div className="mobile-row-top"><strong>{d.residentName}</strong><ChangeStatusBadge status={d.status} /></div><span>{formatBusinessDate(d.effectiveDate)}{d.endDate ? ` – ${formatBusinessDate(d.endDate)}` : ''} · {d.reason}</span>{d.status === 'REJECTED' && d.decisionNote && <p className="field-hint">Lý do từ chối: {d.decisionNote}</p>}{d.cancellable && <button className="btn btn-secondary" type="button" onClick={() => { setError(''); setNotice(''); setCancelNotice(''); setInvalidField(''); setCancelId(d.id); }}>Hủy đơn</button>}</li>)}</ul>}
+        {data && !loading && !loadError && <PaginationBar label="Phân trang đơn của hộ" page={page} pageSize={size} totalItems={data.totalElements} onPageChange={setPage} onPageSizeChange={setSize} />}
+      </section>
+    </div>
     <ConfirmDialog open={cancelId != null} title="Hủy đơn tạm vắng?" consequence="Đơn sẽ được lưu với trạng thái Đã hủy." confirmLabel="Hủy đơn" confirmTone="danger" busy={busy} onCancel={() => { setCancelId(null); setError(''); }} onConfirm={() => void cancel()}>{error && <p className="field-error" role="alert">{error}</p>}</ConfirmDialog>
   </>;
 }

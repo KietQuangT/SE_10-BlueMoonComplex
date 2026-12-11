@@ -25,29 +25,31 @@ export function ResidentVoluntaryPage(): React.ReactElement {
         />
       ) : (
         published.map((c) => (
-          <section key={c.id} className="surface-box surface-box-pad campaign-block">
-            <div className="screen-title-row">
+          <section key={c.id} className="surface-box">
+            <div className="box-toolbar">
               <h2 className="box-title">{c.name}</h2>
               <span className="badge badge-paid">Đang mở</span>
               <span className="badge badge-neutral">Tự nguyện, không tính vào công nợ</span>
             </div>
-            <p className="screen-desc">{c.description}</p>
-            <dl className="detail-dl">
-              <div>
-                <dt>Thời gian</dt>
-                <dd className="tabular">
-                  {formatBusinessDate(c.opensOn)} – {formatBusinessDate(c.closesOn)}
-                </dd>
-              </div>
-              <div>
-                <dt>Cách đóng góp</dt>
-                <dd>Tiền mặt qua Ban quản trị hoặc Kế toán</dd>
-              </div>
-              <div>
-                <dt>Tổng đã đóng góp</dt>
-                <dd>Chưa công bố (chờ quyết định hiển thị)</dd>
-              </div>
-            </dl>
+            <div className="surface-box-pad resident-campaign">
+              <p className="screen-desc">{c.description}</p>
+              <dl className="detail-dl">
+                <div>
+                  <dt>Thời gian</dt>
+                  <dd className="tabular">
+                    {formatBusinessDate(c.opensOn)} – {formatBusinessDate(c.closesOn)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Cách đóng góp</dt>
+                  <dd>Tiền mặt qua Ban quản trị hoặc Kế toán</dd>
+                </div>
+                <div>
+                  <dt>Tổng đã đóng góp</dt>
+                  <dd>Chưa công bố (chờ quyết định hiển thị)</dd>
+                </div>
+              </dl>
+            </div>
           </section>
         ))
       )}

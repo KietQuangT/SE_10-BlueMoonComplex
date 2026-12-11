@@ -167,128 +167,133 @@ export function ProfilePage(): React.ReactElement {
           </dl>
         </section>
       ) : (
-        <section className="surface-box surface-box-pad narrow-form" aria-label="Đổi mật khẩu">
-          {apiMessage ? (
-            <div className="banner banner-error" role="alert">
-              <div className="banner-content">
-                <Icon name="alert" />
-                <span>{apiMessage}</span>
+        <section className="surface-box profile-password" aria-labelledby="profile-password-title">
+          <div className="box-toolbar">
+            <h2 id="profile-password-title" className="box-title">Đổi mật khẩu</h2>
+          </div>
+          <div className="surface-box-pad">
+            {apiMessage ? (
+              <div className="banner banner-error" role="alert">
+                <div className="banner-content">
+                  <Icon name="alert" />
+                  <span>{apiMessage}</span>
+                </div>
               </div>
-            </div>
-          ) : null}
-          {effectiveStatus === 'wrong-current' ? (
-            <div className="banner banner-error" role="alert">
-              <div className="banner-content">
-                <Icon name="alert" />
-                <span>Mật khẩu hiện tại không đúng. Kiểm tra lại rồi thử lần nữa.</span>
+            ) : null}
+            {effectiveStatus === 'wrong-current' ? (
+              <div className="banner banner-error" role="alert">
+                <div className="banner-content">
+                  <Icon name="alert" />
+                  <span>Mật khẩu hiện tại không đúng. Kiểm tra lại rồi thử lần nữa.</span>
+                </div>
               </div>
-            </div>
-          ) : null}
-          {effectiveStatus === 'success' ? (
-            <div className="banner banner-success" role="status">
-              <div className="banner-content">
-                <Icon name="check" />
-                <span>Đổi thành công, vui lòng đăng nhập lại. Các phiên cũ đã bị hủy.</span>
+            ) : null}
+            {effectiveStatus === 'success' ? (
+              <div className="banner banner-success" role="status">
+                <div className="banner-content">
+                  <Icon name="check" />
+                  <span>Đổi thành công, vui lòng đăng nhập lại. Các phiên cũ đã bị hủy.</span>
+                </div>
               </div>
-            </div>
-          ) : null}
+            ) : null}
 
-          <form onSubmit={onSubmit} noValidate className="stack-form">
-            <div className="form-field">
-              <label className="field-label" htmlFor="pw-current">
-                Mật khẩu hiện tại
-              </label>
-              <input
-                id="pw-current"
-                className="input"
-                type="password"
-                autoComplete="current-password"
-                value={current}
-                onChange={(e) => setCurrent(e.target.value)}
-                aria-invalid={Boolean(errors.current)}
-                aria-describedby={errors.current ? 'pw-current-err' : undefined}
-              />
-              {errors.current ? (
-                <span id="pw-current-err" className="field-error">
-                  {errors.current}
-                </span>
-              ) : null}
-            </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="pw-next">
-                Mật khẩu mới
-              </label>
-              <input
-                id="pw-next"
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                value={next}
-                onChange={(e) => setNext(e.target.value)}
-                aria-invalid={Boolean(errors.next)}
-                aria-describedby="pw-rules"
-              />
-              <ul id="pw-rules" className="criteria-list">
-                {(
-                  [
-                    ['length', 'Tối thiểu 8 ký tự'],
-                    ['upper', 'Có chữ hoa'],
-                    ['lower', 'Có chữ thường'],
-                    ['digit', 'Có chữ số'],
-                    ['special', 'Có ký tự đặc biệt (không phải chữ hoặc số, kể cả khoảng trắng)'],
-                    ['maxBytes', 'Tối đa 72 byte (chữ có dấu chiếm nhiều byte hơn)'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <li key={key} className={rules[key] && next ? 'met' : ''}>
-                    <Icon name={rules[key] && next ? 'check' : 'info'} size={14} />
-                    {label}
-                  </li>
-                ))}
-              </ul>
-              {errors.next ? <span className="field-error">{errors.next}</span> : null}
-            </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="pw-confirm">
-                Nhập lại mật khẩu mới
-              </label>
-              <input
-                id="pw-confirm"
-                className="input"
-                type="password"
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                aria-invalid={Boolean(errors.confirm)}
-                aria-describedby={errors.confirm ? 'pw-confirm-err' : undefined}
-              />
-              {errors.confirm ? (
-                <span id="pw-confirm-err" className="field-error">
-                  {errors.confirm}
-                </span>
-              ) : null}
-            </div>
-            <div className="filter-row">
-              <button
-                type="submit"
-                className="btn btn-primary"
-                disabled={effectiveStatus === 'submitting' || effectiveStatus === 'success'}
-              >
-                {effectiveStatus === 'submitting' ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu'}
-              </button>
-              {mustChange ? (
+            <form onSubmit={onSubmit} noValidate className="form-grid">
+              <div className="form-field span-2">
+                <label className="field-label" htmlFor="pw-current">
+                  Mật khẩu hiện tại
+                </label>
+                <input
+                  id="pw-current"
+                  className="input"
+                  type="password"
+                  autoComplete="current-password"
+                  value={current}
+                  onChange={(e) => setCurrent(e.target.value)}
+                  aria-invalid={Boolean(errors.current)}
+                  aria-describedby={errors.current ? 'pw-current-err' : undefined}
+                />
+                {errors.current ? (
+                  <span id="pw-current-err" className="field-error">
+                    {errors.current}
+                  </span>
+                ) : null}
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="pw-next">
+                  Mật khẩu mới
+                </label>
+                <input
+                  id="pw-next"
+                  className="input"
+                  type="password"
+                  autoComplete="new-password"
+                  value={next}
+                  onChange={(e) => setNext(e.target.value)}
+                  aria-invalid={Boolean(errors.next)}
+                  aria-describedby="pw-rules"
+                />
+                <ul id="pw-rules" className="criteria-list">
+                  {(
+                    [
+                      ['length', 'Tối thiểu 8 ký tự'],
+                      ['upper', 'Có chữ hoa'],
+                      ['lower', 'Có chữ thường'],
+                      ['digit', 'Có chữ số'],
+                      ['special', 'Có ký tự đặc biệt (không phải chữ hoặc số, kể cả khoảng trắng)'],
+                      ['maxBytes', 'Tối đa 72 byte (chữ có dấu chiếm nhiều byte hơn)'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <li key={key} className={rules[key] && next ? 'met' : ''}>
+                      <Icon name={rules[key] && next ? 'check' : 'info'} size={14} />
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+                {errors.next ? <span className="field-error">{errors.next}</span> : null}
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="pw-confirm">
+                  Nhập lại mật khẩu mới
+                </label>
+                <input
+                  id="pw-confirm"
+                  className="input"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  aria-invalid={Boolean(errors.confirm)}
+                  aria-describedby={errors.confirm ? 'pw-confirm-err' : undefined}
+                />
+                {errors.confirm ? (
+                  <span id="pw-confirm-err" className="field-error">
+                    {errors.confirm}
+                  </span>
+                ) : null}
+              </div>
+              <div className="filter-row form-field span-2 resident-form-actions">
                 <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={async () => {
-                    await logout();
-                    navigate('/login', { replace: true });
-                  }}
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={effectiveStatus === 'submitting' || effectiveStatus === 'success'}
                 >
-                  Đăng xuất
+                  {effectiveStatus === 'submitting' ? 'Đang đổi mật khẩu...' : 'Đổi mật khẩu'}
                 </button>
-              ) : null}
-            </div>
-          </form>
+                {mustChange ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={async () => {
+                      await logout();
+                      navigate('/login', { replace: true });
+                    }}
+                  >
+                    Đăng xuất
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          </div>
         </section>
       )}
     </>
