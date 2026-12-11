@@ -758,7 +758,7 @@ class PaymentConfirmationIT {
             sql.update("INSERT INTO payment_receipts (invoice_id,household_id,amount,applied_amount,credit_amount,debt_after,paid_on,status,recorded_by,recorded_at) VALUES (?,?,100,100,0,0,'2098-07-01','POSTED',?,NOW(6))", invoiceId, householdId, userId);
             migration(schema, null).migrate();
             sql = schemaJdbc(schema);
-            assertEquals("18", sql.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
+            assertEquals("19", sql.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
             assertEquals(1, sql.queryForObject("SELECT COUNT(*) FROM payment_receipts WHERE invoice_id=? AND method='CASH' AND payment_request_id IS NULL AND amount=100 AND status='POSTED'", Integer.class, invoiceId));
             assertEquals("PENDING", sql.queryForObject("SELECT status FROM payment_requests WHERE id=?", String.class, pendingId));
             assertEquals("CANCELLED", sql.queryForObject("SELECT status FROM payment_requests WHERE id=?", String.class, cancelledId));
