@@ -32,7 +32,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☑ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☑ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
-| ☐ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai | V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; thử lỗi; PR frontend riêng |
+| ☐ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai, màn kế toán xác nhận hoặc từ chối yêu cầu QR (V2-21) | V2-21, V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; kế toán xem yêu cầu `PENDING`, xác nhận hoặc từ chối, ADMIN chỉ xem, nợ đã đổi (`STALE`) báo rõ; thử lỗi; PR frontend riêng |
 
 ## C. Thông báo, phản ánh, tiện ích (WBS 3.2)
 
