@@ -162,10 +162,10 @@ class FeedbackIT {
         status(getAs(ra1,path(one,i1)),200); status(getAs(adm,adminPath(one,i1)),200); var adminList=body(getAs(adm,"/api/v1/feedback")).get("content"); assertEquals(2,adminList.size()); assertEquals(Set.of(one,two),Set.of(adminList.get(0).get("id").asLong(),adminList.get(1).get("id").asLong()));
     }
     @Test void qa06_paginationAndFilters() throws Exception {
-        for(int n=0;n<25;n++) insertFeedback(a1,houseA,"NEW",base,null);
+        for(int n=0;n<25;n++) insertFeedback(a1,houseA,"NEW",base.minusSeconds(n/5),null);
         var r=getAs(ra1,"/api/v1/resident/feedback"); status(r,200); assertTrue(r.getResponse().getHeader("Cache-Control").contains("no-store"));
         var b=body(r); assertEquals(20,b.get("size").asInt()); assertEquals(25,b.get("totalElements").asInt()); assertEquals(20,b.get("content").size());
-        for(int n=1;n<20;n++) assertTrue(b.get("content").get(n-1).get("id").asLong()>b.get("content").get(n).get("id").asLong());
+        for(int n=1;n<20;n++) { var previous=b.get("content").get(n-1); var current=b.get("content").get(n); Instant prevTime=Instant.parse(previous.get("createdAt").asString()), currentTime=Instant.parse(current.get("createdAt").asString()); assertTrue(prevTime.isAfter(currentTime) || (prevTime.equals(currentTime) && previous.get("id").asLong()>current.get("id").asLong())); }
         assertEquals(5,body(getAs(ra1,"/api/v1/resident/feedback?page=1")).get("content").size()); var adminResult=getAs(adm,"/api/v1/feedback"); status(adminResult,200); assertTrue(adminResult.getResponse().getHeader("Cache-Control").contains("no-store")); var adminPage=body(adminResult); assertEquals(20,adminPage.get("size").asInt()); assertEquals(20,adminPage.get("content").size()); for(int n=0;n<20;n++) assertEquals(b.get("content").get(n).get("id").asLong(),adminPage.get("content").get(n).get("id").asLong());
         for(String q:List.of("size=0","size=101","householdId=1")) { code(getAs(ra1,"/api/v1/resident/feedback?"+q),400,"INVALID_FILTER"); code(getAs(adm,"/api/v1/feedback?"+q),400,"INVALID_FILTER"); }
     }
@@ -205,7 +205,7 @@ class FeedbackIT {
     }
     @Test void qa11_imageCountAndParts() throws Exception {
         var good=file("images",image("png",5,5)); var bad=file("images",new byte[]{1});
-        code(send(ra1,"four",good,good,good,good),400,"FEEDBACK_TOO_MANY_IMAGES"); assertEquals(0,count("feedback"));
+        code(send(ra1,"four",good,good,good,good),400,"FEEDBACK_TOO_MANY_IMAGES"); assertEquals(0,count("feedback")); assertEquals(0,count("audit_log")); assertEquals(0,countImages());
         var r=send(ra1,"three",good,good,good); long f=id(r); assertEquals(List.of(1,2,3),jdbc.queryForList("SELECT position FROM feedback_images WHERE feedback_id=? ORDER BY position",Integer.class,f));
         code(send(ra1,"bad",good,good,bad),400,"FEEDBACK_IMAGE_INVALID"); code(send(ra1,"wrong",file("image",image("png",5,5))),400,"VALIDATION"); assertEquals(1,count("feedback")); assertEquals(1,count("audit_log")); assertEquals(3,countImages());
     }
@@ -283,7 +283,7 @@ class FeedbackIT {
         byte[] max=Arrays.copyOf(image("png",5,5),5_242_880), over=Arrays.copyOf(max,5_242_881);
         var ok=httpUpload(client,root,cookie,token,"Tiếng Việt",List.of(max,max,max)); assertEquals(201,ok.statusCode(),ok.body()); assertEquals("Tiếng Việt",json.readTree(ok.body()).get("description").asString());
         var tooLarge=httpUpload(client,root,cookie,token,"too large",List.of(over)); assertEquals(400,tooLarge.statusCode(),tooLarge.body()); assertEquals("UPLOAD_TOO_LARGE",json.readTree(tooLarge.body()).get("code").asString());
-        var requestTooLarge=httpUpload(client,root,cookie,token,"too large",List.of(max,max,max,max)); assertEquals(400,requestTooLarge.statusCode(),requestTooLarge.body()); assertEquals("UPLOAD_TOO_LARGE",json.readTree(requestTooLarge.body()).get("code").asString()); assertEquals(1,count("feedback")); assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEEDBACK_SUBMITTED'",Integer.class,a1));
+        var requestTooLarge=httpUpload(client,root,cookie,token,"too large",List.of(max,max,max,max)); assertEquals(400,requestTooLarge.statusCode(),requestTooLarge.body()); assertEquals("UPLOAD_TOO_LARGE",json.readTree(requestTooLarge.body()).get("code").asString()); assertEquals(1,count("feedback")); assertEquals(3,countImages()); assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEEDBACK_SUBMITTED'",Integer.class,a1));
     }
     java.net.http.HttpResponse<String> httpUpload(java.net.http.HttpClient client,String root,String cookie,String token,String text,List<byte[]> files) throws Exception {
         String boundary="feedback-boundary"; var out=new ByteArrayOutputStream();
@@ -314,7 +314,7 @@ class FeedbackIT {
     @Test void qa24_movingHouseholdKeepsOwnership() throws Exception {
         var r=send(ra1,"old household",file("images",image("png",5,5))); long f=id(r),i=imageId(r);
         jdbc.update("UPDATE users SET household_id=? WHERE id=?",houseB,a1);
-        var list=getAs(ra1,"/api/v1/resident/feedback"); status(list,200); assertEquals(marker+"a",body(list).get("content").get(0).get("householdCode").asString());
+        var list=getAs(ra1,"/api/v1/resident/feedback"); status(list,200); assertEquals(1,body(list).get("content").size()); assertEquals(f,body(list).get("content").get(0).get("id").asLong()); assertEquals(marker+"a",body(list).get("content").get(0).get("householdCode").asString());
         status(getAs(ra1,path(f,i)),200); assertEquals(0,body(getAs(rb1,"/api/v1/resident/feedback")).get("content").size()); code(getAs(rb1,path(f,i)),404,"FEEDBACK_NOT_FOUND");
     }
 }
