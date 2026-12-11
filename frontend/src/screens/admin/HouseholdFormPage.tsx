@@ -113,92 +113,101 @@ export function HouseholdFormPage({ mode }: { mode: 'household' | 'resident' }):
         </div>
       ) : null}
 
-      <section className="surface-box surface-box-pad">
+      <div className="admin-form-wrap">
         {mode === 'household' ? (
-          <form onSubmit={submitHousehold} noValidate className="form-grid">
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-householdCode">
-                Mã hộ
-              </label>
-              <input
-                id="f-householdCode"
-                className="input tabular"
-                maxLength={50}
-                value={hh.householdCode}
-                disabled={live && isEdit}
-                onChange={(e) => setHh({ ...hh, householdCode: e.target.value })}
-                aria-invalid={Boolean(errors.householdCode)}
-                aria-describedby={errors.householdCode ? 'f-householdCode-err' : undefined}
-              />
-              {err('householdCode')}
+          <form onSubmit={submitHousehold} noValidate className="surface-box">
+            <div className="panel-head">
+              <div className="panel-head-copy">
+                <h2 className="box-title">Thông tin hộ gia đình</h2>
+              </div>
             </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-apartmentCode">
-                Mã căn hộ
-              </label>
-              <input
-                id="f-apartmentCode"
-                className="input tabular"
-                maxLength={50}
-                value={hh.apartmentCode}
-                disabled={live && isEdit}
-                onChange={(e) => setHh({ ...hh, apartmentCode: e.target.value })}
-                aria-invalid={Boolean(errors.apartmentCode)}
-                aria-describedby={errors.apartmentCode ? 'f-apartmentCode-err' : undefined}
-              />
-              {err('apartmentCode')}
+            <div className="surface-box-pad">
+              <div className="form-grid">
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-householdCode">
+                    Mã hộ
+                  </label>
+                  <input
+                    id="f-householdCode"
+                    className="input tabular"
+                    maxLength={50}
+                    value={hh.householdCode}
+                    disabled={live && isEdit}
+                    onChange={(e) => setHh({ ...hh, householdCode: e.target.value })}
+                    aria-invalid={Boolean(errors.householdCode)}
+                    aria-describedby={errors.householdCode ? 'f-householdCode-err' : undefined}
+                  />
+                  {err('householdCode')}
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-apartmentCode">
+                    Mã căn hộ
+                  </label>
+                  <input
+                    id="f-apartmentCode"
+                    className="input tabular"
+                    maxLength={50}
+                    value={hh.apartmentCode}
+                    disabled={live && isEdit}
+                    onChange={(e) => setHh({ ...hh, apartmentCode: e.target.value })}
+                    aria-invalid={Boolean(errors.apartmentCode)}
+                    aria-describedby={errors.apartmentCode ? 'f-apartmentCode-err' : undefined}
+                  />
+                  {err('apartmentCode')}
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-areaM2">
+                    Diện tích (m²)
+                  </label>
+                  <input
+                    id="f-areaM2"
+                    className="input tabular"
+                    inputMode="decimal"
+                    placeholder="50.00"
+                    value={hh.areaM2}
+                    onChange={(e) => setHh({ ...hh, areaM2: e.target.value })}
+                    aria-invalid={Boolean(errors.areaM2)}
+                    aria-describedby={errors.areaM2 ? 'f-areaM2-err' : 'f-areaM2-hint'}
+                  />
+                  {errors.areaM2 ? (
+                    err('areaM2')
+                  ) : (
+                    <span id="f-areaM2-hint" className="field-hint">
+                      Dùng để tính phí theo m²; hóa đơn cũ giữ diện tích lúc phát hành.
+                    </span>
+                  )}
+                </div>
+                {live ? null : (
+                  <div className="form-field">
+                    <label className="field-label" htmlFor="f-status">
+                      Trạng thái
+                    </label>
+                    <select
+                      id="f-status"
+                      className="select"
+                      value={hh.status}
+                      onChange={(e) => setHh({ ...hh, status: e.target.value as Household['status'] })}
+                    >
+                      <option value="ACTIVE">Hoạt động</option>
+                      <option value="INACTIVE">Không hoạt động</option>
+                    </select>
+                  </div>
+                )}
+                <div className="form-field span-2">
+                  <label className="field-label" htmlFor="f-address">
+                    Địa chỉ (tùy chọn)
+                  </label>
+                  <input
+                    id="f-address"
+                    className="input"
+                    maxLength={255}
+                    value={hh.address}
+                    onChange={(e) => setHh({ ...hh, address: e.target.value })}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-areaM2">
-                Diện tích (m²)
-              </label>
-              <input
-                id="f-areaM2"
-                className="input tabular"
-                inputMode="decimal"
-                placeholder="50.00"
-                value={hh.areaM2}
-                onChange={(e) => setHh({ ...hh, areaM2: e.target.value })}
-                aria-invalid={Boolean(errors.areaM2)}
-                aria-describedby={errors.areaM2 ? 'f-areaM2-err' : 'f-areaM2-hint'}
-              />
-              {errors.areaM2 ? (
-                err('areaM2')
-              ) : (
-                <span id="f-areaM2-hint" className="field-hint">
-                  Dùng để tính phí theo m²; hóa đơn cũ giữ diện tích lúc phát hành.
-                </span>
-              )}
-            </div>
-            {live ? null : (
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-status">
-                Trạng thái
-              </label>
-              <select
-                id="f-status"
-                className="select"
-                value={hh.status}
-                onChange={(e) => setHh({ ...hh, status: e.target.value as Household['status'] })}
-              >
-                <option value="ACTIVE">Hoạt động</option>
-                <option value="INACTIVE">Không hoạt động</option>
-              </select>
-            </div>
-            )}
-            <div className="form-field span-2">
-              <label className="field-label" htmlFor="f-address">
-                Địa chỉ (tùy chọn)
-              </label>
-              <input
-                id="f-address"
-                className="input"
-                maxLength={255}
-                value={hh.address}
-                onChange={(e) => setHh({ ...hh, address: e.target.value })}
-              />
-            </div>
-            <div className="form-field span-2 form-actions">
+            <div className="form-foot">
               <Link to={backTo} className="btn btn-secondary">
                 Hủy
               </Link>
@@ -208,103 +217,112 @@ export function HouseholdFormPage({ mode }: { mode: 'household' | 'resident' }):
             </div>
           </form>
         ) : (
-          <form onSubmit={submitResident} noValidate className="form-grid">
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-fullName">
-                Họ tên
-              </label>
-              <input
-                id="f-fullName"
-                className="input"
-                maxLength={150}
-                value={rs.fullName}
-                onChange={(e) => setRs({ ...rs, fullName: e.target.value })}
-                aria-invalid={Boolean(errors.fullName)}
-                aria-describedby={errors.fullName ? 'f-fullName-err' : undefined}
-              />
-              {err('fullName')}
+          <form onSubmit={submitResident} noValidate className="surface-box">
+            <div className="panel-head">
+              <div className="panel-head-copy">
+                <h2 className="box-title">Thông tin nhân khẩu</h2>
+              </div>
             </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-identity">
-                Số giấy tờ định danh (tùy chọn)
-              </label>
-              <input
-                id="f-identity"
-                className="input tabular"
-                inputMode="numeric"
-                autoComplete="off"
-                value={rs.identityNumberRaw}
-                onChange={(e) => setRs({ ...rs, identityNumberRaw: e.target.value })}
-                aria-invalid={Boolean(errors.identityNumberRaw)}
-                aria-describedby={errors.identityNumberRaw ? 'f-identityNumberRaw-err' : 'f-identity-hint'}
-              />
-              {errors.identityNumberRaw ? (
-                err('identityNumberRaw')
-              ) : (
-                <span id="f-identity-hint" className="field-hint">
-                  Sau khi lưu chỉ hiển thị 4 số cuối. Trùng với người đang cư trú sẽ bị từ chối.
-                </span>
-              )}
+            <div className="surface-box-pad">
+              <div className="form-grid">
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-fullName">
+                    Họ tên
+                  </label>
+                  <input
+                    id="f-fullName"
+                    className="input"
+                    maxLength={150}
+                    value={rs.fullName}
+                    onChange={(e) => setRs({ ...rs, fullName: e.target.value })}
+                    aria-invalid={Boolean(errors.fullName)}
+                    aria-describedby={errors.fullName ? 'f-fullName-err' : undefined}
+                  />
+                  {err('fullName')}
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-identity">
+                    Số giấy tờ định danh (tùy chọn)
+                  </label>
+                  <input
+                    id="f-identity"
+                    className="input tabular"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={rs.identityNumberRaw}
+                    onChange={(e) => setRs({ ...rs, identityNumberRaw: e.target.value })}
+                    aria-invalid={Boolean(errors.identityNumberRaw)}
+                    aria-describedby={errors.identityNumberRaw ? 'f-identityNumberRaw-err' : 'f-identity-hint'}
+                  />
+                  {errors.identityNumberRaw ? (
+                    err('identityNumberRaw')
+                  ) : (
+                    <span id="f-identity-hint" className="field-hint">
+                      Sau khi lưu chỉ hiển thị 4 số cuối. Trùng với người đang cư trú sẽ bị từ chối.
+                    </span>
+                  )}
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-dob">
+                    Ngày sinh
+                  </label>
+                  <input
+                    id="f-dob"
+                    type="date"
+                    className="input"
+                    value={rs.dateOfBirth}
+                    onChange={(e) => setRs({ ...rs, dateOfBirth: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-phone">
+                    Số điện thoại (tùy chọn)
+                  </label>
+                  <input
+                    id="f-phone"
+                    className="input tabular"
+                    inputMode="tel"
+                    autoComplete="off"
+                    maxLength={30}
+                    value={rs.phone}
+                    onChange={(e) => setRs({ ...rs, phone: e.target.value })}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="f-relation">
+                    Quan hệ với chủ hộ
+                  </label>
+                  <input
+                    id="f-relation"
+                    className="input"
+                    maxLength={100}
+                    placeholder="Chủ hộ, Vợ/Chồng, Con..."
+                    value={rs.relationshipToHead}
+                    onChange={(e) => setRs({ ...rs, relationshipToHead: e.target.value })}
+                  />
+                </div>
+                {live ? null : (
+                  <div className="form-field">
+                    <label className="field-label" htmlFor="f-residency">
+                      Trạng thái cư trú
+                    </label>
+                    <select
+                      id="f-residency"
+                      className="select"
+                      value={rs.residencyStatus}
+                      onChange={(e) =>
+                        setRs({ ...rs, residencyStatus: e.target.value as ResidentMember['residencyStatus'] })
+                      }
+                    >
+                      <option value="Đang cư trú">Đang cư trú</option>
+                      <option value="Tạm vắng">Tạm vắng</option>
+                    </select>
+                    <span className="field-hint">Tập giá trị chờ chốt.</span>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-dob">
-                Ngày sinh
-              </label>
-              <input
-                id="f-dob"
-                type="date"
-                className="input"
-                value={rs.dateOfBirth}
-                onChange={(e) => setRs({ ...rs, dateOfBirth: e.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-phone">
-                Số điện thoại (tùy chọn)
-              </label>
-              <input
-                id="f-phone"
-                className="input tabular"
-                inputMode="tel"
-                autoComplete="off"
-                maxLength={30}
-                value={rs.phone}
-                onChange={(e) => setRs({ ...rs, phone: e.target.value })}
-              />
-            </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-relation">
-                Quan hệ với chủ hộ
-              </label>
-              <input
-                id="f-relation"
-                className="input"
-                maxLength={100}
-                placeholder="Chủ hộ, Vợ/Chồng, Con..."
-                value={rs.relationshipToHead}
-                onChange={(e) => setRs({ ...rs, relationshipToHead: e.target.value })}
-              />
-            </div>
-            {live ? null : (
-            <div className="form-field">
-              <label className="field-label" htmlFor="f-residency">
-                Trạng thái cư trú
-              </label>
-              <select
-                id="f-residency"
-                className="select"
-                value={rs.residencyStatus}
-                onChange={(e) =>
-                  setRs({ ...rs, residencyStatus: e.target.value as ResidentMember['residencyStatus'] })
-                }
-              >
-                <option value="Đang cư trú">Đang cư trú</option>
-                <option value="Tạm vắng">Tạm vắng</option>
-              </select>
-              <span className="field-hint">Tập giá trị chờ chốt.</span>
-            </div>
-            )}
-            <div className="form-field span-2 form-actions">
+            <div className="form-foot">
               <Link to={backTo} className="btn btn-secondary">
                 Hủy
               </Link>
@@ -314,7 +332,7 @@ export function HouseholdFormPage({ mode }: { mode: 'household' | 'resident' }):
             </div>
           </form>
         )}
-      </section>
+      </div>
     </>
   );
 }

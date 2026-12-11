@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Campaign } from '../../api/voluntary';
 import { StatusBadge } from '../../components/Badge';
 import { formatBusinessDate, formatVndDecimal } from '../../lib/format';
@@ -11,41 +12,63 @@ export function campaignStatus(campaign: Campaign) {
   return campaign.opensOn > today ? 'Sắp bắt đầu' : 'Đang mở';
 }
 
-export function CampaignCard({ campaign, resident, selected, disabled, onSelect }: {
-  campaign: Campaign;
-  resident: boolean;
-  selected: boolean;
-  disabled: boolean;
-  onSelect?: () => void;
-}) {
+function CampaignStatus({ campaign }: { campaign: Campaign }) {
   const label = campaignStatus(campaign);
+  return <StatusBadge label={label} tone={label === 'Đang mở' ? 'paid' : label === 'Sắp bắt đầu' ? 'pending' : 'neutral'} />;
+}
+
+export function CampaignCard({ campaign }: { campaign: Campaign }) {
   return (
-    <article className={`surface-box surface-box-pad s08-campaign${selected ? ' s08-campaign-selected' : ''}`} aria-labelledby={`campaign-${campaign.id}`}>
-      <div className="s08-campaign-head">
-        <div className="s08-campaign-copy">
-          <div className="s08-title-row">
-            <h2 id={`campaign-${campaign.id}`} tabIndex={-1} className="box-title">{campaign.name}</h2>
-            <StatusBadge label={label} tone={label === 'Đang mở' ? 'paid' : label === 'Sắp bắt đầu' ? 'pending' : 'neutral'} />
-            <span className="badge badge-neutral">Không tính vào công nợ</span>
-          </div>
-          {campaign.description && <p className="s08-description">{campaign.description}</p>}
-        </div>
-        {!resident && <dl className="s08-campaign-total">
-          <dt>Tổng thu đợt này</dt>
-          <dd className="tabular">{formatVndDecimal(campaign.totalCollected ?? '0')}</dd>
-        </dl>}
-      </div>
-      <div className="s08-campaign-foot">
-        <dl className="s08-campaign-dates">
-          <div><dt>Thời gian mở</dt><dd><time dateTime={campaign.opensOn}>{formatBusinessDate(campaign.opensOn)}</time></dd></div>
-          <div><dt>Hạn đóng</dt><dd><time dateTime={campaign.closesOn}>{formatBusinessDate(campaign.closesOn)}</time></dd></div>
-          {!resident && <div><dt>Đã ghi nhận</dt><dd>{campaign.postedCount ?? 0} lượt đóng góp</dd></div>}
-        </dl>
-        {!resident && onSelect && <button type="button" className="btn btn-secondary" disabled={disabled}
-          aria-expanded={selected} aria-controls={selected ? 'campaign-details' : undefined} aria-describedby={`campaign-${campaign.id}`} onClick={onSelect}>
-          Xem chi tiết
-        </button>}
-      </div>
+    <article className="s08-campaign" aria-labelledby={`campaign-${campaign.id}`}>
+      <p className="field-hint">
+        <time dateTime={campaign.opensOn}>{formatBusinessDate(campaign.opensOn)}</time>
+        {' – '}
+        <time dateTime={campaign.closesOn}>{formatBusinessDate(campaign.closesOn)}</time>
+      </p>
+      <h3 id={`campaign-${campaign.id}`} className="box-title">{campaign.name}</h3>
+      {campaign.description && <p className="s08-description">{campaign.description}</p>}
+      <CampaignStatus campaign={campaign} />
     </article>
   );
+}
+
+export function CampaignLedger({ campaigns, selectedId, disabled, onSelect, children }: {
+  campaigns: Campaign[];
+  selectedId?: number;
+  disabled?: boolean;
+  onSelect: (campaign: Campaign) => void;
+  children?: ReactNode;
+}) {
+  return <section className="surface-box" aria-labelledby="campaign-list-title">
+    <h2 id="campaign-list-title" className="box-title finance-panel-heading">Danh sách đợt vận động</h2>
+    <div className="table-scroll" tabIndex={0} role="region" aria-labelledby="campaign-list-title">
+      <table className="ledger-table">
+        <thead><tr><th scope="col">Tên đợt</th><th scope="col">Bắt đầu</th><th scope="col">Kết thúc</th><th scope="col" className="align-right">Tổng thu đợt này</th><th scope="col">Trạng thái</th><th scope="col" className="align-right">Chi tiết</th></tr></thead>
+        <tbody>{campaigns.map((campaign) => {
+          const selected = campaign.id === selectedId;
+          const titleId = `campaign-${campaign.id}`;
+          return <tr key={campaign.id} className={selected ? 'selected-row' : undefined}>
+            <th scope="row" className="s08-campaign-name">
+              <strong id={titleId} tabIndex={-1}>{campaign.name}</strong>
+              {campaign.description && <p className="field-hint">{campaign.description}</p>}
+            </th>
+            <td><time dateTime={campaign.opensOn}>{formatBusinessDate(campaign.opensOn)}</time></td>
+            <td><time dateTime={campaign.closesOn}>{formatBusinessDate(campaign.closesOn)}</time></td>
+            <td className="align-right tabular">
+              <strong>{formatVndDecimal(campaign.totalCollected ?? '0')}</strong>
+              <p className="field-hint">{campaign.postedCount ?? 0} lượt đóng góp</p>
+            </td>
+            <td><CampaignStatus campaign={campaign} /></td>
+            <td className="align-right">
+              <button type="button" className="link-btn" disabled={disabled} aria-expanded={selected}
+                aria-controls={selected ? 'campaign-details' : undefined} aria-describedby={titleId} onClick={() => onSelect(campaign)}>
+                Xem chi tiết
+              </button>
+            </td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div>
+    {children}
+  </section>;
 }

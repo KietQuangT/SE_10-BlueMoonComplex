@@ -49,17 +49,79 @@ export function HouseholdsPage(): React.ReactElement {
   if (dataLoadError) return <>{header}<ErrorRetryPanel onRetry={reloadHouseholds} /></>;
 
   const noData = households.length === 0 || forcedUiState === 'empty';
+  const activeCount = households.filter((h) => h.status === 'ACTIVE').length;
+  const inactiveCount = households.length - activeCount;
+  const allResidentCountsKnown =
+    households.length > 0 && households.every((h) => typeof h.currentResidents === 'number');
+  const totalResidents = allResidentCountsKnown
+    ? households.reduce((sum, h) => sum + (h.currentResidents ?? 0), 0)
+    : null;
 
   return (
     <>
       {header}
+      {!noData ? (
+        <section className="wayfinding-strip" aria-label="Tổng quan hộ gia đình">
+          <div className="wayfinding-station">
+            <span className="station-title">Tổng số hộ</span>
+            <strong className="station-figure">{households.length}</strong>
+            <span className="station-sub">Hồ sơ trong hệ thống</span>
+          </div>
+          <div className="wayfinding-station">
+            <span className="station-title">
+              <span className="station-node" aria-hidden="true" />
+              Hộ hoạt động
+            </span>
+            <strong className="station-figure">{activeCount}</strong>
+            <span className="station-sub">Đang quản lý</span>
+          </div>
+          <div className="wayfinding-station">
+            {totalResidents !== null ? (
+              <>
+                <span className="station-title">Nhân khẩu hiện tại</span>
+                <strong className="station-figure">{totalResidents}</strong>
+                <span className="station-sub">Gồm người tạm vắng</span>
+              </>
+            ) : (
+              <>
+                <span className="station-title">
+                  <span className="station-node neutral" aria-hidden="true" />
+                  Hộ không hoạt động
+                </span>
+                <strong className="station-figure">{inactiveCount}</strong>
+                <span className="station-sub">Tạm ngưng hoặc đã đóng</span>
+              </>
+            )}
+          </div>
+        </section>
+      ) : null}
       <section className="surface-box">
+        <div className="tab-strip" role="group" aria-label="Lọc trạng thái hộ">
+          {(
+            [
+              ['ALL', 'Tất cả'],
+              ['ACTIVE', 'Hoạt động'],
+              ['INACTIVE', 'Không hoạt động'],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              className={`tab-btn${status === value ? ' active' : ''}`}
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="box-toolbar">
           <div className="filter-row">
             <label className="inline-field">
               <span className="sr-only">Tìm theo mã căn hộ hoặc mã hộ</span>
               <Icon name="search" size={16} />
               <input
+                type="search"
                 className="input tabular"
                 placeholder="Tìm căn hộ hoặc mã hộ, ví dụ A01"
                 value={query}
@@ -92,7 +154,7 @@ export function HouseholdsPage(): React.ReactElement {
           </div>
         ) : (
           <>
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Danh sách hộ gia đình">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -120,7 +182,7 @@ export function HouseholdsPage(): React.ReactElement {
                         <strong>{h.apartmentCode}</strong>
                       </td>
                       <td className="align-right tabular">{formatAreaM2(h.areaM2)}</td>
-                      <td>{h.address}</td>
+                      <td className="admin-wrap-cell">{h.address || '—'}</td>
                       <td className="align-right tabular">{h.currentResidents ?? '—'}</td>
                       <td>
                         {h.status === 'ACTIVE' ? (

@@ -141,106 +141,117 @@ export function MoveOutPage(): React.ReactElement {
       ) : null}
 
       {tab === 'active' ? (
-        <section className="surface-box surface-box-pad">
-          {error ? (
-            <div className="banner banner-error" role="alert">
-              <div className="banner-content">
-                <Icon name="alert" />
-                <span>{error}</span>
+        <div className="admin-form-wrap">
+          <form onSubmit={openConfirm} noValidate className="surface-box">
+            <div className="panel-head">
+              <div className="panel-head-copy">
+                <h2 className="box-title">Thông tin chuyển đi</h2>
               </div>
             </div>
-          ) : null}
-          <form onSubmit={openConfirm} noValidate className="form-grid">
-            {live ? (
-              <div className="form-field span-2">
-                <label className="field-label" htmlFor="mo-household">
-                  Hộ
-                </label>
-                <select
-                  id="mo-household"
-                  className="select"
-                  value={pickHousehold}
-                  onChange={(e) => {
-                    setPickHousehold(e.target.value);
-                    setSelectedId('');
-                  }}
-                >
-                  <option value="">Chọn hộ</option>
+            <div className="surface-box-pad">
+              {error ? (
+                <div className="banner banner-error" role="alert">
+                  <div className="banner-content">
+                    <Icon name="alert" />
+                    <span>{error}</span>
+                  </div>
+                </div>
+              ) : null}
+              <div className="form-grid">
+                {live ? (
+                  <div className="form-field span-2">
+                    <label className="field-label" htmlFor="mo-household">
+                      Hộ
+                    </label>
+                    <select
+                      id="mo-household"
+                      className="select"
+                      value={pickHousehold}
+                      onChange={(e) => {
+                        setPickHousehold(e.target.value);
+                        setSelectedId('');
+                      }}
+                    >
+                      <option value="">Chọn hộ</option>
+                      {households.map((h) => (
+                        <option key={h.id} value={h.id}>
+                          {h.householdCode} · {h.apartmentCode}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : null}
+                <div className="form-field span-2">
+                  <label className="field-label" htmlFor="mo-resident">
+                    Nhân khẩu
+                  </label>
+                  <select
+                    id="mo-resident"
+                    className="select"
+                    value={selectedId}
+                    onChange={(e) => setSelectedId(e.target.value)}
+                  >
+                    <option value="">Chọn nhân khẩu đang cư trú</option>
+                    {active.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.fullName} · {hhCode(r.householdId)} · {r.residencyStatus}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="mo-date">
+                    Ngày hiệu lực
+                  </label>
+                  <input
+                    id="mo-date"
+                    type="date"
+                    className="input tabular"
+                    value={effectiveDate}
+                    max={todayIso()}
+                    onChange={(e) => setEffectiveDate(e.target.value)}
+                  />
+                </div>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="mo-reason">
+                    Lý do
+                  </label>
+                  <input
+                    id="mo-reason"
+                    className="input"
+                    maxLength={255}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </div>
+              </div>
+              <p className="notice-box admin-form-note">
+                Ghi nhận chuyển đi không tự khóa tài khoản. Nếu cần, thực hiện riêng tại Danh sách tài khoản.
+              </p>
+            </div>
+            <div className="form-foot">
+              <button type="submit" className="btn btn-primary">
+                Ghi nhận đã chuyển đi
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : (
+        <section className="surface-box">
+          <div className="box-toolbar">
+            <div className="filter-row">
+              <label className="inline-field">
+                <span className="field-hint">Hộ</span>
+                <select className="select" value={archiveHousehold} onChange={(e) => setArchiveHousehold(e.target.value)}>
+                  <option value="ALL">Tất cả hộ</option>
                   {households.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.householdCode} · {h.apartmentCode}
                     </option>
                   ))}
                 </select>
-              </div>
-            ) : null}
-            <div className="form-field span-2">
-              <label className="field-label" htmlFor="mo-resident">
-                Nhân khẩu
               </label>
-              <select
-                id="mo-resident"
-                className="select"
-                value={selectedId}
-                onChange={(e) => setSelectedId(e.target.value)}
-              >
-                <option value="">Chọn nhân khẩu đang cư trú</option>
-                {active.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.fullName} · {hhCode(r.householdId)} · {r.residencyStatus}
-                  </option>
-                ))}
-              </select>
             </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="mo-date">
-                Ngày hiệu lực
-              </label>
-              <input
-                id="mo-date"
-                type="date"
-                className="input"
-                value={effectiveDate}
-                max={todayIso()}
-                onChange={(e) => setEffectiveDate(e.target.value)}
-              />
-            </div>
-            <div className="form-field">
-              <label className="field-label" htmlFor="mo-reason">
-                Lý do
-              </label>
-              <input
-                id="mo-reason"
-                className="input"
-                maxLength={255}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </div>
-            <div className="form-field span-2 form-actions">
-              <button type="submit" className="btn btn-primary">
-                Ghi nhận đã chuyển đi
-              </button>
-            </div>
-          </form>
-          <p className="field-hint">
-            Ghi nhận chuyển đi không tự khóa tài khoản. Nếu cần, thực hiện riêng tại Danh sách tài khoản.
-          </p>
-        </section>
-      ) : (
-        <section className="surface-box">
-          <div className="box-toolbar">
-            <label className="inline-field">
-              <span className="field-hint">Hộ</span>
-              <select className="select" value={archiveHousehold} onChange={(e) => setArchiveHousehold(e.target.value)}>
-                <option value="ALL">Tất cả hộ</option>
-                {households.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.householdCode} · {h.apartmentCode}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
           {archived.length === 0 ? (
             <div className="state-panel">
@@ -248,7 +259,7 @@ export function MoveOutPage(): React.ReactElement {
               <p>Người đã chuyển đi sẽ xuất hiện tại đây, chỉ để xem.</p>
             </div>
           ) : (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Danh sách hồ sơ lưu trữ">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -269,7 +280,7 @@ export function MoveOutPage(): React.ReactElement {
                         </td>
                         <td className="tabular">{hhCode(r.householdId)}</td>
                         <td className="tabular">{formatBusinessDate(rec?.effectiveDate)}</td>
-                        <td>{rec?.reason || '—'}</td>
+                        <td className="admin-wrap-cell">{rec?.reason || '—'}</td>
                         <td>
                           <ResidencyBadge status={r.residencyStatus} />
                         </td>

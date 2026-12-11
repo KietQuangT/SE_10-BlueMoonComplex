@@ -85,27 +85,25 @@ function DemoAbsenceApprovalsPage(): React.ReactElement {
 
       <div className="split-layout">
         <section className="surface-box">
-          <div className="box-toolbar">
-            <div className="tab-strip" role="group" aria-label="Lọc trạng thái đơn">
-              {(
-                [
-                  ['PENDING', 'Chờ duyệt'],
-                  ['APPROVED', 'Đã duyệt'],
-                  ['REJECTED', 'Từ chối'],
-                  ['ALL', 'Tất cả'],
-                ] as [StatusFilter, string][]
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`tab-btn${filter === value ? ' active' : ''}`}
-                  aria-pressed={filter === value}
-                  onClick={() => setFilter(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <div className="tab-strip" role="group" aria-label="Lọc trạng thái đơn">
+            {(
+              [
+                ['PENDING', 'Chờ duyệt'],
+                ['APPROVED', 'Đã duyệt'],
+                ['REJECTED', 'Từ chối'],
+                ['ALL', 'Tất cả'],
+              ] as [StatusFilter, string][]
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                className={`tab-btn${filter === value ? ' active' : ''}`}
+                aria-pressed={filter === value}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           {forms.length === 0 ? (
             <div className="state-panel">
@@ -113,7 +111,7 @@ function DemoAbsenceApprovalsPage(): React.ReactElement {
               <p>Đơn khai báo mới của cư dân sẽ xuất hiện tại đây.</p>
             </div>
           ) : (
-            <div className="table-scroll">
+            <div className="table-scroll" tabIndex={0} role="region" aria-label="Danh sách đơn khai báo tạm vắng">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -149,7 +147,7 @@ function DemoAbsenceApprovalsPage(): React.ReactElement {
                       </td>
                       <td className="tabular">{formatBusinessDate(f.effectiveDate)}</td>
                       <td className="tabular">{formatBusinessDate(f.endDateAssumed)}</td>
-                      <td>{f.reason}</td>
+                      <td className="admin-wrap-cell">{f.reason}</td>
                       <td>
                         <ChangeStatusBadge status={f.status} />
                       </td>
@@ -161,72 +159,78 @@ function DemoAbsenceApprovalsPage(): React.ReactElement {
           )}
         </section>
 
-        <aside className="surface-box surface-box-pad detail-panel" aria-label="Chi tiết đơn">
+        <aside className="surface-box detail-panel" aria-label="Chi tiết đơn">
           {!selected ? (
-            <p className="screen-desc">Chọn một đơn trong danh sách để xem chi tiết và duyệt.</p>
+            <div className="surface-box-pad">
+              <p className="screen-desc">Chọn một đơn trong danh sách để xem chi tiết và duyệt.</p>
+            </div>
           ) : (
             <>
-              <div className="screen-title-row">
-                <h2 className="box-title">Đơn của {nameOf(selected.residentId)}</h2>
+              <div className="panel-head">
+                <div className="panel-head-copy">
+                  <h2 className="box-title">Đơn của {nameOf(selected.residentId)}</h2>
+                </div>
                 <ChangeStatusBadge status={selected.status} />
               </div>
-              <dl className="detail-dl single-col">
-                <div>
-                  <dt>Căn hộ</dt>
-                  <dd className="tabular">{aptOf(selected.householdId)}</dd>
-                </div>
-                <div>
-                  <dt>Khoảng vắng mặt</dt>
-                  <dd className="tabular">
-                    {formatBusinessDate(selected.effectiveDate)} – {formatBusinessDate(selected.endDateAssumed)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Lý do</dt>
-                  <dd>{selected.reason}</dd>
-                </div>
-                {selected.status === 'REJECTED' ? (
+              <div className="surface-box-pad">
+                <dl className="detail-dl single-col">
                   <div>
-                    <dt>Lý do từ chối</dt>
-                    <dd>{selected.rejectReasonAssumed ?? '—'}</dd>
+                    <dt>Căn hộ</dt>
+                    <dd className="tabular">{aptOf(selected.householdId)}</dd>
+                  </div>
+                  <div>
+                    <dt>Khoảng vắng mặt</dt>
+                    <dd className="tabular">
+                      {formatBusinessDate(selected.effectiveDate)} – {formatBusinessDate(selected.endDateAssumed)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Lý do</dt>
+                    <dd>{selected.reason}</dd>
+                  </div>
+                  {selected.status === 'REJECTED' ? (
+                    <div>
+                      <dt>Lý do từ chối</dt>
+                      <dd>{selected.rejectReasonAssumed ?? '—'}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+                {selected.status === 'PENDING' ? (
+                  <div className="decision-block">
+                    <p className="field-hint consequence-line">
+                      Duyệt: {nameOf(selected.residentId)} chuyển sang Tạm vắng từ{' '}
+                      {formatBusinessDate(selected.effectiveDate)}.
+                    </p>
+                    <button type="button" className="btn btn-primary btn-block" onClick={() => setPending('APPROVED')}>
+                      Duyệt đơn
+                    </button>
+                    <div className="form-field">
+                      <label className="field-label" htmlFor="reject-reason">
+                        <span>Lý do từ chối</span>
+                        <ContractBadge kind="assumed" />
+                      </label>
+                      <textarea
+                        id="reject-reason"
+                        className="textarea"
+                        rows={2}
+                        maxLength={255}
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        aria-invalid={Boolean(rejectError)}
+                        aria-describedby={rejectError ? 'reject-reason-err' : undefined}
+                      />
+                      {rejectError ? (
+                        <span id="reject-reason-err" className="field-error">
+                          {rejectError}
+                        </span>
+                      ) : null}
+                    </div>
+                    <button type="button" className="btn btn-secondary btn-block danger-text" onClick={askReject}>
+                      Từ chối đơn
+                    </button>
                   </div>
                 ) : null}
-              </dl>
-              {selected.status === 'PENDING' ? (
-                <div className="decision-block">
-                  <p className="field-hint consequence-line">
-                    Duyệt: {nameOf(selected.residentId)} chuyển sang Tạm vắng từ{' '}
-                    {formatBusinessDate(selected.effectiveDate)}.
-                  </p>
-                  <button type="button" className="btn btn-primary btn-block" onClick={() => setPending('APPROVED')}>
-                    Duyệt đơn
-                  </button>
-                  <div className="form-field">
-                    <label className="field-label" htmlFor="reject-reason">
-                      <span>Lý do từ chối</span>
-                      <ContractBadge kind="assumed" />
-                    </label>
-                    <textarea
-                      id="reject-reason"
-                      className="textarea"
-                      rows={2}
-                      maxLength={255}
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      aria-invalid={Boolean(rejectError)}
-                      aria-describedby={rejectError ? 'reject-reason-err' : undefined}
-                    />
-                    {rejectError ? (
-                      <span id="reject-reason-err" className="field-error">
-                        {rejectError}
-                      </span>
-                    ) : null}
-                  </div>
-                  <button type="button" className="btn btn-secondary btn-block danger-text" onClick={askReject}>
-                    Từ chối đơn
-                  </button>
-                </div>
-              ) : null}
+              </div>
             </>
           )}
         </aside>

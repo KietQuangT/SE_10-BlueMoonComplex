@@ -133,113 +133,125 @@ export function CreateAccountPage(): React.ReactElement {
         </div>
       ) : null}
 
-      <section className="surface-box surface-box-pad">
-        <form onSubmit={onSubmit} noValidate className="form-grid">
-          <div className="form-field">
-            <label className="field-label" htmlFor="acc-fullName">
-              Họ tên
-            </label>
-            <input
-              id="acc-fullName"
-              className="input"
-              maxLength={150}
-              value={form.fullName}
-              onChange={(e) => set('fullName', e.target.value)}
-              aria-invalid={Boolean(errors.fullName)}
-              aria-describedby={errors.fullName ? 'acc-fullName-err' : undefined}
-            />
-            {fieldError('fullName')}
-          </div>
-          <div className="form-field">
-            <label className="field-label" htmlFor="acc-email">
-              Email
-            </label>
-            <input
-              id="acc-email"
-              className="input"
-              type="email"
-              autoComplete="off"
-              value={form.email}
-              onChange={(e) => set('email', e.target.value)}
-              aria-invalid={Boolean(errors.email)}
-              aria-describedby={errors.email ? 'acc-email-err' : 'acc-email-hint'}
-            />
-            {errors.email ? (
-              fieldError('email')
-            ) : (
-              <span id="acc-email-hint" className="field-hint">
-                Bắt buộc và duy nhất. Cư dân chưa có email thì chưa cấp được.
-              </span>
-            )}
-          </div>
-          <div className="form-field">
-            <label className="field-label" htmlFor="acc-username">
-              Tên đăng nhập
-            </label>
-            <input
-              id="acc-username"
-              className="input tabular"
-              maxLength={100}
-              autoComplete="off"
-              value={form.username}
-              onChange={(e) => set('username', e.target.value)}
-              aria-invalid={Boolean(errors.username)}
-              aria-describedby={errors.username ? 'acc-username-err' : 'acc-username-hint'}
-            />
-            {errors.username ? (
-              fieldError('username')
-            ) : (
-              <span id="acc-username-hint" className="field-hint">
-                Ban quản trị nhập: 3–100 ký tự, chữ không dấu, số và . _ -
-              </span>
-            )}
-          </div>
-          <div className="form-field">
-            <label className="field-label" htmlFor="acc-role">
-              Vai trò
-            </label>
-            <select
-              id="acc-role"
-              className="select"
-              value={form.role}
-              onChange={(e) => set('role', e.target.value)}
-            >
-              <option value="RESIDENT">Cư dân</option>
-              <option value="ACCOUNTANT">Kế toán</option>
-              <option value="ADMIN">Ban quản trị</option>
-            </select>
-          </div>
-          {form.role === 'RESIDENT' ? (
-            <div className="form-field span-2">
-              <label className="field-label" htmlFor="acc-household">
-                <span>Hộ gia đình</span>
-                {mode === 'api' ? <ContractBadge kind="assumed" /> : null}
-              </label>
-              <select
-                id="acc-household"
-                className="select"
-                value={form.householdId}
-                onChange={(e) => set('householdId', e.target.value)}
-                aria-invalid={Boolean(errors.householdId)}
-                aria-describedby={errors.householdId ? 'acc-householdId-err' : 'acc-household-hint'}
-              >
-                <option value="">Chọn hộ đang hoạt động</option>
-                {activeHouseholds.map((h) => (
-                  <option key={h.id} value={h.id}>
-                    {h.householdCode} · Căn {h.apartmentCode}
-                  </option>
-                ))}
-              </select>
-              {errors.householdId ? (
-                fieldError('householdId')
-              ) : (
-                <span id="acc-household-hint" className="field-hint">
-                  Một tài khoản gắn đúng một hộ.
-                </span>
-              )}
+      <div className="admin-form-wrap">
+        <form onSubmit={onSubmit} noValidate className="surface-box">
+          <div className="panel-head">
+            <div className="panel-head-copy">
+              <h2 className="box-title">Thông tin cơ bản</h2>
             </div>
-          ) : null}
-          <div className="form-field span-2 form-actions">
+          </div>
+          <div className="surface-box-pad">
+            <div className="form-grid">
+              <div className="form-field">
+                <label className="field-label" htmlFor="acc-fullName">
+                  Họ tên
+                </label>
+                <input
+                  id="acc-fullName"
+                  className="input"
+                  maxLength={150}
+                  value={form.fullName}
+                  onChange={(e) => set('fullName', e.target.value)}
+                  aria-invalid={Boolean(errors.fullName)}
+                  aria-describedby={errors.fullName ? 'acc-fullName-err' : undefined}
+                />
+                {fieldError('fullName')}
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="acc-email">
+                  Email
+                </label>
+                <input
+                  id="acc-email"
+                  className="input"
+                  type="email"
+                  autoComplete="off"
+                  value={form.email}
+                  onChange={(e) => set('email', e.target.value)}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? 'acc-email-err' : 'acc-email-hint'}
+                />
+                {errors.email ? (
+                  fieldError('email')
+                ) : (
+                  <span id="acc-email-hint" className="field-hint">
+                    Bắt buộc và duy nhất. Cư dân chưa có email thì chưa cấp được.
+                  </span>
+                )}
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="acc-username">
+                  Tên đăng nhập
+                </label>
+                <input
+                  id="acc-username"
+                  className="input tabular"
+                  maxLength={100}
+                  autoComplete="off"
+                  value={form.username}
+                  onChange={(e) => set('username', e.target.value)}
+                  aria-invalid={Boolean(errors.username)}
+                  aria-describedby={errors.username ? 'acc-username-err' : 'acc-username-hint'}
+                />
+                {errors.username ? (
+                  fieldError('username')
+                ) : (
+                  <span id="acc-username-hint" className="field-hint">
+                    Ban quản trị nhập: 3–100 ký tự, chữ không dấu, số và . _ -
+                  </span>
+                )}
+              </div>
+              <div className="form-field">
+                <label className="field-label" htmlFor="acc-role">
+                  Vai trò
+                </label>
+                <select
+                  id="acc-role"
+                  className="select"
+                  value={form.role}
+                  onChange={(e) => set('role', e.target.value)}
+                >
+                  <option value="RESIDENT">Cư dân</option>
+                  <option value="ACCOUNTANT">Kế toán</option>
+                  <option value="ADMIN">Ban quản trị</option>
+                </select>
+              </div>
+              {form.role === 'RESIDENT' ? (
+                <div className="form-field span-2">
+                  <label className="field-label" htmlFor="acc-household">
+                    <span>Hộ gia đình</span>
+                    {mode === 'api' ? <ContractBadge kind="assumed" /> : null}
+                  </label>
+                  <select
+                    id="acc-household"
+                    className="select"
+                    value={form.householdId}
+                    onChange={(e) => set('householdId', e.target.value)}
+                    aria-invalid={Boolean(errors.householdId)}
+                    aria-describedby={errors.householdId ? 'acc-householdId-err' : 'acc-household-hint'}
+                  >
+                    <option value="">Chọn hộ đang hoạt động</option>
+                    {activeHouseholds.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.householdCode} · Căn {h.apartmentCode}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.householdId ? (
+                    fieldError('householdId')
+                  ) : (
+                    <span id="acc-household-hint" className="field-hint">
+                      Một tài khoản gắn đúng một hộ.
+                    </span>
+                  )}
+                </div>
+              ) : null}
+            </div>
+            <p className="notice-box admin-form-note">
+              Tài khoản mới phải đổi mật khẩu trong lần đăng nhập đầu tiên.
+            </p>
+          </div>
+          <div className="form-foot">
             <Link to="/admin/accounts" className="btn btn-secondary">
               Hủy
             </Link>
@@ -248,10 +260,12 @@ export function CreateAccountPage(): React.ReactElement {
             </button>
           </div>
         </form>
-      </section>
-      {SHOW_DEV_TOOLS && <p className="field-hint">
-        Nơi xem email mô phỏng cho QA và demo: bảng <code>mock_emails</code> qua SQL, chưa có màn hình.
-      </p>}
+      </div>
+      {SHOW_DEV_TOOLS && (
+        <p className="field-hint admin-footnote">
+          Nơi xem email mô phỏng cho QA và demo: bảng <code>mock_emails</code> qua SQL, chưa có màn hình.
+        </p>
+      )}
     </>
   );
 }

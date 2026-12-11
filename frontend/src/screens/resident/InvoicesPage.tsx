@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAppState } from '../../state/AppStateContext';
 import {
   formatBusinessDate,
@@ -66,35 +66,31 @@ export function InvoicesPage(): React.ReactElement {
     <>
       {header}
 
-      <section className="wayfinding-strip" aria-label="Tóm tắt nghĩa vụ của hộ">
-        <div className="wayfinding-station">
-          <span className="station-title">
-            <span className={`station-node${unpaid.length ? ' amber' : ''}`} />
-            Còn nợ bắt buộc
-          </span>
-          <span className={`station-figure${unpaid.length ? ' due' : ''}`}>
-            {formatVnd(sumVndStrings(unpaid.map((i) => i.remaining)))}
-          </span>
-          <span className="station-sub">{unpaid.length} kỳ chưa đóng</span>
-        </div>
-        <div className="wayfinding-station">
-          <span className="station-title">
-            <span className={`station-node${nearestDue ? '' : ' neutral'}`} />
-            Hạn nộp gần nhất
-          </span>
-          <span className="station-figure">{nearestDue ? formatBusinessDate(nearestDue.dueDate) : '—'}</span>
-          <span className="station-sub">
-            {nearestDue ? `Kỳ ${formatPeriod(nearestDue.period)}` : 'Không có kỳ nào đến hạn'}
-          </span>
-        </div>
-        <div className="wayfinding-station">
-          <span className="station-title">
-            <span className={`station-node${pendingForms ? '' : ' neutral'}`} />
-            Đơn đang chờ duyệt
-          </span>
-          <span className="station-figure">{String(pendingForms).padStart(2, '0')} đơn</span>
-          <span className="station-sub">Khai báo tạm vắng của hộ</span>
-        </div>
+      <section className="resident-balance" aria-label="Tóm tắt nghĩa vụ của hộ">
+        <span className="field-hint">Còn nợ bắt buộc</span>
+        <strong className="resident-money tabular">
+          {formatVnd(sumVndStrings(unpaid.map((i) => i.remaining)))}
+        </strong>
+        <p>{unpaid.length} kỳ chưa đóng</p>
+        <dl className="resident-facts detail-dl">
+          <div>
+            <dt>Hạn nộp gần nhất</dt>
+            <dd className="tabular">{nearestDue ? formatBusinessDate(nearestDue.dueDate) : '—'}</dd>
+            <dd className="field-hint">
+              {nearestDue ? `Kỳ ${formatPeriod(nearestDue.period)}` : 'Không có kỳ nào đến hạn'}
+            </dd>
+          </div>
+          <div>
+            <dt>Đơn đang chờ duyệt</dt>
+            <dd className="tabular">{String(pendingForms).padStart(2, '0')} đơn</dd>
+            <dd className="field-hint">Khai báo tạm vắng của hộ</dd>
+          </div>
+        </dl>
+        {nearestDue && (
+          <Link className="btn btn-primary" to={`/resident/invoices/${nearestDue.id}`}>
+            Xem chi tiết hóa đơn
+          </Link>
+        )}
       </section>
 
       <section className="surface-box" aria-labelledby="invoice-list-title">
@@ -132,91 +128,65 @@ export function InvoicesPage(): React.ReactElement {
             </p>
           </div>
         ) : (
-          <>
-            <div className="table-scroll invoice-desktop-table">
-              <table className="ledger-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Kỳ thu</th>
-                    <th scope="col">Ngày phát hành</th>
-                    <th scope="col">Hạn nộp</th>
-                    <th scope="col" className="align-right">
-                      Tổng cộng
-                    </th>
-                    <th scope="col" className="align-right">
-                      Còn nợ
-                    </th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">
-                      <span className="sr-only">Thao tác</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.map((inv) => (
-                    <tr
-                      key={inv.id}
-                      className="clickable-row"
-                      onClick={() => navigate(`/resident/invoices/${inv.id}`)}
-                    >
-                      <td>
-                        <strong className="tabular">{formatPeriod(inv.period)}</strong>
-                      </td>
-                      <td className="tabular">{formatInstantVn(inv.issuedAt).slice(0, 10)}</td>
-                      <td className="tabular">{formatBusinessDate(inv.dueDate)}</td>
-                      <td className="align-right tabular">{formatVnd(inv.total)}</td>
-                      <td className="align-right tabular">
-                        <strong>{formatVnd(inv.remaining)}</strong>
-                      </td>
-                      <td>
-                        {inv.status === 'CHUA_DONG' ? (
-                          <StatusBadge tone="pending" label="Chưa đóng" />
-                        ) : (
-                          <StatusBadge tone="paid" label="Đã đóng" />
-                        )}
-                      </td>
-                      <td className="align-right">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/resident/invoices/${inv.id}`);
-                          }}
-                        >
-                          Xem chi tiết
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className="invoice-mobile-list">
-              {shown.map((inv) => (
-                <li key={inv.id}>
-                  <button
-                    type="button"
-                    className="invoice-mobile-item mobile-row-btn"
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th scope="col">Kỳ thu</th>
+                  <th scope="col">Ngày phát hành</th>
+                  <th scope="col">Hạn nộp</th>
+                  <th scope="col" className="align-right">
+                    Tổng cộng
+                  </th>
+                  <th scope="col" className="align-right">
+                    Còn nợ
+                  </th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((inv) => (
+                  <tr
+                    key={inv.id}
+                    className="clickable-row"
                     onClick={() => navigate(`/resident/invoices/${inv.id}`)}
                   >
-                    <span className="mobile-row-top">
-                      <strong className="tabular">Kỳ {formatPeriod(inv.period)}</strong>
+                    <td>
+                      <strong className="tabular">{formatPeriod(inv.period)}</strong>
+                    </td>
+                    <td className="tabular">{formatInstantVn(inv.issuedAt).slice(0, 10)}</td>
+                    <td className="tabular">{formatBusinessDate(inv.dueDate)}</td>
+                    <td className="align-right tabular">{formatVnd(inv.total)}</td>
+                    <td className="align-right tabular">
+                      <strong>{formatVnd(inv.remaining)}</strong>
+                    </td>
+                    <td>
                       {inv.status === 'CHUA_DONG' ? (
                         <StatusBadge tone="pending" label="Chưa đóng" />
                       ) : (
                         <StatusBadge tone="paid" label="Đã đóng" />
                       )}
-                    </span>
-                    <span className="mobile-row-figure tabular">{formatVnd(inv.remaining)}</span>
-                    <span className="field-hint">
-                      Hạn nộp {formatBusinessDate(inv.dueDate)} · Tổng {formatVnd(inv.total)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
+                    </td>
+                    <td className="align-right">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/resident/invoices/${inv.id}`);
+                        }}
+                      >
+                        Xem chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

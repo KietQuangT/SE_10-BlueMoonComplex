@@ -24,12 +24,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.clearAllMocks(); });
 
-it('shows staff totals and contribution counts on campaign cards before opening details', async () => {
+it('shows staff totals and contribution counts in the campaign ledger before opening details', async () => {
   render(<ApiVoluntaryPage />);
-  const card = await screen.findByRole('article', { name: campaign.name });
-  expect(within(card).getByText('999.999.999.999.999.999 đ')).toBeInTheDocument();
-  expect(within(card).getByText(/14 lượt đóng góp/)).toBeInTheDocument();
-  expect(within(card).getByText('01/11/2026')).toBeInTheDocument();
+  const row = (await screen.findByText(campaign.name)).closest('tr')!;
+  expect(within(row).getByText('999.999.999.999.999.999 đ')).toBeInTheDocument();
+  expect(within(row).getByText(/14 lượt đóng góp/)).toBeInTheDocument();
+  expect(within(row).getByText('01/11/2026')).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Sổ đóng góp' })).not.toBeInTheDocument();
 });
 

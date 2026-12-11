@@ -241,29 +241,29 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
     <>
       {backLink}
 
-      <div className="s10-toolbar-row">
-        <ScreenHeader
-          screenCode="M-33"
-          title={`Hóa đơn kỳ ${formatPeriod(detail.period)}`}
-          description={`Căn ${detail.apartmentCode} · Hộ ${detail.householdCode} · Phát hành ${formatInstantVn(detail.issuedAt)} · Hạn nộp ${formatBusinessDate(detail.dueDate)}`}
-          contract="api-live"
-          tierLabel="Mức A"
-          actions={
+            <ScreenHeader
+        screenCode="M-33"
+        title={`Hóa đơn kỳ ${formatPeriod(detail.period)}`}
+        description={`Căn ${detail.apartmentCode} · Hộ ${detail.householdCode} · Phát hành ${formatInstantVn(detail.issuedAt)} · Hạn nộp ${formatBusinessDate(detail.dueDate)}`}
+        contract="api-live"
+        tierLabel="Mức A"
+        actions={
+          <>
             <ResidentInvoiceStatusBadge
               invoiceStatus={detail.invoiceStatus}
               paymentStatus={detail.paymentStatus}
             />
-          }
-        />
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleReloadAll}
-          aria-label="Tải lại chi tiết hóa đơn"
-        >
-          Tải lại
-        </button>
-      </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleReloadAll}
+              aria-label="Tải lại chi tiết hóa đơn"
+            >
+              Tải lại
+            </button>
+          </>
+        }
+      />
 
       {isCancelled && (
         <div className="banner banner-info s10-notice-banner" role="alert">
@@ -279,22 +279,22 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
       )}
 
       {/* Fee lines breakdown */}
-      <section className="surface-box" aria-labelledby="lines-title">
-        <div className="box-toolbar">
-          <h2 id="lines-title" className="box-title">
-            Các khoản phí thành phần
-          </h2>
-          <span className="field-hint">Diện tích và đơn giá áp dụng tại thời điểm phát hành</span>
-        </div>
-
-        {detail.lines.length === 0 ? (
-          <div className="state-panel">
-            <h3>Hóa đơn chưa có khoản phí nào</h3>
-            <p>Hóa đơn này chưa có thành phần. Liên hệ Ban quản trị nếu bạn cho rằng đây là sai sót.</p>
+      <div className="resident-split">
+        <section className="surface-box" aria-labelledby="lines-title">
+          <div className="box-toolbar">
+            <h2 id="lines-title" className="box-title">
+              Các khoản phí thành phần
+            </h2>
+            <span className="field-hint">Diện tích và đơn giá áp dụng tại thời điểm phát hành</span>
           </div>
-        ) : (
-          <>
-            <div className="table-scroll invoice-desktop-table">
+
+          {detail.lines.length === 0 ? (
+            <div className="state-panel">
+              <h3>Hóa đơn chưa có khoản phí nào</h3>
+              <p>Hóa đơn này chưa có thành phần. Liên hệ Ban quản trị nếu bạn cho rằng đây là sai sót.</p>
+            </div>
+          ) : (
+            <div className="table-scroll">
               <table className="ledger-table">
                 <thead>
                   <tr>
@@ -316,43 +316,24 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
                 </tbody>
               </table>
             </div>
-
-            <ul className="invoice-mobile-list">
-              {detail.lines.map((line) => (
-                <li key={line.feeTypeCode} className="invoice-mobile-item">
-                  <span className="mobile-row-top">
-                    <strong>{line.feeTypeName}</strong>
-                    <span className="tabular">{formatVnd(line.amount)}</span>
-                  </span>
-                  <span className="field-hint tabular">
-                    {formatResidentQuantity(line)} × {formatVndDecimal(line.unitPrice)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        <dl className="totals-dl">
-          <div>
-            <dt>Tổng hóa đơn</dt>
-            <dd className="tabular">{formatVnd(detail.total)}</dd>
-          </div>
-          <div>
-            <dt>Đã thanh toán</dt>
-            <dd className="tabular">
-              {formatVnd(detail.settled)}
-              <span className="field-hint" style={{ display: 'block', fontSize: '0.8rem', marginTop: '2px' }}>
-                Gồm tiền thu áp dụng và số dư đã bù trừ
-              </span>
-            </dd>
-          </div>
-          <div className="totals-due">
-            <dt>Còn nợ</dt>
-            <dd className="tabular">{formatVnd(detail.remaining)}</dd>
-          </div>
-        </dl>
-      </section>
+          )}
+        </section>
+        <section className="resident-balance" aria-label="Thông tin thanh toán">
+          <span className="field-hint">Còn nợ</span>
+          <strong className="resident-money tabular">{formatVnd(detail.remaining)}</strong>
+          <dl className="resident-facts detail-dl">
+            <div>
+              <dt>Tổng hóa đơn</dt>
+              <dd className="tabular">{formatVnd(detail.total)}</dd>
+            </div>
+            <div>
+              <dt>Đã thanh toán</dt>
+              <dd className="tabular">{formatVnd(detail.settled)}</dd>
+              <dd className="field-hint">Gồm tiền thu áp dụng và số dư đã bù trừ</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
 
       {/* Invoice scoped histories */}
       <ReceiptHistoryBlock

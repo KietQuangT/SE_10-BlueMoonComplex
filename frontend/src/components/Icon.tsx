@@ -25,6 +25,8 @@ export type IconName =
   | 'log-out'
   | 'user-cog'
   | 'sliders'
+  | 'menu'
+  | 'moon'
   | 'close'
   | 'archive';
 
@@ -41,7 +43,7 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke: 'currentColor',
-    strokeWidth: 1.75,
+    strokeWidth: 1.65,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     'aria-hidden': title ? undefined : true,
@@ -243,6 +245,20 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
           <circle cx="9" cy="6" r="2" fill="currentColor" />
           <circle cx="15" cy="12" r="2" fill="currentColor" />
           <circle cx="10" cy="18" r="2" fill="currentColor" />
+        </svg>
+      );
+    case 'menu':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      );
+    case 'moon':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z" />
         </svg>
       );
     case 'close':
