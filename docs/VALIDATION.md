@@ -396,3 +396,12 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `c2534a9` bỏ test `qa27` (kiểm diff repo, đỏ CI vì checkout nông); số integration ở trên đo trước khi bỏ. QA-27 giữ là kiểm tay.
 - Chưa đạt: 3 skip so với yêu cầu 0 skip. Lỗi test có sẵn nghi từ `DebtReminderIT.qa01/qa02`: user có quyền tạo schema thì cả bộ đỏ 6 failure, 4 error (đo cả khi không có `PaymentConfirmationIT`).
 - Chưa kiểm: độ ổn định ca đua khi chạy lặp, nhiều instance thật, hiệu năng, UI (V2-23); chưa task UI nào có màn kế toán xác nhận/từ chối.
+
+### Giao diện Midnight Print — 11/12/2026
+
+- Chỉ đổi `frontend/`, code tới `10c5733`; không đổi API, state, route hay backend.
+- `npm test`: 260/260 (44 file). `npm run build`: đạt, còn cảnh báo chunk > 500 kB có từ trước.
+- Backend thật trên MySQL 8.4 dùng một lần: 8/9 ca đạt (đăng nhập, quay lại trang cũ, giữ phiên, hết phiên, đăng xuất, 13 mục menu admin, tạo tài khoản có CSRF). Ca còn lại: API hộ trả 500 vẫn hiện 3 hộ mẫu và không có nút thử lại; `main` trước thay đổi cũng vậy.
+- Review Codex (chức năng, giao diện) và Claude (animation, rủi ro): lỗi chặn đã sửa ở `10c5733`; review rủi ro cuối đạt.
+- Chưa kiểm: đổi mật khẩu lần đầu với backend thật, thu tiền và xuất file thật, vai kế toán và cư dân với backend thật, Safari/Firefox, trình đọc màn hình, fps thật.
+- Còn mở: màn Demo duyệt tạm vắng hiện chữ nội bộ trong mô tả; thanh nav dưới của cư dân ẩn ở 681–900px theo mẫu.
