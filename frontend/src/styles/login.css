@@ -1,0 +1,330 @@
+.login-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+.login-exhibition {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 690px;
+  padding: max(37px, env(safe-area-inset-top)) 42px 25px max(42px, env(safe-area-inset-left));
+  overflow: hidden;
+  border-right: 1px solid #344a5d;
+  background: #142432;
+  color: #edf0ef;
+}
+
+.login-exhibition-header,
+.login-exhibition-copy,
+.login-exhibition-footer {
+  position: relative;
+}
+
+.login-exhibition-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.login-brand-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border-radius: 2px;
+  background: #dce4eb;
+  color: #284e76;
+}
+
+.login-brand strong {
+  display: block;
+  font-size: 21px;
+  line-height: 1.2;
+  letter-spacing: -.5px;
+}
+
+.login-brand small {
+  color: #adbdcc;
+  font-size: 10px;
+  letter-spacing: .13em;
+}
+
+.login-art-index {
+  margin-top: 3px;
+  color: #b1c2d1;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: .1em;
+  text-align: right;
+}
+
+.login-exhibition-copy {
+  max-width: 590px;
+  margin-top: auto;
+  margin-bottom: 23px;
+}
+
+.login-exhibition-title {
+  margin: 0 0 12px;
+  font: normal clamp(35px, 4.1vw, 63px)/1.07 Georgia, 'Times New Roman', serif;
+  letter-spacing: -1.9px;
+  text-wrap: balance;
+}
+
+.login-exhibition-title span {
+  display: block;
+  color: #9ebed7;
+}
+
+.login-exhibition-desc {
+  max-width: 350px;
+  margin: 0;
+  color: #c6d3de;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.login-exhibition-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 13px;
+  border-top: 1px solid #9db4ca44;
+  color: #b4c4d2;
+  font-size: 10px;
+  letter-spacing: .07em;
+}
+
+.login-main {
+  --login-form-gutter: 34px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: max(64px, calc(env(safe-area-inset-top) + 54px))
+    max(var(--login-form-gutter), env(safe-area-inset-right))
+    max(42px, var(--safe-bottom))
+    var(--login-form-gutter);
+  background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+}
+
+.login-main:focus {
+  outline: none;
+}
+
+.login-appearance-controls {
+  position: absolute;
+  inset-block-start: max(22px, env(safe-area-inset-top));
+  inset-inline-end: max(24px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.login-appearance-controls .btn {
+  min-height: var(--btn-h);
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.login-appearance-controls .btn:hover {
+  background: var(--bg-row-hover);
+}
+
+.login-appearance-controls .theme-toggle {
+  width: var(--btn-h);
+  padding: 0;
+}
+
+.login-appearance-controls .theme-toggle-label {
+  display: none;
+}
+
+.login-card {
+  width: min(100%, 365px);
+}
+
+.login-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 11px;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .025em;
+}
+
+.login-card-title {
+  margin: 0 0 9px;
+  font-size: 35px;
+  font-weight: 640;
+  line-height: 1.15;
+  letter-spacing: -1.2px;
+}
+
+.login-intro {
+  margin: 0 0 24px;
+  color: var(--ink-muted);
+}
+
+.login-field {
+  margin-bottom: 16px;
+}
+
+.login-field .input,
+.login-submit-btn {
+  min-height: 46px;
+}
+
+.login-skeleton,
+.login-card .dev-panel {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.login-help-text {
+  margin: 13px 0 0;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.login-card .dev-panel {
+  margin-top: 23px;
+  padding-top: 19px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.login-card .demo-role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.login-card .demo-role-grid .btn {
+  white-space: normal;
+}
+
+@media (max-width: 1180px) {
+  .login-exhibition {
+    padding: max(32px, env(safe-area-inset-top)) 30px 25px max(30px, env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 900px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr);
+  }
+
+  .login-exhibition {
+    min-height: 670px;
+    padding: max(27px, env(safe-area-inset-top)) 25px 23px max(25px, env(safe-area-inset-left));
+  }
+
+  .login-art-index {
+    font-size: 9px;
+  }
+
+  .login-exhibition-title {
+    font-size: clamp(32px, 4.5vw, 49px);
+  }
+
+  .login-main {
+    --login-form-gutter: 24px;
+  }
+}
+
+@media (max-width: 680px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .login-exhibition {
+    --login-scene-gutter: 22px;
+    min-height: 345px;
+    padding: max(21px, env(safe-area-inset-top))
+      max(var(--login-scene-gutter), env(safe-area-inset-right))
+      19px
+      max(var(--login-scene-gutter), env(safe-area-inset-left));
+    border-right: 0;
+    border-bottom: 1px solid #344a5d;
+  }
+
+  .login-brand strong {
+    font-size: 18px;
+  }
+
+  .login-brand small {
+    font-size: 9px;
+  }
+
+  .login-exhibition-copy {
+    max-width: 330px;
+    margin-bottom: 0;
+  }
+
+  .login-exhibition-title {
+    max-width: 300px;
+    margin: 0;
+    font-size: 36px;
+    line-height: 1.06;
+    letter-spacing: -1px;
+  }
+
+  .login-exhibition-desc,
+  .login-exhibition-footer {
+    display: none;
+  }
+
+  .login-main {
+    padding: 70px max(var(--login-form-gutter), env(safe-area-inset-right))
+      max(36px, var(--safe-bottom)) max(var(--login-form-gutter), env(safe-area-inset-left));
+  }
+
+  .login-card {
+    width: min(100%, 430px);
+  }
+
+  .login-card-title {
+    font-size: 31px;
+  }
+
+  .login-appearance-controls {
+    inset-block-start: 17px;
+    inset-inline-end: max(20px, env(safe-area-inset-right));
+  }
+}
+
+@media (max-width: 640px) {
+  .login-card .demo-role-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 390px) {
+  .login-exhibition {
+    --login-scene-gutter: 17px;
+    min-height: 315px;
+  }
+
+  .login-exhibition-title {
+    font-size: 31px;
+  }
+
+  .login-main {
+    --login-form-gutter: 19px;
+  }
+}
