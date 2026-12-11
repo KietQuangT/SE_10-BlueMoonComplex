@@ -192,6 +192,28 @@ describe('V2-23 Accountant & Admin payment requests workspace', () => {
     expect(await screen.findByText('Đã từ chối yêu cầu #1021.')).toBeInTheDocument();
   });
 
+  it('keeps STALE after automatic refresh and uses a new key after manual reload', async () => {
+    const fetchSpy = vi.spyOn(prApi, 'fetchPendingPaymentRequests').mockResolvedValue({
+      content: [req1], page: 0, size: 20, totalElements: 1, totalPages: 1,
+    });
+    const sendSpy = vi.spyOn(prApi, 'sendPendingAccountantCommand')
+      .mockRejectedValue(new ApiHttpError({ status: 409, code: 'STALE' }));
+    render(<MemoryRouter><PaymentRequestsWorkspacePage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /Xác nhận yêu cầu/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận và ghi nhận', hidden: true }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: /Xác nhận yêu cầu/ })).toBeDisabled();
+    expect(screen.getAllByText(/STALE/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận yêu cầu/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận yêu cầu/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận và ghi nhận', hidden: true }));
+    await waitFor(() => expect(sendSpy).toHaveBeenCalledTimes(2));
+    expect(sendSpy.mock.calls[1][0].body.idempotencyKey).not.toBe(sendSpy.mock.calls[0][0].body.idempotencyKey);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Xác nhận yêu cầu/ })).toBeDisabled());
+  });
+
   it('recovers from uncertain confirmation with the exact same UUID and recovers empty page to previous page', async () => {
     const fetchSpy = vi
       .spyOn(prApi, 'fetchPendingPaymentRequests')
