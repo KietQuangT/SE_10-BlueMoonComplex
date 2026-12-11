@@ -3,22 +3,39 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LoginPage } from '../screens/common/LoginPage';
 vi.mock('../state/AppStateContext', () => ({ useAppState: () => ({ user: null, authLoading: false, mode: 'api', backendReachable: true, forcedUiState: 'normal' }) }));
-afterEach(cleanup);
-it('lets the visitor pause and resume the decorative login background', () => {
-  render(<MemoryRouter><LoginPage /></MemoryRouter>);
-  const pause = screen.getByRole('button', { name: 'Dừng nền động' });
-  fireEvent.click(pause);
-  expect(screen.getByRole('button', { name: 'Bật nền động' })).toHaveAttribute('aria-pressed', 'true');
-  expect(document.querySelector('.login-page')).toHaveAttribute('data-motion', 'paused');
-  fireEvent.click(screen.getByRole('button', { name: 'Bật nền động' }));
-  expect(document.querySelector('.login-page')).toHaveAttribute('data-motion', 'running');
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
 });
 
-it('renders the BlueMoon Complex split branding panel, form placeholders, password visibility toggle, and theme toggle', () => {
-  render(<MemoryRouter><LoginPage /></MemoryRouter>);
-  expect(screen.getByText('Phiên bảo mật')).toBeInTheDocument();
-  expect(screen.getByText(/Hệ thống quản lý cư trú, hộ gia đình, hóa đơn/i)).toBeInTheDocument();
-  expect(screen.getByPlaceholderText('Nhập tên đăng nhập')).toBeInTheDocument();
+it('lets the visitor pause and resume the decorative login background', () => {
+  const setItem = vi.fn();
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem });
+  const { container } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  expect(container.querySelector('canvas.bm-login-art')).toHaveAttribute('aria-hidden', 'true');
+  const pause = screen.getByRole('button', { name: 'Tạm dừng chuyển động' });
+  fireEvent.click(pause);
+  const resume = screen.getByRole('button', { name: 'Bật chuyển động' });
+  expect(resume).toHaveAttribute('aria-pressed', 'true');
+  expect(document.documentElement).toHaveAttribute('data-motion', 'off');
+  expect(setItem).toHaveBeenLastCalledWith('bm-motion', 'off');
+  fireEvent.click(resume);
+  expect(pause).toHaveAttribute('aria-pressed', 'false');
+  expect(document.documentElement).toHaveAttribute('data-motion', 'on');
+  expect(setItem).toHaveBeenLastCalledWith('bm-motion', 'on');
+});
+
+it('renders the Midnight Print exhibition with a stable canvas and the existing form controls', () => {
+  const { container } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
+  expect(screen.getByText(/MIDNIGHT PRINT/)).toBeInTheDocument();
+  expect(screen.getByText('Không gian sống.')).toBeInTheDocument();
+  expect(screen.getByText('Quản lý an tâm.')).toBeInTheDocument();
+  expect(screen.getByText('Hệ thống quản lý cư trú và tài chính của chung cư BlueMoon.')).toBeInTheDocument();
+  const art = container.querySelector('canvas.bm-login-art');
+  expect(art).toBeInTheDocument();
+  fireEvent.change(screen.getByPlaceholderText('Nhập tên đăng nhập'), { target: { value: 'bluemoon' } });
+  expect(container.querySelector('canvas.bm-login-art')).toBe(art);
   const passwordInput = screen.getByPlaceholderText('Nhập mật khẩu') as HTMLInputElement;
   expect(passwordInput.type).toBe('password');
   const toggleBtn = screen.getByRole('button', { name: 'Hiện mật khẩu' });
@@ -26,5 +43,5 @@ it('renders the BlueMoon Complex split branding panel, form placeholders, passwo
   expect(passwordInput.type).toBe('text');
   fireEvent.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
   expect(passwordInput.type).toBe('password');
-  expect(document.querySelector('.theme-toggle')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Giao diện:/ })).toBeInTheDocument();
 });
