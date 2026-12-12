@@ -29,6 +29,13 @@ export function AdminFeedbackWorkspace() {
   const actor = useFeedbackActor('ADMIN');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
+
+  // Khi đổi giữa danh sách và chi tiết (điện thoại), đưa tiêu điểm bàn phím sang vùng đang hiện.
+  useEffect(() => {
+    if (mobileDetail) backRef.current?.focus();
+    else if (wasDetailRef.current) document.querySelector<HTMLElement>('.fb-list .fb-row.active')?.focus();
+    wasDetailRef.current = mobileDetail;
+  }, [mobileDetail]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [starting, setStarting] = useState<StartTarget | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -36,6 +43,8 @@ export function AdminFeedbackWorkspace() {
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const wasDetailRef = useRef(false);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -243,7 +252,7 @@ export function AdminFeedbackWorkspace() {
           </section>
 
           <section className="surface-box fb-panel fb-inspector" aria-label="Chi tiết phản ánh">
-            <button type="button" className="fb-back fb-mobile-only" onClick={() => setMobileDetail(false)}>
+            <button type="button" ref={backRef} className="fb-back fb-mobile-only" onClick={() => setMobileDetail(false)}>
               <Icon name="arrow-left" size={16} /> Danh sách
             </button>
             {selected ? (

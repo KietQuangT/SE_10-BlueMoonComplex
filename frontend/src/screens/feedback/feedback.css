@@ -146,7 +146,7 @@
   .fb-form-actions { flex-direction: column-reverse; }
   .fb-field textarea { font-size: 16px; }
   .fb-actions { flex-direction: column; align-items: stretch; }
-  .fb-viewer-actions .btn { min-height: 44px; }
+  .fb-viewer-actions .btn, .fb-viewer-head .btn, .fb-utility .btn, .fb-page .btn { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

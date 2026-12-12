@@ -168,7 +168,8 @@ export function FeedbackComposerPage() {
       } else if (isUncertainWriteOutcome(err)) {
         // Không biết đã tạo bản ghi hay chưa: giữ bản nháp, tuyệt đối không tự gửi lại.
         // Ghi cờ cả khi người dùng đã rời màn hình, để danh sách vẫn cảnh báo.
-        setFeedbackDraft((d) => ({ ...d, householdId, uncertain: true }));
+        // Bỏ qua nếu bản nháp đã bị xóa (đăng xuất/đổi tài khoản) trong lúc chờ phản hồi.
+        setFeedbackDraft((d) => (d.description === '' && d.images.length === 0 ? d : { ...d, householdId, uncertain: true }));
       } else if (mountedRef.current) {
         if (err instanceof ApiHttpError && err.problem.code === 'HOUSEHOLD_INACTIVE') setInactive(true);
         setSubmitError(feedbackErrorMessage(err));
