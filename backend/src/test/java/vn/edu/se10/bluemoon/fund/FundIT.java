@@ -232,7 +232,7 @@ class FundIT {
             var nov=body(get(who,"/api/v1/funds/"+f+"/entries?month=2026-11")); assertEquals(a,nov.get("content").get(0).get("id").asLong());
             var page=body(get(who,"/api/v1/funds/"+f+"/entries?page=1&size=1")); assertEquals(a,page.get("content").get(0).get("id").asLong()); assertEquals(1,page.get("page").asInt()); assertEquals(1,page.get("size").asInt()); assertEquals(2,page.get("totalElements").asInt()); assertEquals(2,page.get("totalPages").asInt());
             assertEquals(b,body(get(who,"/api/v1/funds/"+f+"/entries?status=PENDING")).get("content").get(0).get("id").asLong());
-            for(String query:List.of("size=0","size=101","page=-1","page=abc","month=2026-13","status=X","x=1")) code(get(who,"/api/v1/funds/"+f+"/entries?"+query),400,"INVALID_FILTER");
+            for(String query:List.of("size=0","size=101","page=-1","page=abc","month=2026-13","month=1999-12","status=X","x=1")) code(get(who,"/api/v1/funds/"+f+"/entries?"+query),400,"INVALID_FILTER");
         }
         code(get(a1,"/api/v1/funds/"+Long.MAX_VALUE+"/entries"),404,"FUND_NOT_FOUND");
     }
