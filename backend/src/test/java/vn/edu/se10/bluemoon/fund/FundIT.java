@@ -52,8 +52,8 @@ class FundIT {
     }
     @AfterEach void cleanup() {
         reset(audit);
-        jdbc.update("DELETE FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?))",acc1,acc2);
-        jdbc.update("DELETE FROM funds WHERE created_by IN (?,?)",acc1,acc2);
+        jdbc.update("DELETE FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?,?))",acc1,acc2,res);
+        jdbc.update("DELETE FROM funds WHERE created_by IN (?,?,?)",acc1,acc2,res);
         jdbc.update("DELETE FROM audit_log WHERE actor_user_id IN (?,?,?,?,?)",acc1,acc2,adm1,adm2,res);
         jdbc.update("DELETE FROM SPRING_SESSION WHERE PRINCIPAL_NAME LIKE ?",marker+"%");
         jdbc.update("DELETE FROM users WHERE username LIKE ?",marker+"%");
@@ -319,7 +319,7 @@ class FundIT {
         assertEquals(403,encoded.statusCode()); assertFalse(encoded.body().contains(marker)); assertEquals(beforeEncoded,snapshot());
     }
     String snapshot() {
-        return jdbc.queryForList("SELECT * FROM funds WHERE created_by IN (?,?) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?)) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM audit_log WHERE actor_user_id IN (?,?,?,?,?) ORDER BY id",acc1,acc2,adm1,adm2,res).toString();
+        return jdbc.queryForList("SELECT * FROM funds WHERE created_by IN (?,?,?) ORDER BY id",acc1,acc2,res).toString()+jdbc.queryForList("SELECT * FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?,?)) ORDER BY id",acc1,acc2,res).toString()+jdbc.queryForList("SELECT * FROM audit_log WHERE actor_user_id IN (?,?,?,?,?) ORDER BY id",acc1,acc2,adm1,adm2,res).toString();
     }
     void rollback(long actor,String action,java.util.concurrent.Callable<MvcResult> request,int success) throws Exception {
         AuditService target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
