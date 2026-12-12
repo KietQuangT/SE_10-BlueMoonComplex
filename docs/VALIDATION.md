@@ -475,3 +475,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Cây `backend/` `ceadc12fb1af`, nền `63f9445`. `qa-full.sh`: 534 unit, 453 integration, 0 lỗi, 8 bỏ qua; `-Pintegration verify -Dit.test=EquipmentIT` trên DB `qa-db.sh`: 22/22.
 - Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-41 trong `docs/sprint-2/TASKS.md`. CI chưa chạy (chưa push).
 
+
+### V2-60 — giao diện phản ánh kèm ảnh và theo dõi tiến độ (frontend) — 13/12/2026 (chưa tick)
+
+- Phạm vi: V2-32 + V2-33 phía giao diện, chỉ `frontend/`; cư dân `/resident/feedback`, `/resident/feedback/new`; ADMIN `/admin/feedback` (danh sách–chi tiết, bắt đầu xử lý kèm người phụ trách, hoàn thành, dọn dữ liệu cũ). Không sửa backend.
+- Lệnh và kết quả: `npm test` 57/58 file, 439/440 test (chỉ `s12-ui-qa-round2` quá 5 giây, cũng đỏ 3/3 trên `main` `f919012` nguyên bản, không do thay đổi này); `npx tsc -b` sạch; `npm run build` đạt.
+- Backend thật (MySQL 8.4 + Flyway, cổng 18080, dữ liệu thử tổng hợp trong DB tách riêng): kịch bản 22 bước và ca bổ sung qua API, 40/40 đạt (ảnh bị bỏ EXIF, cư dân cùng hộ không thấy phản ánh của người khác, 409 khi chuyển trạng thái lặp, đúng một thông báo mỗi lần, ACCOUNTANT bị 403, ảnh sai/rỗng/quá 5 MB/quá 3 ảnh, 2000 emoji, giới hạn 10 lần/ngày). Qua giao diện trong Chrome: gửi phản ánh 2 ảnh, xem chi tiết, xem ảnh và xoay, ADMIN bắt đầu xử lý; không tràn ngang ở 390 px và 320 px (iframe).
+- Chưa kiểm: `FeedbackIT`/`FeedbackProgressIT` (máy chỉ có JDK 26, cần 21); thông báo chỉ kiểm qua API, không có màn Thông báo; bước hoàn thành, dọn dữ liệu, theme sáng và ảnh chụp đối chiếu từng màn với bản HTML chỉ có test đơn vị, chưa chụp; điện thoại thật và giới hạn body của Vercel/Funnel (FBK-M-02) chưa kiểm.
