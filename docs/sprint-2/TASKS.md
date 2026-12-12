@@ -51,7 +51,8 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
-| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ bảo trì | Q2-15; sổ ghi khoản chi chưa có task nào. **Đang bị chặn** | Số dư đầu + thu − chi = cuối; chỉ báo cáo đã duyệt được công khai; không suy từ tiền thu phí |
+| ☐ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
+| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☐ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
@@ -81,7 +82,8 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-40 — Khách thăm (bỏ hoãn, D49)
 - [x] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
-- [ ] V2-51 — Quỹ bảo trì (bỏ hoãn, D49; đang bị chặn)
+- [ ] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
+- [ ] V2-51 — Công khai quỹ (D52; chờ V2-52)
 - [ ] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
 - [ ] V2-71 — E2E và nghiệm thu
