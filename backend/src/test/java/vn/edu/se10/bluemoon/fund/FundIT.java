@@ -93,6 +93,7 @@ class FundIT {
     MvcResult cancel(long id) throws Exception { return post(d1,"/api/v1/fund-entries/"+id+"/cancel","{\"reason\":\"Sai\"}"); }
     JsonNode findFund(long id) throws Exception { for(JsonNode f:body(get(a1,"/api/v1/funds"))) if(f.get("id").asLong()==id)return f; throw new AssertionError("missing fund"); }
     long audits(String action) { return jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id IN (?,?,?,?) AND action=?",Long.class,acc1,acc2,adm1,adm2,action); }
+    long allAudits() { return jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id IN (?,?,?,?,?)",Long.class,acc1,acc2,adm1,adm2,res); }
     @Test void qa01_createFund() throws Exception {
         var created=createFund("  Quỹ "+marker+"  ","1000000"); status(created,201); var f=body(created); assertEquals(FUND_KEYS,f.propertyNames()); assertEquals("Quỹ "+marker,f.get("name").asString()); assertEquals("PENDING",f.get("status").asString()); assertTrue(f.get("balance").isNull()); assertFalse(f.get("negative").asBoolean());
         code(createFund("quỹ "+marker.toUpperCase(),"0"),409,"FUND_NAME_EXISTS"); status(createFund("Quy "+marker,"0"),201); status(createFund("😀".repeat(100),"0"),201);
@@ -111,8 +112,8 @@ class FundIT {
         status(post(a1,"/api/v1/funds",fundBody(marker,"999999999999999999","2026-12-12")),201);
     }
     @Test void qa03_fundDecisions() throws Exception {
-        long f=pendingFund(); code(createEntry(f,expense()),409,"FUND_NOT_APPROVED"); var approved=post(d1,"/api/v1/funds/"+f+"/approve",null); status(approved,200); assertEquals("APPROVED",body(approved).get("status").asString()); assertEquals("1000000",body(approved).get("balance").asString()); assertEquals(NOW.toString(),body(approved).get("decidedAt").asString()); code(post(d1,"/api/v1/funds/"+f+"/approve",null),409,"FUND_NOT_PENDING");
-        long g=body(createFund(marker+"x","0")).get("id").asLong(); code(post(d1,"/api/v1/funds/"+g+"/reject","{\"reason\":\" \"}"),400,"VALIDATION"); code(post(d1,"/api/v1/funds/"+g+"/reject",json.writeValueAsString(Map.of("reason","a".repeat(256)))),400,"VALIDATION"); var rejectedFund=post(d1,"/api/v1/funds/"+g+"/reject","{\"reason\":\"Sai\"}"); status(rejectedFund,200); assertEquals("REJECTED",body(rejectedFund).get("status").asString()); assertEquals("Sai",body(rejectedFund).get("reason").asString()); assertTrue(body(rejectedFund).get("balance").isNull()); code(post(d1,"/api/v1/funds/"+g+"/approve",null),409,"FUND_NOT_PENDING"); code(createEntry(g,expense()),409,"FUND_NOT_APPROVED"); status(createFund(marker+"x","0"),201); code(post(d1,"/api/v1/funds/"+Long.MAX_VALUE+"/approve",null),404,"FUND_NOT_FOUND");
+        long f=pendingFund(); code(createEntry(f,expense()),409,"FUND_NOT_APPROVED"); var approved=post(d1,"/api/v1/funds/"+f+"/approve",null); status(approved,200); assertEquals("APPROVED",body(approved).get("status").asString()); assertTrue(body(approved).get("reason").isNull()); assertEquals("1000000",body(approved).get("balance").asString()); assertEquals(NOW.toString(),body(approved).get("decidedAt").asString()); code(post(d1,"/api/v1/funds/"+f+"/approve",null),409,"FUND_NOT_PENDING");
+        long g=body(createFund(marker+"x","0")).get("id").asLong(); code(post(d1,"/api/v1/funds/"+g+"/reject","{\"reason\":\" \"}"),400,"VALIDATION"); code(post(d1,"/api/v1/funds/"+g+"/reject",json.writeValueAsString(Map.of("reason","a".repeat(256)))),400,"VALIDATION"); var rejectedFund=post(d1,"/api/v1/funds/"+g+"/reject","{\"reason\":\"Sai\"}"); status(rejectedFund,200); assertEquals("REJECTED",body(rejectedFund).get("status").asString()); assertEquals("Sai",body(rejectedFund).get("reason").asString()); assertEquals(NOW.toString(),body(rejectedFund).get("decidedAt").asString()); assertTrue(body(rejectedFund).get("balance").isNull()); code(post(d1,"/api/v1/funds/"+g+"/approve",null),409,"FUND_NOT_PENDING"); code(createEntry(g,expense()),409,"FUND_NOT_APPROVED"); status(createFund(marker+"x","0"),201); code(post(d1,"/api/v1/funds/"+Long.MAX_VALUE+"/approve",null),404,"FUND_NOT_FOUND");
     }
     @Test void qa04_createEntry() throws Exception {
         long f=approvedFund(); var result=createEntry(f,expense()); status(result,201); var e=body(result); assertEquals(ENTRY_KEYS,e.propertyNames()); assertEquals("PENDING",e.get("status").asString()); assertEquals(f,e.get("fundId").asLong()); assertEquals("EXPENSE",e.get("type").asString()); assertEquals("300000",e.get("amount").asString()); assertEquals("2026-12-10",e.get("entryDate").asString()); assertEquals("Sửa chữa",e.get("category").asString()); assertEquals("PC-01",e.get("voucherNo").asString()); assertEquals("Mô tả "+marker,e.get("description").asString()); assertEquals("Nhập bù "+marker,e.get("lateReason").asString()); assertEquals(0,e.get("version").asInt()); assertEquals("1000000",findFund(f).get("balance").asString());
@@ -155,7 +156,7 @@ class FundIT {
         assertEquals("1999999999999999998",findFund(g).get("balance").asString());
     }
     @Test void qa07_updateDelete() throws Exception {
-        long f=approvedFund(); long e=entry(f,expense()); var updated=put(a2,"/api/v1/fund-entries/"+e,expense()); status(updated,200); assertEquals(1,body(updated).get("version").asInt()); status(delete(a2,"/api/v1/fund-entries/"+e),204); assertEquals(1,audits("FUND_ENTRY_DELETED"));
+        long f=approvedFund(); long e=entry(f,expense()); var updated=put(a2,"/api/v1/fund-entries/"+e,expense()); status(updated,200); assertEquals(1,body(updated).get("version").asInt()); status(delete(a2,"/api/v1/fund-entries/"+e),204); assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM fund_entries WHERE id=?",Integer.class,e)); assertEquals(1,audits("FUND_ENTRY_DELETED"));
         long approved=entry(f,expense()),rejected=entry(f,expense()),cancelled=entry(f,expense()); status(approve(approved,0),200); status(reject(rejected,0),200); status(approve(cancelled,0),200); status(cancel(cancelled),200);
         String before=snapshot(); for(long id:List.of(approved,rejected,cancelled)) { code(put(a1,"/api/v1/fund-entries/"+id,expense()),409,"FUND_ENTRY_NOT_PENDING"); code(delete(a1,"/api/v1/fund-entries/"+id),409,"FUND_ENTRY_NOT_PENDING"); }
         code(delete(a1,"/api/v1/fund-entries/"+Long.MAX_VALUE),404,"FUND_ENTRY_NOT_FOUND"); code(put(a1,"/api/v1/fund-entries/"+Long.MAX_VALUE,expense()),404,"FUND_ENTRY_NOT_FOUND"); code(put(a1,"/api/v1/fund-entries/"+Long.MAX_VALUE,"{}"),400,"VALIDATION"); assertEquals(before,snapshot());
@@ -164,8 +165,18 @@ class FundIT {
         long f=approvedFund(),e=entry(f,expense()); String changed=entryBody("EXPENSE","400000","2026-12-10","Sửa chữa","PC-01","Mô tả "+marker,"Nhập bù "+marker); status(put(a1,"/api/v1/fund-entries/"+e,changed),200); String before=snapshot(); code(approve(e,0),409,"FUND_ENTRY_CHANGED"); code(reject(e,0),409,"FUND_ENTRY_CHANGED"); code(post(d1,"/api/v1/fund-entries/"+e+"/approve","{}"),400,"VALIDATION"); code(post(d1,"/api/v1/fund-entries/"+e+"/approve","{\"version\":\"1\"}"),400,"VALIDATION"); assertEquals(before,snapshot()); var approved=approve(e,1); status(approved,200); assertEquals("400000",body(approved).get("amount").asString());
     }
     @Test void qa09_rejectCancel() throws Exception {
-        long f=approvedFund(),p=entry(f,expense()),r=entry(f,expense()),a=entry(f,expense()); status(reject(r,0),200); code(approve(r,0),409,"FUND_ENTRY_NOT_PENDING"); code(cancel(p),409,"FUND_ENTRY_NOT_APPROVED"); code(cancel(r),409,"FUND_ENTRY_NOT_APPROVED"); status(approve(a,0),200);
-        code(post(d1,"/api/v1/fund-entries/"+a+"/cancel","{}"),400,"VALIDATION"); code(post(d1,"/api/v1/fund-entries/"+a+"/cancel",json.writeValueAsString(Map.of("reason","a".repeat(256)))),400,"VALIDATION"); var c=post(d1,"/api/v1/fund-entries/"+a+"/cancel",json.writeValueAsString(Map.of("reason","a".repeat(255)))); status(c,200); assertFalse(body(c).get("cancelledAt").isNull()); code(cancel(a),409,"FUND_ENTRY_NOT_APPROVED"); assertEquals("1000000",findFund(f).get("balance").asString());
+        long f=approvedFund(),p=entry(f,expense()),r=entry(f,expense()),a=entry(f,expense());
+        for(String data:List.of("{\"version\":0}","{\"version\":0,\"reason\":\"   \"}",json.writeValueAsString(Map.of("version",0,"reason","x".repeat(256)))))
+            code(post(d1,"/api/v1/fund-entries/"+r+"/reject",data),400,"VALIDATION");
+        String rejection="r".repeat(255); var rejected=post(d1,"/api/v1/fund-entries/"+r+"/reject",json.writeValueAsString(Map.of("version",0,"reason",rejection))); status(rejected,200);
+        assertEquals("REJECTED",body(rejected).get("status").asString()); assertEquals(rejection,body(rejected).get("reason").asString()); assertEquals(NOW.toString(),body(rejected).get("decidedAt").asString()); assertTrue(body(rejected).get("cancelledAt").isNull());
+        code(approve(r,0),409,"FUND_ENTRY_NOT_PENDING"); code(cancel(p),409,"FUND_ENTRY_NOT_APPROVED"); code(cancel(r),409,"FUND_ENTRY_NOT_APPROVED");
+        var approved=approve(a,0); status(approved,200); assertEquals("APPROVED",body(approved).get("status").asString()); assertTrue(body(approved).get("reason").isNull()); assertEquals(NOW.toString(),body(approved).get("decidedAt").asString()); assertTrue(body(approved).get("cancelledAt").isNull());
+        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        code(post(d1,"/api/v1/fund-entries/"+a+"/cancel","{}"),400,"VALIDATION"); code(post(d1,"/api/v1/fund-entries/"+a+"/cancel",json.writeValueAsString(Map.of("reason","a".repeat(256)))),400,"VALIDATION");
+        var c=post(d1,"/api/v1/fund-entries/"+a+"/cancel",json.writeValueAsString(Map.of("reason","a".repeat(255)))); status(c,200);
+        assertEquals("CANCELLED",body(c).get("status").asString()); assertEquals("a".repeat(255),body(c).get("reason").asString()); assertEquals(body(approved).get("decidedAt"),body(c).get("decidedAt")); assertEquals(NOW.plusSeconds(60).toString(),body(c).get("cancelledAt").asString());
+        code(cancel(a),409,"FUND_ENTRY_NOT_APPROVED"); assertEquals("1000000",findFund(f).get("balance").asString());
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id IN (?,?,?,?) AND changes LIKE ?",Integer.class,acc1,acc2,adm1,adm2,"%"+marker+"%"));
     }
 
@@ -196,6 +207,10 @@ class FundIT {
             long e=entry(f,expense()); long before=audits("FUND_ENTRY_APPROVED");
             raceResult(race(() -> approve(e,0),() -> post(d2,"/api/v1/fund-entries/"+e+"/approve","{\"version\":0}")),"FUND_ENTRY_NOT_PENDING"); assertEquals(before+1,audits("FUND_ENTRY_APPROVED")); assertEquals("700000",findFund(f).get("balance").asString());
             before=audits("FUND_ENTRY_CANCELLED"); raceResult(race(() -> cancel(e),() -> post(d2,"/api/v1/fund-entries/"+e+"/cancel","{\"reason\":\"Sai\"}")),"FUND_ENTRY_NOT_APPROVED"); assertEquals(before+1,audits("FUND_ENTRY_CANCELLED")); assertEquals("1000000",findFund(f).get("balance").asString());
+            long contested=entry(f,expense()); long bothBefore=audits("FUND_ENTRY_APPROVED")+audits("FUND_ENTRY_REJECTED"), allBefore=allAudits();
+            raceResult(race(() -> approve(contested,0),() -> post(d2,"/api/v1/fund-entries/"+contested+"/reject","{\"version\":0,\"reason\":\"Sai\"}")),"FUND_ENTRY_NOT_PENDING");
+            assertEquals(bothBefore+1,audits("FUND_ENTRY_APPROVED")+audits("FUND_ENTRY_REJECTED")); assertEquals(allBefore+1,allAudits());
+            if("APPROVED".equals(jdbc.queryForObject("SELECT status FROM fund_entries WHERE id=?",String.class,contested))) status(cancel(contested),200);
             long g=body(createFund(marker+"race"+i,"0")).get("id").asLong(); before=audits("FUND_APPROVED");
             raceResult(race(() -> post(d1,"/api/v1/funds/"+g+"/approve",null),() -> post(d2,"/api/v1/funds/"+g+"/approve",null)),"FUND_NOT_PENDING"); assertEquals(before+1,audits("FUND_APPROVED"));
         }
@@ -203,38 +218,77 @@ class FundIT {
     }
     @Test void qa11_conditionalUpdates() throws Exception {
         long f=approvedFund();
-        for(int i=0;i<4;i++) {
-            long e=entry(f,expense()); int mode=i;
-            long before=audits(i==0||i==3?"FUND_ENTRY_APPROVED":i==1?"FUND_ENTRY_UPDATED":"FUND_ENTRY_DELETED");
-            var result=whileLocked(c -> execute(c,"SELECT id FROM fund_entries WHERE id=? FOR UPDATE",e),i==0||i==3?"UPDATE fund_entries SET status=%":"%fund_entries%",c -> {
-                if(mode==0) execute(c,"UPDATE fund_entries SET status='REJECTED',reason='external',decided_by=?,decided_at=NOW(6) WHERE id=?",adm2,e);
-                else if(mode==3) execute(c,"UPDATE fund_entries SET version=version+1 WHERE id=?",e);
+        for(int mode=0;mode<6;mode++) {
+            long e=entry(f,expense()); int scenario=mode;
+            if(mode==5) status(approve(e,0),200);
+            String action=mode==0||mode==3?"FUND_ENTRY_APPROVED":mode==1?"FUND_ENTRY_UPDATED":mode==2?"FUND_ENTRY_DELETED":mode==4?"FUND_ENTRY_REJECTED":"FUND_ENTRY_CANCELLED";
+            long before=audits(action), totalBefore=allAudits();
+            var external=new java.util.concurrent.atomic.AtomicReference<Map<String,Object>>();
+            var result=whileLocked(c -> execute(c,"SELECT id FROM fund_entries WHERE id=? FOR UPDATE",e),"%fund_entries%",c -> {
+                if(scenario==0) execute(c,"UPDATE fund_entries SET status='REJECTED',reason='external',decided_by=?,decided_at=NOW(6) WHERE id=?",adm2,e);
+                else if(scenario==3 || scenario==4) execute(c,"UPDATE fund_entries SET version=version+1 WHERE id=?",e);
+                else if(scenario==5) execute(c,"UPDATE fund_entries SET status='CANCELLED',reason='external cancellation',cancelled_by=?,cancelled_at=NOW(6) WHERE id=?",adm2,e);
                 else execute(c,"UPDATE fund_entries SET status='APPROVED',decided_by=?,decided_at=NOW(6) WHERE id=?",adm2,e);
-            },() -> mode==0||mode==3?approve(e,0):mode==1?put(a1,"/api/v1/fund-entries/"+e,expense()):delete(a1,"/api/v1/fund-entries/"+e));
-            code(result,409,mode==3?"FUND_ENTRY_CHANGED":"FUND_ENTRY_NOT_PENDING"); assertEquals(before,audits(i==0||i==3?"FUND_ENTRY_APPROVED":i==1?"FUND_ENTRY_UPDATED":"FUND_ENTRY_DELETED"));
-            assertEquals(mode==0?"REJECTED":mode==3?"PENDING":"APPROVED",jdbc.queryForObject("SELECT status FROM fund_entries WHERE id=?",String.class,e));
-            assertEquals(mode==3?1:0,jdbc.queryForObject("SELECT version FROM fund_entries WHERE id=?",Integer.class,e));
+                var externalJdbc=new JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(c,true));
+                external.set(externalJdbc.queryForMap("SELECT * FROM fund_entries WHERE id=?",e));
+            },() -> switch(scenario) {
+                case 0,3 -> approve(e,0);
+                case 1 -> put(a1,"/api/v1/fund-entries/"+e,expense());
+                case 2 -> delete(a1,"/api/v1/fund-entries/"+e);
+                case 4 -> reject(e,0);
+                default -> cancel(e);
+            });
+            code(result,409,mode==3||mode==4?"FUND_ENTRY_CHANGED":mode==5?"FUND_ENTRY_NOT_APPROVED":"FUND_ENTRY_NOT_PENDING");
+            assertEquals(before,audits(action)); assertEquals(totalBefore,allAudits()); assertNotNull(external.get());
+            assertEquals(external.get(),jdbc.queryForMap("SELECT * FROM fund_entries WHERE id=?",e));
         }
     }
     @Test void qa12_lockedMonth() throws Exception {
         long f=approvedFund(); String nov=entryBody("EXPENSE","10","2026-11-30","c","v","d","late"); String dec=entryBody("EXPENSE","10","2026-12-01","c","v","d","late");
         long p=entry(f,nov),q=entry(f,nov),a=entry(f,nov),d=entry(f,dec); status(approve(a,0),200); jdbc.update("UPDATE funds SET locked_through='2026-11-30' WHERE id=?",f);
-        code(createEntry(f,nov),409,"FUND_MONTH_LOCKED"); status(createEntry(f,dec),201); code(approve(p,0),409,"FUND_MONTH_LOCKED"); code(put(a1,"/api/v1/fund-entries/"+p,nov),409,"FUND_MONTH_LOCKED"); code(cancel(a),409,"FUND_MONTH_LOCKED"); code(put(a1,"/api/v1/fund-entries/"+d,nov),409,"FUND_MONTH_LOCKED"); status(delete(a1,"/api/v1/fund-entries/"+p),204); status(reject(q,0),200);
+        code(createEntry(f,nov),409,"FUND_MONTH_LOCKED"); status(createEntry(f,dec),201); code(approve(p,0),409,"FUND_MONTH_LOCKED"); code(put(a1,"/api/v1/fund-entries/"+p,nov),409,"FUND_MONTH_LOCKED");
+        code(put(a1,"/api/v1/fund-entries/"+p,dec),409,"FUND_MONTH_LOCKED"); code(cancel(a),409,"FUND_MONTH_LOCKED"); code(put(a1,"/api/v1/fund-entries/"+d,nov),409,"FUND_MONTH_LOCKED"); status(delete(a1,"/api/v1/fund-entries/"+p),204); status(reject(q,0),200);
+        long g=body(post(a1,"/api/v1/funds",fundBody(marker+"older","0","2026-10-01"))).get("id").asLong(); status(post(d1,"/api/v1/funds/"+g+"/approve",null),200);
+        String oct=entryBody("INCOME","10","2026-10-31",null,"v","d","late"); long priorPending=entry(g,oct),priorApproved=entry(g,oct); status(approve(priorApproved,0),200);
+        jdbc.update("UPDATE funds SET locked_through='2026-11-30' WHERE id=?",g);
+        code(approve(priorPending,0),409,"FUND_MONTH_LOCKED"); code(cancel(priorApproved),409,"FUND_MONTH_LOCKED");
+        code(createEntry(g,entryBody("INCOME","1","2026-09-30",null,"v","d",null)),409,"FUND_ENTRY_BEFORE_START");
+        code(createEntry(g,entryBody("INCOME","1","2026-10-31",null,"v","d",null)),409,"FUND_MONTH_LOCKED");
+        code(createEntry(g,entryBody("INCOME","1","2026-12-01",null,"v","d",null)),400,"LATE_REASON_REQUIRED");
+        status(post(d1,"/api/v1/funds/"+g+"/stop",null),200); assertEquals(LocalDate.parse("2026-11-30"),jdbc.queryForObject("SELECT locked_through FROM funds WHERE id=?",java.sql.Date.class,g).toLocalDate());
+        status(post(d1,"/api/v1/funds/"+g+"/reopen",null),200); assertEquals(LocalDate.parse("2026-11-30"),jdbc.queryForObject("SELECT locked_through FROM funds WHERE id=?",java.sql.Date.class,g).toLocalDate());
+        code(approve(priorPending,0),409,"FUND_MONTH_LOCKED");
     }
     @Test void qa13_lockPublication() throws Exception {
         long f=approvedFund(),e=entry(f,expense()),before=audits("FUND_ENTRY_APPROVED");
         var response=whileLocked(c -> execute(c,"UPDATE funds SET locked_through='2026-12-31' WHERE id=?",f),"SELECT status,start_date,locked_through FROM funds WHERE id=% FOR UPDATE",c -> {},() -> approve(e,0));
         code(response,409,"FUND_MONTH_LOCKED"); assertEquals("PENDING",jdbc.queryForObject("SELECT status FROM fund_entries WHERE id=?",String.class,e)); assertEquals(before,audits("FUND_ENTRY_APPROVED"));
     }
+    List<Long> ids(JsonNode content) {
+        List<Long> ids=new ArrayList<>(); for(JsonNode row:content) ids.add(row.get("id").asLong()); return ids;
+    }
     @Test void qa14_reads() throws Exception {
-        long f=approvedFund(); long a=entry(f,entryBody("INCOME","1","2026-11-30",null,"v","d","late")); long b=entry(f,entryBody("INCOME","1","2026-12-01",null,"v","d","late")); status(approve(a,0),200);
-        for(var who:List.of(a1,d1)) { var funds=get(who,"/api/v1/funds"); status(funds,200); assertTrue(funds.getResponse().getHeader("Cache-Control").contains("no-store")); var all=get(who,"/api/v1/funds/"+f+"/entries"); status(all,200); assertTrue(all.getResponse().getHeader("Cache-Control").contains("no-store")); assertEquals(ENTRY_KEYS,body(all).get("content").get(0).propertyNames()); assertEquals(b,body(all).get("content").get(0).get("id").asLong()); assertEquals(a,body(all).get("content").get(1).get("id").asLong());
-            var nov=body(get(who,"/api/v1/funds/"+f+"/entries?month=2026-11")); assertEquals(a,nov.get("content").get(0).get("id").asLong());
-            var page=body(get(who,"/api/v1/funds/"+f+"/entries?page=1&size=1")); assertEquals(a,page.get("content").get(0).get("id").asLong()); assertEquals(1,page.get("page").asInt()); assertEquals(1,page.get("size").asInt()); assertEquals(2,page.get("totalElements").asInt()); assertEquals(2,page.get("totalPages").asInt());
-            assertEquals(b,body(get(who,"/api/v1/funds/"+f+"/entries?status=PENDING")).get("content").get(0).get("id").asLong());
+        long f=approvedFund(); long a=entry(f,entryBody("INCOME","1","2026-11-30",null,"v","d","late")); long b=entry(f,entryBody("INCOME","1","2026-12-01",null,"v","d","late")); long c=entry(f,entryBody("INCOME","1","2026-12-01",null,"v","d","late")); status(approve(a,0),200); status(approve(c,0),200);
+        long other=body(createFund(marker+"other","0")).get("id").asLong(); status(post(d1,"/api/v1/funds/"+other+"/approve",null),200); long foreign=entry(other,entryBody("INCOME","1","2026-12-01",null,"v","d","late"));
+        for(var who:List.of(a1,d1)) {
+            var funds=get(who,"/api/v1/funds"); status(funds,200); assertTrue(funds.getResponse().getHeader("Cache-Control").contains("no-store"));
+            var all=get(who,"/api/v1/funds/"+f+"/entries"); status(all,200); assertTrue(all.getResponse().getHeader("Cache-Control").contains("no-store")); var rows=body(all);
+            assertEquals(0,rows.get("page").asInt()); assertEquals(20,rows.get("size").asInt()); assertEquals(3,rows.get("totalElements").asInt()); assertEquals(List.of(c,b,a),ids(rows.get("content"))); assertFalse(ids(rows.get("content")).contains(foreign));
+            for(JsonNode row:rows.get("content")) assertEquals(ENTRY_KEYS,row.propertyNames());
+            var nov=body(get(who,"/api/v1/funds/"+f+"/entries?month=2026-11")); assertEquals(1,nov.get("totalElements").asInt()); assertEquals(List.of(a),ids(nov.get("content")));
+            var page=body(get(who,"/api/v1/funds/"+f+"/entries?page=1&size=1")); assertEquals(List.of(b),ids(page.get("content"))); assertEquals(1,page.get("page").asInt()); assertEquals(1,page.get("size").asInt()); assertEquals(3,page.get("totalElements").asInt()); assertEquals(3,page.get("totalPages").asInt());
+            var approved=body(get(who,"/api/v1/funds/"+f+"/entries?status=APPROVED")); assertEquals(2,approved.get("totalElements").asInt()); assertEquals(List.of(c,a),ids(approved.get("content")));
+            var pending=body(get(who,"/api/v1/funds/"+f+"/entries?status=PENDING")); assertEquals(1,pending.get("totalElements").asInt()); assertEquals(List.of(b),ids(pending.get("content")));
+            var intersection=body(get(who,"/api/v1/funds/"+f+"/entries?status=APPROVED&month=2026-12")); assertEquals(1,intersection.get("totalElements").asInt()); assertEquals(List.of(c),ids(intersection.get("content")));
             for(String query:List.of("size=0","size=101","page=-1","page=abc","month=2026-13","month=1999-12","status=X","x=1")) code(get(who,"/api/v1/funds/"+f+"/entries?"+query),400,"INVALID_FILTER");
         }
         code(get(a1,"/api/v1/funds/"+Long.MAX_VALUE+"/entries"),404,"FUND_NOT_FOUND");
+    }
+    @Test void qa21_vietnamDay() throws Exception {
+        long f=approvedFund(); when(clock.instant()).thenReturn(Instant.parse("2026-12-12T18:00:00Z"));
+        status(createEntry(f,entryBody("INCOME","1","2026-12-13",null,"v","d",null)),201);
+        code(createEntry(f,entryBody("INCOME","1","2026-12-12",null,"v","d",null)),400,"LATE_REASON_REQUIRED");
+        status(post(a1,"/api/v1/funds",fundBody(marker+"vn","0","2026-12-13")),201);
     }
 
     record Route(org.springframework.http.HttpMethod method,String path,String data,String role) { }
@@ -260,11 +314,12 @@ class FundIT {
         String cookie=first.headers().firstValue("Set-Cookie").orElseThrow().split(";",2)[0];
         var login=client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(root+"/api/v1/auth/login")).header("Cookie",cookie).header("X-CSRF-TOKEN",json.readTree(first.body()).get("token").asString()).header("Content-Type","application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("username",marker+"r","password","test-only-pass")))).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
         assertEquals(200,login.statusCode()); String session=login.headers().firstValue("Set-Cookie").orElseThrow().split(";",2)[0];
+        String beforeEncoded=snapshot();
         var encoded=client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(root+"/api/v1/%66unds")).header("Cookie",session).build(),java.net.http.HttpResponse.BodyHandlers.ofString());
-        assertEquals(403,encoded.statusCode()); assertFalse(encoded.body().contains(marker));
+        assertEquals(403,encoded.statusCode()); assertFalse(encoded.body().contains(marker)); assertEquals(beforeEncoded,snapshot());
     }
     String snapshot() {
-        return jdbc.queryForList("SELECT * FROM funds WHERE created_by IN (?,?) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?)) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM audit_log WHERE actor_user_id IN (?,?,?,?) ORDER BY id",acc1,acc2,adm1,adm2).toString();
+        return jdbc.queryForList("SELECT * FROM funds WHERE created_by IN (?,?) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM fund_entries WHERE fund_id IN (SELECT id FROM funds WHERE created_by IN (?,?)) ORDER BY id",acc1,acc2).toString()+jdbc.queryForList("SELECT * FROM audit_log WHERE actor_user_id IN (?,?,?,?,?) ORDER BY id",acc1,acc2,adm1,adm2,res).toString();
     }
     void rollback(long actor,String action,java.util.concurrent.Callable<MvcResult> request,int success) throws Exception {
         AuditService target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(audit);
@@ -285,6 +340,39 @@ class FundIT {
     }
     void constraint(int code,String name,org.junit.jupiter.api.function.Executable operation) {
         Throwable x=assertThrows(org.springframework.dao.DataAccessException.class,operation); while(x!=null && !(x instanceof java.sql.SQLException)) x=x.getCause(); assertNotNull(x); var sql=(java.sql.SQLException)x; assertEquals(code,sql.getErrorCode()); assertTrue(sql.getMessage().contains(name),sql.getMessage());
+    }
+    void auditRow(long actor,String action,String type,long id,Map<String,String> changes) {
+        var rows=jdbc.queryForList("SELECT actor_user_id,entity_type,entity_id,changes FROM audit_log WHERE action=? AND entity_id=? AND actor_user_id IN (?,?,?,?,?)",action,Long.toString(id),acc1,acc2,adm1,adm2,res);
+        assertEquals(1,rows.size(),action+" entity="+id); var row=rows.get(0);
+        assertEquals(actor,((Number)row.get("actor_user_id")).longValue()); assertEquals(type,row.get("entity_type")); assertEquals(Long.toString(id),row.get("entity_id"));
+        if(changes==null) assertNull(row.get("changes"));
+        else assertEquals(json.readTree(json.writeValueAsString(changes)),json.readTree((String)row.get("changes")));
+    }
+    @Test void qa22_allAuditFields() throws Exception {
+        String name=marker+"fundName", category=marker+"category", voucher=marker+"voucher", description=marker+"description", late=marker+"lateReason";
+        String fundReject=marker+"fundRejectReason", entryReject=marker+"entryRejectReason", cancelReason=marker+"cancelReason";
+        long f=body(createFund(name,"123456")).get("id").asLong();
+        status(post(d1,"/api/v1/funds/"+f+"/approve",null),200); status(post(d1,"/api/v1/funds/"+f+"/stop",null),200); status(post(d1,"/api/v1/funds/"+f+"/reopen",null),200);
+        long rejectedFund=body(createFund(name+"other","0")).get("id").asLong();
+        status(post(d1,"/api/v1/funds/"+rejectedFund+"/reject",json.writeValueAsString(Map.of("reason",fundReject))),200);
+        String initial=entryBody("EXPENSE","42","2026-12-10",category,voucher,description,late);
+        String changed=entryBody("EXPENSE","43","2026-12-11",category,voucher,description,late);
+        long edited=entry(f,initial); status(put(a2,"/api/v1/fund-entries/"+edited,changed),200); status(delete(a2,"/api/v1/fund-entries/"+edited),204);
+        long cancelled=entry(f,initial); status(approve(cancelled,0),200); status(post(d1,"/api/v1/fund-entries/"+cancelled+"/cancel",json.writeValueAsString(Map.of("reason",cancelReason))),200);
+        long rejected=entry(f,initial); status(post(d1,"/api/v1/fund-entries/"+rejected+"/reject",json.writeValueAsString(Map.of("version",0,"reason",entryReject))),200);
+        Map<String,String> original=Map.of("fundId",Long.toString(f),"type","EXPENSE","amount","42","entryDate","2026-12-10");
+        Map<String,String> updated=Map.of("fundId",Long.toString(f),"type","EXPENSE","amount","43","entryDate","2026-12-11");
+        auditRow(acc1,"FUND_CREATED","Fund",f,Map.of("amount","123456")); auditRow(adm1,"FUND_APPROVED","Fund",f,Map.of("amount","123456"));
+        auditRow(adm1,"FUND_STOPPED","Fund",f,null); auditRow(adm1,"FUND_REOPENED","Fund",f,null);
+        auditRow(acc1,"FUND_CREATED","Fund",rejectedFund,Map.of("amount","0")); auditRow(adm1,"FUND_REJECTED","Fund",rejectedFund,null);
+        auditRow(acc1,"FUND_ENTRY_CREATED","FundEntry",edited,original); auditRow(acc2,"FUND_ENTRY_UPDATED","FundEntry",edited,updated); auditRow(acc2,"FUND_ENTRY_DELETED","FundEntry",edited,updated);
+        auditRow(acc1,"FUND_ENTRY_CREATED","FundEntry",cancelled,original); auditRow(adm1,"FUND_ENTRY_APPROVED","FundEntry",cancelled,original); auditRow(adm1,"FUND_ENTRY_CANCELLED","FundEntry",cancelled,original);
+        auditRow(acc1,"FUND_ENTRY_CREATED","FundEntry",rejected,original); auditRow(adm1,"FUND_ENTRY_REJECTED","FundEntry",rejected,original);
+        var all=jdbc.queryForList("SELECT * FROM audit_log WHERE actor_user_id IN (?,?,?,?,?)",acc1,acc2,adm1,adm2,res); assertEquals(14,all.size());
+        for(String secret:List.of(name,category,voucher,description,late,fundReject,entryReject,cancelReason)) {
+            for(var row:all) assertFalse(row.toString().contains(secret),"audit contains a free-text marker");
+            assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE CONCAT_WS(' ',action,entity_type,entity_id,changes) LIKE ?",Integer.class,"%"+secret+"%"));
+        }
     }
     @Test void qa17_schema() throws Exception {
         long f=approvedFund(); assertEquals("23",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
