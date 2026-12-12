@@ -76,6 +76,11 @@ public class NotificationService {
     @Transactional
     public Notification revoke(long actorId, long id) { return writer.revoke(actorId, id); }
 
+    @Transactional
+    public Notification feedbackStatus(long feedbackId, long userId, String status, java.time.Instant at) {
+        return writer.feedbackStatus(feedbackId, userId, status, at);
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<ResidentNotificationResponse> resident(AuthenticatedUser actor, int page, int size) {
         return resident(actor, page, size, null);
@@ -136,7 +141,7 @@ public class NotificationService {
     private static void validatePaging(int page, int size) { if (page < 0 || size < 1 || size > 100) throw new BadRequestException("INVALID_FILTER"); }
     private static AdminNotificationResponse adminResponse(Notification n) {
         return new AdminNotificationResponse(n.getId(), n.getTitle(), n.getBody(), n.isUrgent(), n.getTargetType(),
-                n.getTargetHouseholdId(), n.getTargetUserId(), n.getCreatedAt(), n.getCreatedBy(),
+                n.getTargetHouseholdId(), n.isFeedbackStatus() ? null : n.getTargetUserId(), n.getCreatedAt(), n.getCreatedBy(),
                 n.getRevokedAt() == null ? "ACTIVE" : "REVOKED", n.getRevokedAt(), n.getRevokedBy(), NotificationController.reminder(n));
     }
 }

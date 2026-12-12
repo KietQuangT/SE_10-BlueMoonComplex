@@ -1,6 +1,7 @@
 package vn.edu.se10.bluemoon.notification.application;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.math.BigDecimal;
 import java.util.Map;
@@ -54,6 +55,14 @@ public class NotificationWriter {
     public Notification reminder(long householdId, LocalDate date, BigDecimal debt, BigDecimal credit, LocalDate dueDate,
                                  String body) {
         return repository.saveAndFlush(new Notification(body, householdId, date, debt, credit, dueDate, clock.instant()));
+    }
+
+    @Transactional
+    public Notification feedbackStatus(long feedbackId, long userId, String status, Instant at) {
+        boolean started = "IN_PROGRESS".equals(status);
+        return repository.saveAndFlush(new Notification(started ? "Phản ánh đang được xử lý" : "Phản ánh đã hoàn thành",
+                "Phản ánh số " + feedbackId + " của bạn đã chuyển sang trạng thái " + (started ? "Đang xử lý." : "Đã hoàn thành."),
+                feedbackId, status, userId, at));
     }
 
     @Transactional

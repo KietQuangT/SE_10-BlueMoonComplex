@@ -25,11 +25,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
-            ConstraintViolationException.class})
+            ConstraintViolationException.class, org.springframework.web.HttpMediaTypeNotSupportedException.class})
     ProblemDetail validation(Exception exception, jakarta.servlet.http.HttpServletRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dữ liệu gửi lên không hợp lệ.");
         if (request.getRequestURI().matches("/api/v1/households/[^/]+/vehicles")
                 || request.getRequestURI().matches("/api/v1/resident/payment-requests(?:/current|/[^/]+/cancel)?")
+                || request.getRequestURI().matches("/api/v1/feedback/[^/]+/(?:start|complete)")
                 || request.getRequestURI().equals("/api/v1/fee-types")
                 || request.getRequestURI().matches("/api/v1/billing-periods/[^/]+/charges/[^/]+")) {
             problem.setProperty("code", "VALIDATION");

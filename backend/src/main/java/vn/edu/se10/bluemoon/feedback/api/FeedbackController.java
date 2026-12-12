@@ -20,7 +20,7 @@ import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 @RequestMapping("/api/v1")
 public class FeedbackController {
     public record ImageInfo(long id, String contentType) { }
-    public record FeedbackResponse(long id, String householdCode, String description, String status, Instant createdAt, Instant completedAt, List<ImageInfo> images) { }
+    public record FeedbackResponse(long id, String householdCode, String description, String status, Instant createdAt, Instant completedAt, List<ImageInfo> images, String assignee) { }
     public record PurgeResponse(int imagesDeleted, int descriptionsCleared) { }
     private final FeedbackService service;
     public FeedbackController(FeedbackService service) { this.service=service; }
@@ -45,6 +45,13 @@ public class FeedbackController {
         var image=service.image(user,id,imageId);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType(image.contentType())).body(image.content());
     }
+    @PostMapping("/feedback/{id}/start")
+    public FeedbackResponse start(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable long id, @RequestBody(required=false) java.util.Map<String,Object> body) {
+        if (body==null || body.size()!=1 || !(body.get("assignee") instanceof String assignee)) throw new BadRequestException("VALIDATION");
+        return service.start(user.userId(),id,assignee);
+    }
+    @PostMapping("/feedback/{id}/complete")
+    public FeedbackResponse complete(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable long id) { return service.complete(user.userId(),id); }
     @PostMapping("/feedback/purge")
     public PurgeResponse purge(@AuthenticationPrincipal AuthenticatedUser user) { return service.purge(user.userId()); }
 }
