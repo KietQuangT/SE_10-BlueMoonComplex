@@ -143,7 +143,7 @@ class FeedbackProgressIT {
                     var h=old.queryForList("SELECT * FROM households"); var u=old.queryForList("SELECT * FROM users"); var f=old.queryForList("SELECT * FROM feedback");
                     var n=old.queryForList("SELECT id,title,body,urgent,target_type,created_by,reminder_date,reminder_debt FROM notifications ORDER BY id");
                     Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-                    assertEquals("20",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
+                    assertEquals("21",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
                     assertEquals(h,old.queryForList("SELECT * FROM households")); assertEquals(u,old.queryForList("SELECT * FROM users"));
                     assertEquals(n,old.queryForList("SELECT id,title,body,urgent,target_type,created_by,reminder_date,reminder_debt FROM notifications ORDER BY id"));
                     var after=old.queryForMap("SELECT * FROM feedback"); assertNull(after.remove("assignee")); assertEquals(f.get(0),after);
