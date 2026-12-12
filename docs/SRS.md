@@ -118,7 +118,10 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-FBK-002 | Ảnh được kiểm theo nội dung (không theo tên hay Content-Type), tối đa 5.242.880 byte và 20 triệu điểm ảnh, mã hóa lại để bỏ EXIF và metadata, không lưu tên file, lưu trong MySQL; không xoay theo EXIF. | PBI-017, D47, NFR-009 |
 | FR-FBK-003 | Chỉ người gửi và ADMIN xem danh sách và tải ảnh, kiểm quyền ở server mỗi lần; người khác nhận 404; ảnh trả `nosniff` và `no-store`; ADMIN thấy mã hộ, response không có id hay tên người gửi. | PBI-017, D47, NFR-001 |
 | FR-FBK-004 | Gửi và dọn có audit cùng transaction chỉ ghi số lượng; mô tả, ảnh và tên file không vào audit, log hay thông báo lỗi. | D47, NFR-003 |
-| FR-FBK-005 | ADMIN gọi API dọn: xóa ảnh sau 90 ngày và xóa chữ mô tả sau 12 tháng kể từ khi hoàn thành (giờ Asia/Ho_Chi_Minh), giữ dòng; phản ánh chưa hoàn thành giữ nguyên; không có job tự chạy. Trạng thái hoàn thành thuộc V2-33. | PBI-017, D47 |
+| FR-FBK-005 | ADMIN gọi API dọn: xóa ảnh sau 90 ngày và xóa chữ mô tả sau 12 tháng kể từ khi hoàn thành (giờ Asia/Ho_Chi_Minh), giữ dòng; phản ánh chưa hoàn thành giữ nguyên; không có job tự chạy. Thời điểm hoàn thành do FR-FBK-006 ghi. | PBI-017, D47 |
+| FR-FBK-006 | ADMIN nhận phản ánh (`POST /api/v1/feedback/{id}/start`, kèm người phụ trách là chữ tự do 1–100 ký tự, cắt khoảng trắng hai đầu, bắt buộc) rồi hoàn thành (`POST /api/v1/feedback/{id}/complete`). Chỉ đi tiến Mới → Đang xử lý → Đã hoàn thành; sai bước 409 `FEEDBACK_INVALID_TRANSITION`, không mở lại, không đổi người phụ trách; hai ADMIN đổi đồng thời thì một lần thành công, một lần 409. ACCOUNTANT và RESIDENT nhận 403. ADMIN đổi được cả phản ánh của hộ INACTIVE hoặc người đã đổi hộ. | PBI-018, US-033, D48 |
+| FR-FBK-007 | Người gửi và ADMIN thấy trạng thái, thời điểm hoàn thành và người phụ trách trong danh sách phản ánh. Người phụ trách (chữ tự do) không vào audit, log, thông báo hay body lỗi; audit chỉ ghi trạng thái trước và sau. | PBI-018, US-033, D48, NFR-003 |
+| FR-FBK-008 | Mỗi lần đổi trạng thái tạo đúng một thông báo cho tài khoản người gửi (mẫu cố định, kèm số phản ánh, không nêu mô tả hay người phụ trách) cùng transaction với đổi trạng thái và audit; lỗi ở bất kỳ phần nào hoàn tác tất cả. Tài khoản người gửi INACTIVE vẫn ghi thông báo. Danh sách ADMIN của thông báo che id người nhận ở loại tin này. | PBI-018, D48, D47 |
 
 ## 4. Giao diện và dữ liệu
 
@@ -173,7 +176,8 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-PAY-* | PBI-015; NFR-003, 007 | S09–S10 |
 | FR-REP-* | PBI-021–023; NFR-001, 004, 009 | S11–S12 |
 | FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 | V2-30 |
-| FR-FBK-* | PBI-017; NFR-001, 003, 009 | V2-32 |
+| FR-FBK-001 đến 005 | PBI-017; NFR-001, 003, 009 | V2-32 |
+| FR-FBK-006 đến 008 | PBI-018; US-033; NFR-001, 003 | V2-33 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 

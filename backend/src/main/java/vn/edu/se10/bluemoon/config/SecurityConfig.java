@@ -49,7 +49,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/resident/feedback", "/api/v1/resident/feedback/*/images/*").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/resident/feedback").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/feedback", "/api/v1/feedback/*/images/*").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.POST, "/api/v1/feedback/purge").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/feedback/purge", "/api/v1/feedback/*/start", "/api/v1/feedback/*/complete").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/payment-requests").hasAnyRole("ACCOUNTANT", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/payment-requests/*/confirm", "/api/v1/payment-requests/*/reject").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/resident/payment-requests/current").hasRole("RESIDENT")
