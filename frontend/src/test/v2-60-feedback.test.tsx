@@ -538,13 +538,13 @@ describe('Evidence images', () => {
     expect(within(viewer).getByText('Ảnh 2/3')).toBeInTheDocument();
     fireEvent.click(within(viewer).getByRole('button', { name: /Xoay ảnh/ }));
     expect(within(viewer).getByAltText('Ảnh phản ánh 2')).toHaveClass('sideways');
-    fireEvent.keyDown(viewer, { key: 'ArrowRight' });
-    expect(within(viewer).getByText('Ảnh 3/3')).toBeInTheDocument();
-    expect(within(viewer).getByAltText('Ảnh phản ánh 3')).not.toHaveClass('sideways');
-    // Tới cuối dãy: nút Sau bị vô hiệu, tiêu điểm phải ở lại trong hộp thoại (nút Xoay ảnh).
+    // Ở ảnh 2/3: tiêu điểm đang ở nút Sau (bật); bấm sang ảnh cuối làm nút này bị vô hiệu → tiêu điểm phải ở lại trong hộp thoại.
     within(viewer).getByRole('button', { name: 'Sau' }).focus();
+    fireEvent.click(within(viewer).getByRole('button', { name: 'Sau' }));
+    expect(within(viewer).getByText('Ảnh 3/3')).toBeInTheDocument();
     expect(within(viewer).getByRole('button', { name: 'Sau' })).toBeDisabled();
     await waitFor(() => expect(within(viewer).getByRole('button', { name: /Xoay ảnh/ })).toHaveFocus());
+    expect(within(viewer).getByAltText('Ảnh phản ánh 3')).not.toHaveClass('sideways');
     fireEvent.click(within(viewer).getByRole('button', { name: /Đóng ảnh/ }));
     expect(screen.queryByRole('dialog', { hidden: true, name: /Ảnh/ })).not.toBeInTheDocument();
     unmount();
@@ -564,6 +564,19 @@ describe('Evidence images', () => {
     await screen.findByText('Đã xóa 3 ảnh và dọn 0 mô tả.');
     await waitFor(() => expect(screen.queryAllByAltText(/Ảnh phản ánh/)).toHaveLength(0));
     expect(revoked.length).toBe(3);
+  });
+
+  it('keeps focus on the pager when paging after a row was selected (no focus steal)', async () => {
+    const spy = vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([dto({ id: 1 })], { totalPages: 2, totalElements: 21 }));
+    renderAdmin();
+    fireEvent.click(await screen.findByRole('button', { name: /#1\b/ }));
+    const next = screen.getByRole('button', { name: 'Trang sau' });
+    next.focus();
+    spy.mockResolvedValue(page([dto({ id: 3 })], { page: 1, totalPages: 2, totalElements: 21 }));
+    fireEvent.click(next);
+    await screen.findByRole('button', { name: /#3\b/ });
+    expect(document.activeElement?.classList.contains('fb-row')).toBe(false);
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('moves keyboard focus to Back on opening a detail and back to the same row on return', async () => {
