@@ -454,3 +454,11 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Lỗi đã bắt và sửa: body sai Content-Type trả 500 (prepass Codex tìm ra), nay 400 `VALIDATION`. Tám ca test yếu hơn hợp đồng đã siết sau lượt QA 1.
 - `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản (đã đo), xanh trong `qa-full.sh`; không do V20.
 - Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (deadlock complete với purge, V20 không nguyên tử, đổi 500→400 ở mọi endpoint cho Content-Type sai, restore thật, UI).
+
+### V2-23 — UI QR mô phỏng, ví, biên lai, màn kế toán xác nhận (frontend) — 12/12/2026 (đã tick theo PR #91)
+
+- Phạm vi: PR #91 (merge commit `94de3f1`), chỉ frontend; màn thanh toán QR, ví mô phỏng, hàng đợi yêu cầu (kế toán xác nhận/từ chối, ADMIN chỉ xem), trang in biên lai; thêm thư viện `qrcode`.
+- Lệnh và kết quả theo PR (coordinator chưa chạy lại): `npm test` 53 file, 368 test; `npm run build` đạt; chạy với backend thật: tạo yêu cầu → xác nhận → 1 phiếu thu `QR_SIM` → biên lai; Chrome headless 360px và máy tính; review Opus: đạt kèm lưu ý. CI PR: `build`, `verify` pass.
+- Chưa kiểm: quét QR bằng điện thoại thật; hộp thoại in và lưu PDF của trình duyệt (mới PDF headless); kích thước bundle; hai tài khoản trong cùng tab; không có lượt verifier độc lập; kiểm 403 của server cho các màn mới.
+- Điểm còn mở: `sessionStorage` giữ lệnh chờ đối soát kèm nguyên văn lý do từ chối; số tiền hộp "Tạo yêu cầu" có thể lệch số server; thanh điều hướng dưới trên điện thoại ẩn ở màn QR, ví, biên lai; phụ thuộc `qrcode` chờ chốt.
+

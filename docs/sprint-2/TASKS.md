@@ -33,7 +33,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-20 | M | Quân | 3.1.1.2, PBI-014: yêu cầu thanh toán và QR mô phỏng | Q2-06; S09 ☑ | Tổng nợ 456.789đ cho QR đúng số, mã hộ, STK giả, nhãn mô phỏng; chọn được một hóa đơn; số tiền server tính; hộ có số dư thừa 409; một yêu cầu `PENDING` mỗi hộ; hết hạn 24 giờ; chỉ hộ mình |
 | ☑ | V2-21 | L | Quân; Tuấn test | 3.1.1.2: kế toán xác nhận hoặc từ chối, gạch nợ | V2-20; Q2-05, 06 | Mỗi hóa đơn một phiếu thu trong một transaction; RESIDENT xác nhận 403; gửi lặp, đồng thời không trừ nợ hai lần; nợ đã đổi thì `STALE`; test deadlock khi thu tiền mặt xen giữa; báo cáo tiền mặt không gồm `QR_SIM`, báo cáo thu theo kỳ có; AC chung |
 | ☑ | V2-22 | S | Sơn (API); Kiệt (trang in) | 3.1.1.2: biên lai in được | V2-21; Q2-07 | Trang in đúng hộ, số tiền, ngày, mã; lưu PDF bằng trình duyệt, tiếng Việt đúng; chéo hộ bị từ chối; `VOIDED` bị từ chối; nhãn không phải hóa đơn thuế |
-| ☐ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai, màn kế toán xác nhận hoặc từ chối yêu cầu QR (V2-21) | V2-21, V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; kế toán xem yêu cầu `PENDING`, xác nhận hoặc từ chối, ADMIN chỉ xem, nợ đã đổi (`STALE`) báo rõ; thử lỗi; PR frontend riêng |
+| ☑ | V2-23 | M | Kiệt | 3.1.1.3: UI QR, màn ví mô phỏng, biên lai, màn kế toán xác nhận hoặc từ chối yêu cầu QR (V2-21) | V2-21, V2-22; Q2-08; Sơn yêu cầu UI | Ghép backend thật; số tiền, mã hộ đúng; thanh toán tối đa ba lần chạm; màn ví tĩnh; trạng thái chờ xác nhận rõ ràng; kế toán xem yêu cầu `PENDING`, xác nhận hoặc từ chối, ADMIN chỉ xem, nợ đã đổi (`STALE`) báo rõ; thử lỗi; PR frontend riêng |
 
 ## C. Thông báo, phản ánh, tiện ích (WBS 3.2)
 
@@ -73,7 +73,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-20 — QR động
 - [x] V2-21 — Đối soát mô phỏng
 - [x] V2-22 — Biên lai PDF
-- [ ] V2-23 — UI QR và biên lai
+- [x] V2-23 — UI QR và biên lai
 - [x] V2-30 — Thông báo khẩn
 - [x] V2-31 — Nhắc nợ
 - [x] V2-32 — Phản ánh kèm ảnh
@@ -268,4 +268,18 @@ Người nhận đầu ra: Sơn; UI thuộc V2-60; chưa báo Kiệt (cần báo
 Xác nhận quyết định: D48; Sơn duyệt hợp đồng (G1) ngày 12/12/2026 sau 3 vòng hỏi đáp (C-1 đến C-10, số migration V20, người nhận); C-11 đến C-14 theo mặc định, duyệt cùng hợp đồng; Kiệt chưa xác nhận
 Chưa kiểm, lỗi còn lại: restore thật (V2-R3); UI và điện thoại thật (V2-60); deadlock `complete` đồng thời với purge chỉ có qa10b (10 vòng, cả hai 200) và suy luận khi đọc mã, nếu optimizer quét toàn bảng ở REPEATABLE READ thì một bên có thể 500 và rollback sạch; V20 gồm ba câu DDL không nguyên tử (hỏng giữa chừng phải `flyway repair`); `GlobalExceptionHandler` giờ trả 400 thay vì 500 cho `HttpMediaTypeNotSupportedException` ở mọi endpoint (chỉ route start/complete có `code=VALIDATION`, chỉ có test đích danh ở route feedback); mã `code` chọn theo URI thô nên `/feedback/1/%73tart` sai body nhận 400 không `code`; `strip()` không cắt NBSP; thứ tự lỗi 404 trước 409 không có test riêng; qa11 chỉ kiểm khóa audit STARTED ở qa03; dòng nhắc nợ trong danh sách ADMIN không assert ở qa14 (hồi quy `NotificationIT` xanh); body thông báo có số phản ánh nên ADMIN nối được sang mã hộ qua `GET /feedback` (C-2 chấp nhận); kiểm quyền chỉ ở SecurityConfig, service không tự kiểm role (giống purge); không có `verify.log` của worker vì Claude viết code (nguồn thứ hai là verifier); chưa báo Kiệt
 Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
+```
+
+```text
+Task: V2-23 (WBS 3.1.1.3, PBI-014) — UI QR mô phỏng, ví mô phỏng, biên lai in được, màn kế toán xác nhận hoặc từ chối (frontend)
+Commit/PR: PR #91 (nhánh feat/v2-23-payment-ledger-ui, đầu nhánh 34b41a9, merge commit 94de3f1, merge 12/12/2026 03:52Z); chỉ frontend, không đổi backend, schema, migration; thêm thư viện `qrcode`
+Nguồn bằng chứng: phần mô tả PR #91 do người viết UI báo (Sơn chốt tick theo đó 12/12/2026); lúc tick, coordinator chỉ đối chiếu danh sách file, trạng thái merge và CI, chưa chạy lại test hay mở app. Lời báo trong mô tả PR chưa phải lượt chạy độc lập
+Lệnh và kết quả (theo PR #91): `npm ci`, `npm test`: 53 file, 368 test đạt (4 file mới `v2-23-*`, 25 test); `npm run build` đạt (`tsc -b` + vite). `./mvnw package` trên `main` của PR: 534 unit đạt. CI của PR: `build` và `verify` pass, `deploy` skipping
+Chạy với backend thật (theo PR, MySQL 8.4 dùng một lần): cư dân tạo yêu cầu → ADMIN thấy trong danh sách → kế toán xác nhận → 1 phiếu thu `QR_SIM` → cư dân xem biên lai; sau xác nhận `GET /current` trả 404. Chrome headless: cư dân 360px và máy tính, kế toán, ADMIN (không có nút xác nhận/từ chối), biên lai A4 (PDF headless có tiếng Việt đúng), không tràn ngang; tạo rồi hủy yêu cầu ở màn cư dân đạt
+AC: ghép backend thật đạt; số tiền và mã hộ đúng ở màn QR (số lấy từ server); nút "Thanh toán" ở hóa đơn cư dân tới QR sau 2 lần chạm; màn ví tĩnh; trạng thái chờ xác nhận hiện rõ; kế toán xem yêu cầu `PENDING`, xác nhận hoặc từ chối; ADMIN chỉ xem; nhãn `STALE` có test (nhãn khóa giữ qua tải lại tự động); biên lai in được không menu (`@media print` giới hạn theo trang biên lai)
+QA: không có checklist QA riêng và không có lượt bluemoon-verifier cho UI này (theo PR). Review rủi ro Opus 5.5 trong PR: ĐẠT KÈM LƯU Ý, không lỗi chặn; ba điểm sửa ở commit 34b41a9 (nhãn STALE, CSS in, tiêu đề lịch sử phiếu thu)
+Người nhận đầu ra: Sơn (V2-60 UI còn lại); Kiệt phụ trách task
+Xác nhận quyết định: Sơn chốt tick theo bằng chứng PR #91 ngày 12/12/2026
+Chưa kiểm, lỗi còn lại: quét QR bằng điện thoại thật; in và lưu PDF bằng hộp thoại in của trình duyệt (mới kiểm PDF headless); AC "thanh toán tối đa ba lần chạm" và "thử lỗi" chỉ có bằng chứng gián tiếp (2 lần chạm tới QR, tạo rồi hủy); kích thước bundle sau khi thêm `qrcode` (cảnh báo chunk >500 kB tăng thêm); hai tài khoản đổi qua lại trong cùng tab; quyền chỉ do backend giữ, UI chỉ ẩn nút (chưa kiểm 403 của server cho các màn này ở lượt này). Ba điểm còn mở chưa sửa: (1) lệnh chờ đối soát lưu trong `sessionStorage` kèm nguyên văn lý do từ chối, cần chốt có chấp nhận; (2) số tiền trong hộp "Tạo yêu cầu" lấy từ tóm tắt hóa đơn, có thể lệch số server tạo khi hộ có hóa đơn `ISSUED` trong kỳ chưa `ISSUED` (màn QR luôn hiện số server); (3) thanh điều hướng dưới trên điện thoại bị ẩn ở màn QR, ví, biên lai. Cần chốt có chấp nhận phụ thuộc `qrcode`
+Kết luận: tick theo bằng chứng của PR #91, kèm các điểm trên
 ```
