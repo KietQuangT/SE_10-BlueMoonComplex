@@ -108,7 +108,7 @@ class DebtReminderIT {
             migration.migrate();
             try (Connection connection = dataSource.getConnection()) {
                 connection.setCatalog(schema);
-                assertEquals("20", new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
+                assertEquals("21", new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.SingleConnectionDataSource(connection, true))
                         .queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
             }
             startApplicationWithSchema(schema);
