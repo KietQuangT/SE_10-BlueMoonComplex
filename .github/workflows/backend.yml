@@ -6,7 +6,52 @@ on:
 permissions:
   contents: read
 jobs:
-  verify:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run_backend: ${{ steps.filter.outputs.run_backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          zero_sha="0000000000000000000000000000000000000000"
+          run_backend="true"
+          base=""
+          diff_spec=""
+
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
+            base="$PR_BASE_SHA"
+            diff_spec="${base}...HEAD"
+          elif [[ "$EVENT_NAME" == "push" && -n "$PUSH_BEFORE_SHA" && "$PUSH_BEFORE_SHA" != "$zero_sha" ]]; then
+            base="$PUSH_BEFORE_SHA"
+            diff_spec="${base}..HEAD"
+          fi
+
+          if [[ -n "$base" ]] && git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            if git diff --quiet "$diff_spec" -- backend/ scripts/ .github/workflows/backend.yml; then
+              run_backend="false"
+            else
+              status=$?
+              if [[ "$status" -ne 1 ]]; then
+                run_backend="true"
+              fi
+            fi
+          fi
+
+          echo "run_backend=${run_backend}" >> "$GITHUB_OUTPUT"
+          echo "Detected run_backend=${run_backend} (event=${EVENT_NAME}, diff_spec=${diff_spec:-fallback})"
+
+  backend-tests:
+    needs: changes
+    if: ${{ needs.changes.outputs.run_backend == 'true' }}
     runs-on: ubuntu-latest
     services:
       mysql:
@@ -37,3 +82,30 @@ jobs:
           DB_USER: bluemoon
           DB_PASSWORD: ci_fixture_password
         run: ./mvnw -B -ntp -Pintegration verify
+
+  verify:
+    needs: [changes, backend-tests]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tổng hợp kết quả Backend CI
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_BACKEND: ${{ needs.changes.outputs.run_backend }}
+          BACKEND_RESULT: ${{ needs.backend-tests.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHANGES_RESULT" != "success" ]]; then
+            echo "Job changes did not succeed (result=${CHANGES_RESULT})."
+            exit 1
+          fi
+          if [[ "$RUN_BACKEND" == "true" ]]; then
+            if [[ "$BACKEND_RESULT" != "success" ]]; then
+              echo "Backend tests did not succeed (result=${BACKEND_RESULT})."
+              exit 1
+            fi
+            echo "Backend tests passed."
+          else
+            echo "Skipped Maven/MySQL: no changes in backend/, scripts/, or .github/workflows/backend.yml."
+          fi
