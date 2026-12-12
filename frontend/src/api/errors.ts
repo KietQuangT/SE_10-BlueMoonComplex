@@ -30,6 +30,7 @@ const BY_CODE: Record<string, string> = {
   FEE_TYPE_NOT_FOUND: 'Không tìm thấy loại phí.',
   HOUSEHOLD_CONFLICT: 'Mã hộ hoặc mã căn hộ đã tồn tại. Kiểm tra lại rồi thử lần nữa.',
   HOUSEHOLD_NOT_FOUND: 'Không tìm thấy hộ này.',
+  HOUSEHOLD_INACTIVE: 'Hộ đã ngừng hoạt động nên không thể thực hiện thao tác này.',
   HOUSEHOLD_INVALID: 'Hộ không tồn tại hoặc không còn hoạt động.',
   RESIDENT_NOT_FOUND: 'Không tìm thấy nhân khẩu này.',
   RESIDENT_ALREADY_MOVED_OUT: 'Nhân khẩu này đã chuyển đi trước đó.',
@@ -46,6 +47,10 @@ const BY_CODE: Record<string, string> = {
   RESIDENT_NOT_ABSENT: 'Nhân khẩu không còn tạm vắng. Tải lại chi tiết hộ để kiểm tra.',
   EMPTY_UPDATE: 'Chưa có thay đổi nào để lưu.',
   ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản này.',
+  ACCOUNT_NOT_ELIGIBLE:
+    'Tài khoản người nhận không còn hoạt động hoặc không thuộc vai trò cư dân.',
+  NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo này. Hãy tải lại danh sách.',
+  NOTIFICATION_ALREADY_REVOKED: 'Thông báo đã được thu hồi trước đó.',
   ACCOUNT_DISABLE_CONFLICT:
     'Không thể vô hiệu hóa: đây là chính bạn, là Ban quản trị cuối cùng, hoặc tài khoản đã bị vô hiệu.',
   ACCOUNT_ALREADY_ACTIVE: 'Tài khoản này đang hoạt động.',

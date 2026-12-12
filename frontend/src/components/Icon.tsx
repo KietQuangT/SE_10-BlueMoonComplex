@@ -39,7 +39,9 @@ export type IconName =
   | 'list'
   | 'qr'
   | 'print'
-  | 'refresh';
+  | 'refresh'
+  | 'bell'
+  | 'send';
 
 interface IconProps {
   name: IconName;
@@ -357,6 +359,21 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
         <svg {...common}>
           {title ? <title>{title}</title> : null}
           <path d="M20 7v5h-5M4 17v-5h5M4.8 8a8 8 0 0 1 13-2L20 12M4 12l2.2 6a8 8 0 0 0 13-2" />
+        </svg>
+      );
+    case 'bell':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path d="M10 21h4" />
+        </svg>
+      );
+    case 'send':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M22 2 9 15m13-13-7 20-6-7-7-6Z" />
         </svg>
       );
   }

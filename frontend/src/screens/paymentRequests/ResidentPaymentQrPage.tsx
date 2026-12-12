@@ -1,26 +1,41 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiHttpError } from '../../api/client';
 import { messageForError } from '../../api/errors';
 import {
   buildCancelPaymentRequestCommand,
+  buildCreatePaymentRequestCommand,
   fetchCurrentPaymentRequest,
   isLocallyExpired,
   markResidentHadRequest,
   type ResidentPaymentRequest,
 } from '../../api/paymentRequests';
+import {
+  fetchResidentBillingSummary,
+  type ResidentBillingSummary,
+} from '../../api/residentBilling';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { formatInstantVn, formatPeriod, formatVnd } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
+import { CreatePaymentRequestDialog } from './CreatePaymentRequestDialog';
 import { QrCodeSvg } from './QrCodeSvg';
 import { useResidentPaymentCommand } from './useResidentPaymentCommand';
 import './paymentLedger.css';
 
+interface PaymentQrOriginState {
+  from?: string;
+  entry?: string;
+}
+
 export function ResidentPaymentQrPage(): React.ReactElement {
   const navigate = useNavigate();
+  const location = useLocation();
+  const originState = (location.state as PaymentQrOriginState | null) ?? null;
+  const isReminderEntry = originState?.entry === 'debt-reminder';
+  const fromNotifications = originState?.from === '/resident/notifications';
   const { user, handleCallFailure } = useAppState();
   const userKey = `${user?.username ?? ''}:${user?.householdId ?? ''}`;
   const userKeyRef = useRef(userKey);
@@ -33,24 +48,84 @@ export function ResidentPaymentQrPage(): React.ReactElement {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ResidentBillingSummary | null>(null);
+  const [summaryLoading, setSummaryLoading] = useState<boolean>(isReminderEntry);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
   const [authError, setAuthError] = useState(false);
   const [forbiddenError, setForbiddenError] = useState<string | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [cancelledNotice, setCancelledNotice] = useState<{ requestId: number; amount: string } | null>(null);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<number>(() => Date.now());
 
   const isMountedRef = useRef(true);
   const genRef = useRef(0);
+  const summaryGenRef = useRef(0);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
       genRef.current += 1;
+      summaryGenRef.current += 1;
     };
   }, []);
+
+  const loadSummaryForReminder = useCallback(async () => {
+    if (!isReminderEntry) return;
+    const gen = ++summaryGenRef.current;
+    const keyAtStart = userKeyRef.current;
+    setSummaryLoading(true);
+    setSummaryError(null);
+    try {
+      const res = await fetchResidentBillingSummary();
+      if (
+        !isMountedRef.current ||
+        userKeyRef.current !== keyAtStart ||
+        summaryGenRef.current !== gen
+      ) {
+        return;
+      }
+      setSummary(res);
+      setSummaryError(null);
+    } catch (err) {
+      if (
+        !isMountedRef.current ||
+        userKeyRef.current !== keyAtStart ||
+        summaryGenRef.current !== gen
+      ) {
+        return;
+      }
+      setSummary(null);
+      if (err instanceof ApiHttpError) {
+        if (err.problem.status === 401) {
+          setAuthError(true);
+          handleCallFailure(err);
+          return;
+        }
+        if (err.problem.status === 403) {
+          if (err.problem.code === 'PASSWORD_CHANGE_REQUIRED') {
+            navigate('/profile?tab=password');
+            return;
+          }
+          setForbiddenError(messageForError(err));
+          return;
+        }
+      }
+      setSummaryError(messageForError(err));
+    } finally {
+      if (
+        isMountedRef.current &&
+        userKeyRef.current === keyAtStart &&
+        summaryGenRef.current === gen
+      ) {
+        setSummaryLoading(false);
+      }
+    }
+  }, [handleCallFailure, isReminderEntry, navigate]);
 
   const loadCurrent = useCallback(
     async (announce = false) => {
@@ -124,9 +199,76 @@ export function ResidentPaymentQrPage(): React.ReactElement {
     [handleCallFailure, navigate, user?.householdId, user?.username],
   );
 
+  const refreshAll = useCallback(
+    (announce: boolean) => {
+      void loadCurrent(announce);
+      if (isReminderEntry) {
+        void loadSummaryForReminder();
+      }
+    },
+    [isReminderEntry, loadCurrent, loadSummaryForReminder],
+  );
+
   useEffect(() => {
-    void loadCurrent(false);
-  }, [loadCurrent]);
+    refreshAll(false);
+  }, [refreshAll]);
+
+  const handleCreateAllDebtFromReminder = async () => {
+    if (!isReminderEntry || !summary || cmdBusy || pendingCommand || storageError) return;
+    const keyAtStart = userKeyRef.current;
+    setCreateError(null);
+    setActionError(null);
+    setActionMessage(null);
+    const command = buildCreatePaymentRequestCommand({
+      invoiceId: null,
+      label: 'Tạo yêu cầu thanh toán tổng nợ',
+    });
+    const result = await execute(command, true);
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart) return;
+
+    if (result.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      setCreateDialogOpen(false);
+      navigate('/profile?tab=password');
+      return;
+    }
+
+    if (result.ok) {
+      genRef.current += 1;
+      setCreateDialogOpen(false);
+      setCancelledNotice(null);
+      if (result.reconciledCurrent) {
+        setRequest(result.reconciledCurrent);
+        setMissing(false);
+        setCheckedAt(Date.now());
+        setActionMessage('Đã tạo yêu cầu thanh toán QR cho toàn bộ công nợ hiện tại.');
+      } else {
+        setRequest(null);
+        setMissing(true);
+        setActionMessage(
+          'Yêu cầu thanh toán không còn hiệu lực trên máy chủ. Đã kiểm tra lại công nợ hiện tại.',
+        );
+      }
+      void loadSummaryForReminder();
+      return;
+    }
+
+    if (result.error) {
+      if (
+        result.errorCode === 'NOTHING_TO_PAY' ||
+        result.errorCode === 'HOUSEHOLD_HAS_CREDIT' ||
+        result.errorCode === 'IDEMPOTENCY_CONFLICT'
+      ) {
+        setCreateDialogOpen(false);
+        setActionError(result.error);
+        refreshAll(false);
+      } else if (result.unknownOutcome || !result.errorCode) {
+        setCreateDialogOpen(false);
+        setActionError(result.error);
+      } else {
+        setCreateError(result.error);
+      }
+    }
+  };
 
   const handleConfirmCancel = async () => {
     if (!request || cmdBusy || pendingCommand || storageError) return;
@@ -164,6 +306,7 @@ export function ResidentPaymentQrPage(): React.ReactElement {
         setMissing(true);
         setActionMessage(`Đã hủy yêu cầu #${request.requestId}.`);
       }
+      if (isReminderEntry) void loadSummaryForReminder();
       return;
     }
 
@@ -213,6 +356,7 @@ export function ResidentPaymentQrPage(): React.ReactElement {
             : 'Đã đối soát: hiện không còn yêu cầu đang chờ.',
         );
       }
+      if (isReminderEntry) void loadSummaryForReminder();
       return;
     }
 
@@ -227,7 +371,12 @@ export function ResidentPaymentQrPage(): React.ReactElement {
     }
   };
 
-  const backLink = (
+  const backLink = fromNotifications ? (
+    <Link to="/resident/notifications" className="v223-back-link">
+      <Icon name="arrow-left" size={16} />
+      Quay lại thông báo
+    </Link>
+  ) : (
     <Link to="/resident/invoices" className="v223-back-link">
       <Icon name="arrow-left" size={16} />
       Quay lại hóa đơn và lịch sử
@@ -260,6 +409,66 @@ export function ResidentPaymentQrPage(): React.ReactElement {
 
   const locallyExpired = request ? isLocallyExpired(request.expiresAt, checkedAt) : false;
   const blocked = cmdBusy || Boolean(pendingCommand) || Boolean(storageError);
+  const summaryOutstanding = summary ? BigInt(summary.totalOutstanding || '0') : 0n;
+  const summaryCredit = summary ? BigInt(summary.creditBalance || '0') : 0n;
+  const canCreateAllDebtFromSummary =
+    isReminderEntry && Boolean(summary) && summaryOutstanding > 0n && summaryCredit === 0n;
+  const existingCoversTotalDebt =
+    Boolean(request) &&
+    Boolean(summary) &&
+    BigInt(request!.amount || '0') === summaryOutstanding &&
+    request!.items.length === summary!.outstandingInvoiceCount;
+
+  const renderReminderReplacementPanel = (headingText: string, buttonLabel: string) => {
+    if (!isReminderEntry || !summary) return null;
+    return (
+      <section
+        className="surface-box v260-qr-entry-card"
+        aria-label="Đối chiếu công nợ hiện tại"
+      >
+        <h2>{headingText}</h2>
+        <p className="v223-muted" style={{ margin: '6px 0 12px' }}>
+          Công nợ hiện tại trên máy chủ: <strong>{formatVnd(summary.totalOutstanding)}</strong> (
+          {summary.outstandingInvoiceCount} hóa đơn). Số tiền trên thông báo nhắc nợ chỉ là thông tin tại thời điểm gửi.
+        </p>
+        {summaryCredit > 0n ? (
+          <div className="v223-notice v223-notice-warn" role="note">
+            <Icon name="alert" size={17} />
+            <div>
+              <strong>Hộ đang có số dư nộp thừa</strong>
+              <p>
+                Số dư hiện tại: {formatVnd(summary.creditBalance)}. Vui lòng liên hệ kế toán để bù trừ số dư; không thể tạo yêu cầu thanh toán QR mới.
+              </p>
+            </div>
+          </div>
+        ) : summaryOutstanding === 0n ? (
+          <div className="v223-notice" role="note">
+            <Icon name="info" size={17} />
+            <div>
+              <strong>Không còn công nợ</strong>
+              <p>Hộ của bạn hiện không còn khoản nợ cần thanh toán.</p>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={blocked}
+            onClick={() => {
+              setCreateError(null);
+              setCreateDialogOpen(true);
+            }}
+          >
+            <Icon name="qr" size={17} />
+            {buttonLabel}
+          </button>
+        )}
+      </section>
+    );
+  };
+
+  const isLoadingPage = loading || (isReminderEntry && summaryLoading);
+  const pageError = error ?? (isReminderEntry ? summaryError : null);
 
   return (
     <div className="v223-page v223-qr-screen">
@@ -311,95 +520,175 @@ export function ResidentPaymentQrPage(): React.ReactElement {
         </section>
       ) : null}
 
-      {loading ? (
+      {isLoadingPage ? (
         <section className="surface-box surface-box-pad" aria-busy="true">
           <SkeletonRows rows={4} />
         </section>
-      ) : error ? (
-        <ErrorRetryPanel message={error} onRetry={() => void loadCurrent(false)} />
+      ) : pageError ? (
+        <ErrorRetryPanel message={pageError} onRetry={() => refreshAll(false)} />
       ) : missing || !request ? (
-        <section className="surface-box v223-state-card">
-          <Icon name="receipt" size={34} />
-          <h2>Không còn yêu cầu đang chờ.</h2>
-          <p>
-            Yêu cầu có thể đã được xử lý, bị hủy hoặc hết hạn. Hãy kiểm tra hóa đơn và lịch sử phiếu thu để biết kết quả thanh toán.
-          </p>
-          {cancelledNotice ? (
-            <p className="v223-muted">
-              Yêu cầu #{cancelledNotice.requestId} ({formatVnd(cancelledNotice.amount)}) đã được hủy theo thao tác của bạn.
+        isReminderEntry && summary ? (
+          <>
+            <section className="resident-balance" aria-label="Công nợ hiện tại của hộ">
+              <div className="v223-balance-grid">
+                <div>
+                  <span className="field-hint">Công nợ hiện tại</span>
+                  <strong className="resident-money tabular">
+                    {formatVnd(summary.totalOutstanding)}
+                  </strong>
+                  <p>{summary.outstandingInvoiceCount} hóa đơn còn nợ</p>
+                  <dl className="v223-facts" style={{ marginTop: '14px' }}>
+                    <div>
+                      <dt>Số dư nộp thừa</dt>
+                      <dd>{formatVnd(summary.creditBalance)}</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="v223-balance-cta">
+                  {summaryCredit > 0n ? (
+                    <div className="v223-notice v223-notice-warn" role="note">
+                      <Icon name="alert" size={17} />
+                      <div>
+                        <strong>Hộ đang có số dư nộp thừa</strong>
+                        <p>
+                          Vui lòng liên hệ kế toán để bù trừ số dư. Không thể tạo yêu cầu thanh toán QR.
+                        </p>
+                      </div>
+                    </div>
+                  ) : summaryOutstanding === 0n ? (
+                    <div className="v223-notice" role="note">
+                      <Icon name="info" size={17} />
+                      <div>
+                        <strong>Không còn công nợ</strong>
+                        <p>Hộ của bạn hiện không còn khoản nợ cần thanh toán.</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        disabled={blocked}
+                        onClick={() => {
+                          setCreateError(null);
+                          setCreateDialogOpen(true);
+                        }}
+                      >
+                        <Icon name="qr" size={17} />
+                        Thanh toán tổng nợ
+                      </button>
+                      <small className="v223-muted">QR mô phỏng · Không chuyển tiền thật</small>
+                    </>
+                  )}
+                  <Link to="/resident/invoices" className="btn btn-secondary">
+                    Xem hóa đơn và lịch sử
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            <div className="v223-notice" role="note" style={{ marginBottom: '18px' }}>
+              <Icon name="info" size={17} />
+              <div>
+                <strong>Công nợ đã được kiểm tra lại</strong>
+                <p>
+                  Số tiền trên thông báo nhắc nợ có thể khác công nợ hiện tại. Yêu cầu chỉ được tạo khi bạn xác nhận; không có tiền thật được chuyển.
+                </p>
+              </div>
+            </div>
+          </>
+        ) : (
+          <section className="surface-box v223-state-card">
+            <Icon name="receipt" size={34} />
+            <h2>Không còn yêu cầu đang chờ.</h2>
+            <p>
+              Yêu cầu có thể đã được xử lý, bị hủy hoặc hết hạn. Hãy kiểm tra hóa đơn và lịch sử phiếu thu để biết kết quả thanh toán.
             </p>
-          ) : null}
-          <div className="v223-state-actions">
-            <Link to="/resident/invoices" className="btn btn-primary">
-              Xem hóa đơn và lịch sử
-            </Link>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void loadCurrent(true)}
-            >
-              <Icon name="refresh" size={16} />
-              Kiểm tra yêu cầu
-            </button>
-          </div>
-        </section>
+            {cancelledNotice ? (
+              <p className="v223-muted">
+                Yêu cầu #{cancelledNotice.requestId} ({formatVnd(cancelledNotice.amount)}) đã được hủy theo thao tác của bạn.
+              </p>
+            ) : null}
+            <div className="v223-state-actions">
+              <Link to="/resident/invoices" className="btn btn-primary">
+                Xem hóa đơn và lịch sử
+              </Link>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => refreshAll(true)}
+              >
+                <Icon name="refresh" size={16} />
+                Kiểm tra yêu cầu
+              </button>
+            </div>
+          </section>
+        )
       ) : request.stale ? (
-        <section className="surface-box v223-state-card v223-state-card-warn">
-          <Icon name="alert" size={34} />
-          <h2>Số tiền phải đóng đã thay đổi</h2>
-          <p>
-            Công nợ hoặc số dư nộp thừa của hộ đã thay đổi nên mã QR cũ không còn sử dụng được. Kiểm tra lại bảng hóa đơn trước khi tạo yêu cầu mới.
-          </p>
-          <span className="v223-muted">Số tiền của yêu cầu cũ (#{request.requestId})</span>
-          <div className="v223-money">
-            <s>{formatVnd(request.amount)}</s>
-          </div>
-          <div className="v223-state-actions">
-            <Link to="/resident/invoices" className="btn btn-primary">
-              Kiểm tra hóa đơn
-            </Link>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void loadCurrent(true)}
-            >
-              <Icon name="refresh" size={16} />
-              Kiểm tra yêu cầu
-            </button>
-            <button
-              type="button"
-              className="btn v223-danger-link"
-              disabled={blocked}
-              onClick={() => setCancelDialogOpen(true)}
-            >
-              Hủy yêu cầu
-            </button>
-          </div>
-        </section>
+        <>
+          <section className="surface-box v223-state-card v223-state-card-warn">
+            <Icon name="alert" size={34} />
+            <h2>Số tiền phải đóng đã thay đổi</h2>
+            <p>
+              Công nợ hoặc số dư nộp thừa của hộ đã thay đổi nên mã QR cũ không còn sử dụng được. Kiểm tra lại bảng hóa đơn trước khi tạo yêu cầu mới.
+            </p>
+            <span className="v223-muted">Số tiền của yêu cầu cũ (#{request.requestId})</span>
+            <div className="v223-money">
+              <s>{formatVnd(request.amount)}</s>
+            </div>
+            <div className="v223-state-actions">
+              <Link to="/resident/invoices" className="btn btn-primary">
+                Kiểm tra hóa đơn
+              </Link>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => refreshAll(true)}
+              >
+                <Icon name="refresh" size={16} />
+                Kiểm tra yêu cầu
+              </button>
+              <button
+                type="button"
+                className="btn v223-danger-link"
+                disabled={blocked}
+                onClick={() => setCancelDialogOpen(true)}
+              >
+                Hủy yêu cầu
+              </button>
+            </div>
+          </section>
+          {renderReminderReplacementPanel('Tạo yêu cầu thanh toán mới', 'Tạo yêu cầu mới')}
+        </>
       ) : locallyExpired || !request.qrPayload ? (
-        <section className="surface-box v223-state-card v223-state-card-warn">
-          <Icon name="alert" size={34} />
-          <h2>{locallyExpired ? 'Yêu cầu có thể đã hết hạn' : 'Mã QR hiện chưa khả dụng'}</h2>
-          <p>
-            {locallyExpired
-              ? `Thời điểm hết hạn hiển thị là ${formatInstantVn(request.expiresAt)}. Hãy kiểm tra lại trạng thái trên máy chủ trước khi thực hiện tiếp.`
-              : 'Máy chủ không trả về dữ liệu mã QR cho yêu cầu này. Hãy kiểm tra lại yêu cầu.'}
-          </p>
-          <div className="v223-state-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => void loadCurrent(true)}
-            >
-              <Icon name="refresh" size={16} />
-              Kiểm tra yêu cầu
-            </button>
-            <Link to="/resident/invoices" className="btn btn-secondary">
-              Về hóa đơn và lịch sử
-            </Link>
-          </div>
-        </section>
+        <>
+          <section className="surface-box v223-state-card v223-state-card-warn">
+            <Icon name="alert" size={34} />
+            <h2>{locallyExpired ? 'Yêu cầu có thể đã hết hạn' : 'Mã QR hiện chưa khả dụng'}</h2>
+            <p>
+              {locallyExpired
+                ? `Thời điểm hết hạn hiển thị là ${formatInstantVn(request.expiresAt)}. Hãy kiểm tra lại trạng thái trên máy chủ trước khi thực hiện tiếp.`
+                : 'Máy chủ không trả về dữ liệu mã QR cho yêu cầu này. Hãy kiểm tra lại yêu cầu.'}
+            </p>
+            <div className="v223-state-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => refreshAll(true)}
+              >
+                <Icon name="refresh" size={16} />
+                Kiểm tra yêu cầu
+              </button>
+              <Link to="/resident/invoices" className="btn btn-secondary">
+                Về hóa đơn và lịch sử
+              </Link>
+            </div>
+          </section>
+          {renderReminderReplacementPanel('Tạo yêu cầu thanh toán mới', 'Tạo yêu cầu mới')}
+        </>
       ) : (
+        <>
         <section className="surface-box v223-payment-sheet" aria-label="Chi tiết yêu cầu thanh toán QR">
           <div className="v223-payment-banner">
             <div>
@@ -432,7 +721,7 @@ export function ResidentPaymentQrPage(): React.ReactElement {
                 <button
                   type="button"
                   className="btn btn-primary"
-                  onClick={() => void loadCurrent(true)}
+                  onClick={() => refreshAll(true)}
                 >
                   <Icon name="refresh" size={16} />
                   Kiểm tra yêu cầu
@@ -506,7 +795,31 @@ export function ResidentPaymentQrPage(): React.ReactElement {
             </div>
           </div>
         </section>
+        {isReminderEntry && summary && !existingCoversTotalDebt
+          ? renderReminderReplacementPanel(
+              'Yêu cầu hiện tại chưa bao gồm toàn bộ công nợ',
+              'Thanh toán toàn bộ công nợ',
+            )
+          : null}
+        </>
       )}
+
+      {canCreateAllDebtFromSummary && summary ? (
+        <CreatePaymentRequestDialog
+          open={createDialogOpen}
+          scope="ALL"
+          amount={summary.totalOutstanding}
+          invoiceCount={summary.outstandingInvoiceCount}
+          existingPending={request}
+          busy={cmdBusy}
+          error={createError}
+          onConfirm={() => void handleCreateAllDebtFromReminder()}
+          onCancel={() => {
+            setCreateDialogOpen(false);
+            setCreateError(null);
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={cancelDialogOpen && Boolean(request)}
