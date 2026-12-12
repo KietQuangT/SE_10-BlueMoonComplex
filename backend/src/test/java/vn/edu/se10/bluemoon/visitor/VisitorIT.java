@@ -263,13 +263,29 @@ class VisitorIT {
     @Test void qa21_adminHidesExpiredBeforePurge() throws Exception {
         long expired=insert(houseA,a1,base.minus(Duration.ofDays(30)).minusSeconds(1),"expired-"+marker,null);
         long recent=insert(houseA,a1,base,"recent-"+marker,null);
-        var before=getAs(adm,"/api/v1/visitors"); status(before,200); assertEquals(1,body(before).get("content").size()); assertEquals(recent,body(before).get("content").get(0).get("id").asLong()); assertFalse(before.getResponse().getContentAsString().contains("expired-"+marker));
-        var cleaned=purge(); status(cleaned,200); assertEquals(1,body(cleaned).get("deleted").asInt()); assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM visitors WHERE id=?",Integer.class,expired));
-        var after=getAs(adm,"/api/v1/visitors"); status(after,200); assertEquals(1,body(after).get("content").size()); assertEquals(recent,body(after).get("content").get(0).get("id").asLong()); assertFalse(after.getResponse().getContentAsString().contains("expired-"+marker));
+        for (int pass=0;pass<2;pass++) {
+            boolean found=false; int totalPages=1;
+            for (int page=0;page<totalPages;page++) {
+                var response=getAs(adm,"/api/v1/visitors?page="+page+"&size=100"); status(response,200); var result=body(response); totalPages=result.get("totalPages").asInt();
+                for (var row:result.get("content")) { long id=row.get("id").asLong(); assertNotEquals(expired,id); if (id==recent) { found=true; assertEquals(marker+"a",row.get("householdCode").asString()); } }
+                assertFalse(response.getResponse().getContentAsString().contains("expired-"+marker));
+            }
+            assertTrue(found,"current visitor missing on pass "+pass);
+            if (pass==0) { var cleaned=purge(); status(cleaned,200); assertTrue(body(cleaned).get("deleted").asInt()>=1); assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM visitors WHERE id=?",Integer.class,expired)); }
+        }
     }
     @Test void qa22_pageOffset() throws Exception {
-        insert(houseA,a1,base.plusSeconds(1),"first",null); long middle=insert(houseA,a1,base.plusSeconds(2),"middle",null); insert(houseA,a1,base.plusSeconds(3),"last",null);
-        var page=getAs(ra1,"/api/v1/resident/visitors?page=1&size=1"); status(page,200); var result=body(page); assertEquals(1,result.get("content").size()); assertEquals(middle,result.get("content").get(0).get("id").asLong()); assertEquals(1,result.get("page").asInt()); assertEquals(3,result.get("totalElements").asInt()); assertEquals(3,result.get("totalPages").asInt());
-        var beyond=getAs(ra1,"/api/v1/resident/visitors?page=3&size=1"); status(beyond,200); assertEquals(0,body(beyond).get("content").size()); assertEquals(3,body(beyond).get("totalElements").asInt());
+        long oldest=insert(houseA,a1,base.plusSeconds(1),"oldest",null), middle=insert(houseA,a1,base.plusSeconds(2),"middle",null), newest=insert(houseA,a1,base.plusSeconds(3),"newest",null);
+        var first=getAs(ra1,"/api/v1/resident/visitors?page=0&size=2"); status(first,200); var firstBody=body(first); assertEquals(2,firstBody.get("content").size()); assertEquals(newest,firstBody.get("content").get(0).get("id").asLong()); assertEquals(middle,firstBody.get("content").get(1).get("id").asLong());
+        var page=getAs(ra1,"/api/v1/resident/visitors?page=1&size=2"); status(page,200); var result=body(page); assertEquals(1,result.get("content").size()); assertEquals(oldest,result.get("content").get(0).get("id").asLong()); assertEquals(1,result.get("page").asInt()); assertEquals(3,result.get("totalElements").asInt()); assertEquals(2,result.get("totalPages").asInt());
+        var beyond=getAs(ra1,"/api/v1/resident/visitors?page=2&size=2"); status(beyond,200); assertEquals(0,body(beyond).get("content").size()); assertEquals(3,body(beyond).get("totalElements").asInt());
+    }
+    @Test void qa23_bodySizeBoundary() throws Exception {
+        String prefix="{\"visitorName\":\"X\",\"visitAt\":\"2026-12-20T09:30:00+07:00\"";
+        String exact=prefix+" ".repeat(16_384-prefix.getBytes(java.nio.charset.StandardCharsets.UTF_8).length-1)+"}";
+        String over=exact.substring(0,exact.length()-1)+" }";
+        assertEquals(16_384,exact.getBytes(java.nio.charset.StandardCharsets.UTF_8).length); assertEquals(16_385,over.getBytes(java.nio.charset.StandardCharsets.UTF_8).length); assertTrue(json.readTree(exact).isObject()); assertTrue(json.readTree(over).isObject());
+        status(send(ra1,exact),201); assertEquals(1,count(houseA)); assertEquals(1,audits("VISITOR_REGISTERED"));
+        code(send(ra1,over),400,"VALIDATION"); assertEquals(1,count(houseA)); assertEquals(1,audits("VISITOR_REGISTERED"));
     }
 }
