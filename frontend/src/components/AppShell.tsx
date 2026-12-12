@@ -68,6 +68,10 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           ],
         },
         {
+          heading: 'Cộng đồng',
+          items: [{ to: '/admin/feedback', label: 'Phản ánh', icon: 'message' }],
+        },
+        {
           heading: 'Báo cáo',
           items: [
             { to: '/reports', label: 'Báo cáo', icon: 'file-spreadsheet' },
@@ -119,6 +123,10 @@ function useNavGroups(role: RoleCode): NavGroup[] {
             { to: '/resident/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
           ],
         },
+        {
+          heading: 'Cộng đồng',
+          items: [{ to: '/resident/feedback', label: 'Phản ánh', icon: 'message' }],
+        },
       ];
     default:
       return [];
@@ -138,6 +146,7 @@ const REPORTS: Readonly<Record<string, string>> = {
   '/accountant/collection-rate': 'Báo cáo tỷ lệ thu',
   '/resident/payment-request': 'Thanh toán QR',
   '/resident/payment-wallet': 'Ví mô phỏng',
+  '/resident/feedback/new': 'Gửi phản ánh',
 };
 
 export function AppShell(): React.ReactElement {

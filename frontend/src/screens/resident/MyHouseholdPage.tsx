@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { useAppState } from '../../state/AppStateContext';
 import { formatAreaM2, formatBusinessDate } from '../../lib/format';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -26,6 +27,13 @@ export function MyHouseholdPage(): React.ReactElement {
       }
       contract={mode === 'api' ? 'api-live' : 'db-ready'}
       tierLabel="Mức A"
+      actions={
+        mode === 'api' ? (
+          <Link className="btn btn-secondary" to="/resident/feedback">
+            Phản ánh của tôi
+          </Link>
+        ) : undefined
+      }
     />
   );
 
