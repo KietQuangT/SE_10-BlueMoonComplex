@@ -470,3 +470,8 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản, xanh trong `qa-full.sh`; không do V21.
 - Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (restore và bản sao lưu còn tên khách và biển, UI, vai Bảo vệ, deadlock cùng user với Feedback, ký tự điều khiển trong tên, số migration V21 trùng V2-R6).
 
+## V2-41 — mượn dụng cụ dùng chung, 12/12/2026
+
+- Cây `backend/` `ceadc12fb1af`, nền `63f9445`. `qa-full.sh`: 534 unit, 453 integration, 0 lỗi, 8 bỏ qua; `-Pintegration verify -Dit.test=EquipmentIT` trên DB `qa-db.sh`: 22/22.
+- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-41 trong `docs/sprint-2/TASKS.md`. CI chưa chạy (chưa push).
+

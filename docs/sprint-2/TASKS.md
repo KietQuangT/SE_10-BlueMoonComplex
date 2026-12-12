@@ -44,7 +44,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☑ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
 | ☑ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
-| ☐ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
+| ☑ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
 ## D. Định danh, quỹ, UI, nghiệm thu (WBS 3.3)
 
@@ -79,7 +79,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-32 — Phản ánh kèm ảnh
 - [x] V2-33 — Tiến độ phản ánh
 - [x] V2-40 — Khách thăm (bỏ hoãn, D49)
-- [ ] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
+- [x] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
 - [ ] V2-51 — Quỹ bảo trì (bỏ hoãn, D49; đang bị chặn)
 - [ ] V2-60 — UI còn lại
@@ -301,3 +301,16 @@ Lệch ngoài mô tả hợp đồng (đã duyệt trong lúc làm): qa16 dùng 
 Chưa kiểm, lỗi còn lại: restore thật và bản sao lưu (tên và biển còn trong backup sau 30 ngày; V2-R3); UI và điện thoại thật (V2-60); vai Bảo vệ không có nên PBI-009 chỉ đạt một phần; tên khách chấp nhận ký tự điều khiển, RTL, ZWJ (Sơn chốt giữ, UI phải escape); deadlock có thể xảy ra khi cùng một user gửi phản ánh và đăng ký khách đồng thời (thứ tự khóa ngược nhau, InnoDB hủy một bên: 500, rollback sạch; đã ghi comment `ponytail:`); đếm trần dựa vào thứ tự câu lệnh ở REPEATABLE READ (đã ghi comment); `server.tomcat.max-swallow-size` 32 MB đọc bỏ phần body thừa sau 400 (cấu hình có từ trước); chưa đối chiếu từng dòng ERROR trong log IT; `CurrentAccountFilter` và chuyển hộ hoặc khóa tài khoản khi đang có đăng ký chưa kiểm; V21 và V2-R6 cùng cần số migration: ai merge sau phải đổi số.
 Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 ```
+
+### V2-41 — mượn dụng cụ dùng chung (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D51: `POST/GET /api/v1/equipment`, `POST /api/v1/equipment/{id}/stop`, `GET /api/v1/equipment-bookings`, `POST /api/v1/equipment-bookings/{id}/return` (ADMIN); `GET /api/v1/resident/equipment?date=`, `POST/GET /api/v1/resident/equipment-bookings`, `POST /api/v1/resident/equipment-bookings/{id}/cancel` (RESIDENT); migration `V22`; không UI (V2-60).
+- Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần), cây `backend/` `ceadc12fb1af`, verifier chạy: `qa-full.sh` 534 unit, 453 integration, 0 lỗi, 8 bỏ qua (cần quyền tạo schema); 8 ca đó chạy riêng 8/8; `EquipmentIT` riêng 22/22, 0 bỏ qua.
+- AC: hai đơn trùng khung giờ chỉ một thành công (`qa05`, `qa06`); hủy đúng quyền (`qa09`, `qa10`, `qa18`); ghi nhận trả (`qa11`, `qa12`); 401/403/chéo hộ (`qa18`, `qa19`); audit cùng transaction (`qa20`); audit không PII (`qa01`, `qa02`, `qa09`, `qa11`; STOPPED chỉ đọc code); log không PII chỉ kiểm tĩnh (module không ghi log, đơn không chứa PII), chưa có test; FR-EQP-001 đến 005 trong SRS. Đột biến bỏ `FOR UPDATE` ở khóa hộ: `qa08` đỏ.
+- QA: `qa01`–`qa22` đạt, V-01 đến V-05 đạt (V-05 ở lượt trước, phần khóa không đổi).
+- Lỗi đã bắt và sửa (2 đợt): verifier thấy `qa17`, `qa22` assert yếu hơn checklist; review Opus (đạt, không lỗi chặn) thấy cư dân không có hộ nhận 400 thay vì 403 ở danh sách và `date` nhận năm 0000.
+- Review Opus đã xem cả phần code sửa sau review (cây `ceadc12fb1af`): đạt.
+- Người làm: Claude viết code (task M, không có `self_review.md`); prepass Codex `gpt-6.2-sol` không ra báo cáo (màn hình worker báo model quá tải), chạy lại bằng `gpt-6-luna`: 22 CÓ, 5 YẾU, 0 THIẾU; Opus xem báo cáo, không có điểm phải sửa.
+- Commit/PR: chưa commit; nhánh `feat/v2-41-muon-dung-cu`, nền `63f9445`. Người nhận: Kiệt (phụ trách). Quyết định: D51, Sơn duyệt G1; Kiệt đồng ý theo lời Sơn.
+- Chưa kiểm: điện thoại và UI (V2-60); restore/backup (V2-R3); CI; thứ tự và tập khóa của `GET /equipment`; thứ tự `HOUSEHOLD_INACTIVE` trước `NOT_FOUND`; deadlock thật giữa đặt ca và luồng khóa `users` rồi `households` (chỉ suy luận, giống D50); hủy hoặc trả đồng thời với đặt cùng món có thể deadlock (500, rollback); PBI-019 và US-037 ghi "v1.0" nhưng làm ở v2 (D49, chưa có văn bản của Quân, Tuấn, PO); ca `tests/` và diagram v2 chưa làm; `V22` trùng số dự kiến của V2-R6, ai merge sau phải đổi.
+- Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
