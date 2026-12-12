@@ -6,6 +6,7 @@ interface ConfirmDialogProps {
   consequence: string;
   confirmLabel: string;
   confirmTone?: 'primary' | 'danger';
+  confirmDisabled?: boolean;
   busy?: boolean;
   children?: React.ReactNode;
   onConfirm: () => void;
@@ -28,6 +29,7 @@ export function ConfirmDialog({
   consequence,
   confirmLabel,
   confirmTone = 'primary',
+  confirmDisabled = false,
   busy = false,
   children,
   onConfirm,
@@ -85,7 +87,7 @@ export function ConfirmDialog({
               type="button"
               className={`btn ${confirmTone === 'danger' ? 'btn-danger' : 'btn-primary'}`}
               onClick={onConfirm}
-              disabled={busy}
+              disabled={busy || confirmDisabled}
             >
               {busy ? 'Đang xử lý...' : confirmLabel}
             </button>

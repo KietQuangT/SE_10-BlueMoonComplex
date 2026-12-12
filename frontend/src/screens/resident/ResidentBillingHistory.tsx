@@ -208,7 +208,7 @@ export function ReceiptHistoryBlock({
     <section className="surface-box s10-history-section" aria-labelledby="receipt-history-title">
       <div className="s10-section-title-row">
         <h2 id="receipt-history-title" className="box-title">
-          Thu tiền mặt
+          Phiếu thu
         </h2>
         <div className="s10-filter-group" style={{ flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
           <label htmlFor={`receipt-status-${invoiceId ?? 'all'}`}>Trạng thái:</label>
@@ -232,8 +232,8 @@ export function ReceiptHistoryBlock({
         <ErrorRetryPanel message={error} onRetry={() => void load()} />
       ) : !data || data.content.length === 0 ? (
         <EmptyStatePanel
-          title="Chưa có khoản thu tiền mặt"
-          description="Khi Kế toán ghi nhận khoản thu tiền mặt của hộ, biên nhận sẽ hiển thị tại đây."
+          title="Chưa có phiếu thu"
+          description="Khi Kế toán ghi nhận khoản thu tiền mặt hoặc QR mô phỏng của hộ, phiếu thu sẽ hiển thị tại đây."
         />
       ) : (
         <>
@@ -242,6 +242,7 @@ export function ReceiptHistoryBlock({
               <thead>
                 <tr>
                   <th scope="col">Mã biên nhận</th>
+                  <th scope="col">Phương thức</th>
                   <th scope="col">Kỳ</th>
                   <th scope="col">Ngày thực thu</th>
                   <th scope="col">Ngày ghi nhận</th>
@@ -250,12 +251,16 @@ export function ReceiptHistoryBlock({
                   <th scope="col" className="align-right">Số dư phát sinh</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Lý do</th>
+                  <th scope="col">
+                    <span className="sr-only">Biên lai</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {data.content.map((r) => (
                   <tr key={r.receiptId}>
                     <td className="tabular">#{r.receiptId}</td>
+                    <td>{r.method ? (r.method === 'QR_SIM' ? 'QR mô phỏng' : 'Tiền mặt') : '—'}</td>
                     <td className="tabular">
                       {showInvoiceLink ? (
                         <Link to={`/resident/invoices/${r.invoiceId}`} className="table-link">
@@ -283,6 +288,17 @@ export function ReceiptHistoryBlock({
                       ) : (
                         '—'
                       )}
+                    </td>
+                    <td className="align-right">
+                      <Link
+                        to={`/resident/receipts/${r.receiptId}`}
+                        state={{
+                          from: invoiceId != null ? `/resident/invoices/${invoiceId}` : '/resident/invoices',
+                        }}
+                        className="btn btn-ghost btn-sm v223-table-action"
+                      >
+                        {r.status === 'VOIDED' ? 'Xem trạng thái' : 'Xem biên lai'}
+                      </Link>
                     </td>
                   </tr>
                 ))}
