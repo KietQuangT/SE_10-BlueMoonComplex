@@ -437,3 +437,12 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Verifier trên `main` đã merge (`e209046`): unit 534/0, integration 367/0 lỗi, 4 bỏ qua; 4 ca này chạy riêng với user có quyền tạo schema: 4/4. `npm test` 343/343, build đạt.
 - Sơn báo đã thử tay trên bản công khai với backend thật (`e209046`) và đạt (coordinator không quan sát).
 - Chưa kiểm: điện thoại thật. PR #89 đã merge trước khi báo Quân.
+
+### V2-32 — phản ánh kèm ảnh (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D47: gửi, liệt kê, tải ảnh, dọn theo hạn; migration `V19`; không UI (V2-60), không trạng thái hoặc người phụ trách (V2-33).
+- Lệnh và kết quả: worker và verifier cùng SHA `661f6d1`: 534 unit; `FeedbackIT` 26/26; cả bộ integration 393 test, 0 lỗi ở lượt chạy thứ hai, 5 bỏ qua (cần quyền tạo schema) chạy riêng 5/5. Lượt cả bộ đầu tiên đỏ 1 test `IdentityCookieIT` (deadlock khi đăng nhập), không quy được nguyên nhân; xanh khi chạy lại cùng cây.
+- Lỗi đã bắt và sửa: cư dân đọc được phản ánh và ảnh của hộ khác bằng đường dẫn mã hóa `%72esident` (checklist QA xanh hết, verifier tìm ra ngoài checklist; test HTTP thật mới đỏ trên mã cũ); kiểm hộ INACTIVE không khóa. Bảy test yếu hơn hợp đồng đã siết.
+- Backup: bảng mới đi theo `mysqldump --hex-blob` sẵn có; M-01 (dump và nạp lại 5 MiB, SHA khớp) đạt. Restore thật chưa kiểm (V2-R3).
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (Vercel/Funnel, bộ nhớ ảnh 20 megapixel, chuỗi hoàn thành rồi dọn ở V2-33, hạn chế ảnh nằm ngang, khóa giải mã toàn cục).
+

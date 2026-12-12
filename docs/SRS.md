@@ -110,6 +110,16 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-NTF-003 | RESIDENT xem thông báo đang hiệu lực thuộc tất cả cư dân, hộ hiện tại hoặc account của mình; thông báo cũ hơn 12 tháng bị ẩn, người gửi/đích không được lộ. | PBI-016, D39 |
 | FR-NTF-004 | Job 08:00 giờ Việt Nam gửi một thông báo nhắc nợ khẩn cho mỗi hộ còn khoản quá hạn; mặc định quá hạn 5 ngày, lặp 30 ngày theo hộ, xét số dư nộp thừa, và cung cấp snapshot nợ/hạn/khả năng QR. Tin nhắc không tạo audit; cư dân có thể xem tin đã lưu trữ khi hộ hết nợ quá hạn. | PBI-020, D32, D43 |
 
+### 3.7. Phản ánh
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-FBK-001 | RESIDENT có hộ ACTIVE gửi phản ánh gồm mô tả bắt buộc 1–2000 ký tự và 0–3 ảnh JPEG/PNG; tối đa 10 phản ánh gửi thành công mỗi tài khoản trong 24 giờ trượt (429); hộ INACTIVE không gửi được (409). Không ẩn danh, không phân loại, không thời hạn xử lý. | PBI-017, D47 |
+| FR-FBK-002 | Ảnh được kiểm theo nội dung (không theo tên hay Content-Type), tối đa 5.242.880 byte và 20 triệu điểm ảnh, mã hóa lại để bỏ EXIF và metadata, không lưu tên file, lưu trong MySQL; không xoay theo EXIF. | PBI-017, D47, NFR-009 |
+| FR-FBK-003 | Chỉ người gửi và ADMIN xem danh sách và tải ảnh, kiểm quyền ở server mỗi lần; người khác nhận 404; ảnh trả `nosniff` và `no-store`; ADMIN thấy mã hộ, response không có id hay tên người gửi. | PBI-017, D47, NFR-001 |
+| FR-FBK-004 | Gửi và dọn có audit cùng transaction chỉ ghi số lượng; mô tả, ảnh và tên file không vào audit, log hay thông báo lỗi. | D47, NFR-003 |
+| FR-FBK-005 | ADMIN gọi API dọn: xóa ảnh sau 90 ngày và xóa chữ mô tả sau 12 tháng kể từ khi hoàn thành (giờ Asia/Ho_Chi_Minh), giữ dòng; phản ánh chưa hoàn thành giữ nguyên; không có job tự chạy. Trạng thái hoàn thành thuộc V2-33. | PBI-017, D47 |
+
 ## 4. Giao diện và dữ liệu
 
 ### 4.1. API và UI
@@ -163,6 +173,7 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-PAY-* | PBI-015; NFR-003, 007 | S09–S10 |
 | FR-REP-* | PBI-021–023; NFR-001, 004, 009 | S11–S12 |
 | FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 | V2-30 |
+| FR-FBK-* | PBI-017; NFR-001, 003, 009 | V2-32 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 

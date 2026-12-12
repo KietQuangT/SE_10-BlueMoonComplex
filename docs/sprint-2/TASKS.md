@@ -41,7 +41,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 |---|---|---|---|---|---|---|
 | ☑ | V2-30 | M | Sơn | 3.2.1.1, PBI-016: thông báo khẩn, chung và theo hộ | Q2-09 | ADMIN gửi cho tất cả, hộ hoặc account; đánh dấu khẩn; thu hồi có audit; cư dân chỉ thấy tin của mình; gửi lại cùng UUID không nhân đôi; demo trên điện thoại thật; AC chung |
 | ☑ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
-| ☐ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
+| ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☐ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
 | ☐ | V2-40 | S | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
 | ☐ | V2-41 | M | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
@@ -76,7 +76,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-23 — UI QR và biên lai
 - [x] V2-30 — Thông báo khẩn
 - [x] V2-31 — Nhắc nợ
-- [ ] V2-32 — Phản ánh kèm ảnh
+- [x] V2-32 — Phản ánh kèm ảnh
 - [ ] V2-33 — Tiến độ phản ánh
 - [ ] V2-40 — Khách thăm (hoãn, D33)
 - [ ] V2-41 — Mượn dụng cụ (hoãn, D33)
@@ -235,4 +235,20 @@ Người nhận đầu ra: Sơn
 Xác nhận quyết định: D46; Sơn duyệt G1 ngày 11/12/2026
 Chưa kiểm, lỗi còn lại: tạo loại phí hoặc đơn giá đúng lúc trình/duyệt có thể trả 500 và rollback (suy từ đọc mã, chưa tái hiện; qa38 chỉ phủ 3 cặp đua); Opus không soát code test của vòng sửa 2 và không soát vòng 3; qa43 "mọi hộ tick sẵn" chỉ assert 3 hộ; qa50 chỉ assert hàm định dạng; thiếu test cảnh báo mất tick/lý do khi tải CSV hoặc "Không thu" và màn ADMIN ở kỳ DRAFT; chưa thử điện thoại thật; PR #89 merge khi chưa báo Quân. V2-60 vẫn chưa tick (còn màn xe, thông báo, phản ánh, nút QR).
 Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
+```
+
+```text
+Task: V2-32 (WBS 3.2.1.2, PBI-017) — Gửi phản ánh kèm ảnh (backend)
+Commit/PR: nhánh hhoangsonnw/feat-v2-32-feedback, code 661f6d1 (7 commit của Codex) cộng commit tài liệu; chưa push, chưa PR
+Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần, 12/12/2026):
+  - Worker `./mvnw verify`: 534 unit, 0 lỗi. `-Dit.test=FeedbackIT`: 26/26. 5 ca migration chạy riêng bằng user có quyền: 5/5, 0 bỏ qua (log worker, cùng SHA 661f6d1).
+  - Verifier chạy lại độc lập trên cây 02fbefea: `qa-full.sh` lượt 1 ĐỎ 1 test (`IdentityCookieIT.loginRotatesCookieAndLogoutOnlyDeletesItsOwnSession`, `DeadlockLoserDataAccessException` khi đăng nhập, lớp chạy trước FeedbackIT, diff V2-32 không đụng identity); lượt 2 cùng cây, DB mới: 534 unit, 393 integration, 0 lỗi, 5 bỏ qua (`CustomFeeIT.qa22`, `PaymentConfirmationIT.qa26`, `DebtReminderIT.qa01/qa02`, `FeedbackIT.qa02`); 5 ca này chạy riêng 5/5, 0 bỏ qua.
+  - V-01: chỉ thêm V19; V-02: không đụng scripts, frontend, compose, .github, pom; V-03: `backup.sh` có `--hex-blob`, chỉ bỏ hai bảng SPRING_SESSION.
+  - M-01 (coordinator chạy 12/12/2026 trên MySQL dùng một lần): dump `--hex-blob` rồi nạp lại một dòng 5.242.880 byte, SHA-256 khớp.
+AC: ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại, quá cỡ, quá điểm ảnh theo nội dung; bỏ EXIF và metadata; chỉ người gửi và ADMIN xem (kể cả đường dẫn mã hóa `%72esident`); chữ tự do không vào log, audit; audit cùng transaction; giới hạn 10 phản ánh/24 giờ kể cả đồng thời; hộ INACTIVE 409; dọn ảnh 90 ngày và chữ 12 tháng; ảnh có trong backup: qa01–qa13, qa15–qa24 và 3 ca mới của vòng sửa trong `FeedbackIT` (26 test) PASS.
+QA: bluemoon-verifier hai lượt (lượt 1 FAIL lỗ hổng chặn, lượt 2 PASS). Prepass Codex: 59 mục. Review Opus hai lượt: lượt 1 CHẶN B1 (cư dân đọc phản ánh và ảnh hộ khác qua `/api/v1/%72esident/feedback`, do chọn chế độ bằng đường dẫn chưa giải mã) và QUAN TRỌNG I1 (kiểm hộ INACTIVE không khóa); cả hai đã sửa ở vòng sửa 2, lượt 2 không còn CHẶN hay QUAN TRỌNG. Vòng sửa dùng 2/2 (lượt 1 Codex dừng sớm mới xong schema).
+Người nhận đầu ra: Sơn; UI và demo điện thoại thật thuộc V2-60; trạng thái hoàn thành thuộc V2-33
+Xác nhận quyết định: D47; Sơn duyệt hợp đồng ngày 12/12/2026 sau 3 vòng hỏi đáp; Kiệt đồng ý theo lời Sơn, không có văn bản
+Chưa kiểm, lỗi còn lại: restore thật (V2-R3); chuỗi hoàn thành qua API rồi dọn (V2-33; dọn chỉ thử bằng dữ liệu dựng SQL và Clock giả); upload 3 ảnh 5 MiB qua Vercel và Funnel (V2-60); bộ nhớ JVM trong container với ảnh 20 megapixel; deadlock của lượt 1 (IdentityCookieIT) chưa tìm ra nguyên nhân, chưa lặp để đo tần suất, chưa chứng minh là lỗi có sẵn; khóa giải mã ảnh dùng chung toàn cục, một tài khoản gửi liên tục ảnh hỏng làm chậm người khác vì lần gửi lỗi không tính vào trần 10; truy vấn ảnh N+1 mỗi trang; `description` đọc được cả từ query string; CHECK của V19 không phân biệt hoa thường; test đua QA-22 phụ thuộc timeout 300 ms; ảnh điện thoại có thể nằm ngang vì không xoay EXIF (Sơn chấp nhận); hộ INACTIVE trong lúc upload (hộ lấy từ principal đầu request); chưa báo bằng văn bản cho Kiệt
+Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
 ```
