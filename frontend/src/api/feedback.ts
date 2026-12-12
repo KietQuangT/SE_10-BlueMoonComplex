@@ -1,4 +1,4 @@
-import { ApiHttpError, getAuthenticated, getAuthenticatedBlob, sendAuthenticatedWrite } from './client';
+import { ApiHttpError, fetchCurrentUser, getAuthenticated, getAuthenticatedBlob, sendAuthenticatedWrite } from './client';
 import { messageForError } from './errors';
 import type { PageResponse } from './residentBilling';
 
@@ -55,12 +55,39 @@ export function fetchFeedbackPage(role: FeedbackRole, page: number, size = FEEDB
   return getAuthenticated<FeedbackPage>(`${listUrl(role)}?page=${page}&size=${size}`);
 }
 
+/** Tài khoản đã mở màn hình/hộp thoại; mọi lần ghi phải xác nhận vẫn đúng tài khoản này. */
+export interface FeedbackActor {
+  username: string;
+  role: FeedbackRole;
+  householdId: number | null;
+}
+
+/** Tài khoản đăng nhập đã đổi (ví dụ ở tab khác) TRƯỚC khi gửi: chưa có gì được gửi đi. */
+export class FeedbackActorChangedError extends Error {
+  constructor() {
+    super('Tài khoản đang đăng nhập đã thay đổi.');
+    this.name = 'FeedbackActorChangedError';
+  }
+}
+
+/**
+ * Chạy trước MỖI lần gửi, kể cả lần gửi lại sau khi làm mới CSRF, để một yêu cầu bị từ chối 403
+ * không bao giờ được gửi lại dưới danh nghĩa tài khoản khác.
+ */
+function verifyActor(actor: FeedbackActor) {
+  return async (): Promise<void> => {
+    const current = await fetchCurrentUser();
+    if (current.username !== actor.username || current.role !== actor.role) throw new FeedbackActorChangedError();
+    if (actor.role === 'RESIDENT' && (current.householdId ?? null) !== actor.householdId) throw new FeedbackActorChangedError();
+  };
+}
+
 /** Gửi multipart: `description` + lặp `images` (không phải `images[]`). Máy chủ xác định chủ sở hữu từ session. */
-export function submitFeedback(description: string, images: readonly File[]): Promise<FeedbackDto> {
+export function submitFeedback(description: string, images: readonly File[], actor: FeedbackActor): Promise<FeedbackDto> {
   const form = new FormData();
   form.append('description', description);
   for (const image of images) form.append('images', image);
-  return sendAuthenticatedWrite<FeedbackDto>('/api/v1/resident/feedback', 'POST', form);
+  return sendAuthenticatedWrite<FeedbackDto>('/api/v1/resident/feedback', 'POST', form, undefined, verifyActor(actor));
 }
 
 export function fetchFeedbackImage(
@@ -73,16 +100,16 @@ export function fetchFeedbackImage(
 }
 
 /** Body đúng một trường `assignee`. */
-export function startFeedback(id: number, assignee: string): Promise<FeedbackDto> {
-  return sendAuthenticatedWrite<FeedbackDto>(`/api/v1/feedback/${id}/start`, 'POST', { assignee });
+export function startFeedback(id: number, assignee: string, actor: FeedbackActor): Promise<FeedbackDto> {
+  return sendAuthenticatedWrite<FeedbackDto>(`/api/v1/feedback/${id}/start`, 'POST', { assignee }, undefined, verifyActor(actor));
 }
 
-export function completeFeedback(id: number): Promise<FeedbackDto> {
-  return sendAuthenticatedWrite<FeedbackDto>(`/api/v1/feedback/${id}/complete`, 'POST');
+export function completeFeedback(id: number, actor: FeedbackActor): Promise<FeedbackDto> {
+  return sendAuthenticatedWrite<FeedbackDto>(`/api/v1/feedback/${id}/complete`, 'POST', undefined, undefined, verifyActor(actor));
 }
 
-export function purgeFeedback(): Promise<FeedbackPurgeResult> {
-  return sendAuthenticatedWrite<FeedbackPurgeResult>('/api/v1/feedback/purge', 'POST');
+export function purgeFeedback(actor: FeedbackActor): Promise<FeedbackPurgeResult> {
+  return sendAuthenticatedWrite<FeedbackPurgeResult>('/api/v1/feedback/purge', 'POST', undefined, undefined, verifyActor(actor));
 }
 
 /**
@@ -90,12 +117,16 @@ export function purgeFeedback(): Promise<FeedbackPurgeResult> {
  * Lúc này không biết bản ghi đã được tạo hay chưa, nên không được tự gửi lại.
  */
 export function isUncertainWriteOutcome(err: unknown): boolean {
+  if (err instanceof FeedbackActorChangedError) return false; // bị chặn trước khi gửi
   if (!(err instanceof ApiHttpError)) return true;
   return err.problem.status >= 500;
 }
 
 /** Thông báo riêng của phản ánh; các mã còn lại dùng messageForError chung. */
 export function feedbackErrorMessage(err: unknown): string {
+  if (err instanceof FeedbackActorChangedError) {
+    return 'Tài khoản đang đăng nhập đã thay đổi nên chưa gửi gì. Hãy tải lại trang rồi thử lại.';
+  }
   if (err instanceof ApiHttpError) {
     const { status, code } = err.problem;
     if (status < 500) {

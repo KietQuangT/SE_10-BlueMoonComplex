@@ -223,7 +223,7 @@ describe('Feedback composer', () => {
     await screen.findByAltText('Ảnh đã chọn 1');
     fireEvent.click(submitBtn());
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/resident/feedback#55'));
-    expect(send).toHaveBeenCalledWith('Rò nước ở tầng hầm', [file]);
+    expect(send).toHaveBeenCalledWith('Rò nước ở tầng hầm', [file], { username: 'cudan1', role: 'RESIDENT', householdId: 7 });
     expect(await screen.findByText(/Đã gửi phản ánh #55/)).toBeInTheDocument();
     expect(store.state.snap.draft.description).toBe('');
   });
@@ -283,6 +283,34 @@ describe('Feedback composer', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra danh sách' }));
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/resident/feedback'));
     expect(store.state.snap.draft.description).toBe('Nội dung hợp lệ');
+  });
+
+  it('reports a blocked write after an account change as NOT sent, without marking it uncertain', async () => {
+    vi.spyOn(api, 'submitFeedback').mockRejectedValue(new api.FeedbackActorChangedError());
+    renderResident('/resident/feedback/new');
+    type('Nội dung hợp lệ');
+    fireEvent.click(submitBtn());
+    expect(await screen.findByText(/chưa gửi gì/)).toBeInTheDocument();
+    expect(screen.queryByText('Chưa xác định được kết quả gửi.')).not.toBeInTheDocument();
+    expect(store.state.snap.draft.uncertain).toBe(false);
+    expect(store.state.snap.draft.description).toBe('Nội dung hợp lệ');
+  });
+
+  it('rejects an image over the 20-million-pixel limit when the browser can decode it', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 5001, height: 4000, close: vi.fn() })));
+    renderResident('/resident/feedback/new');
+    fireEvent.change(screen.getByTestId('fb-file-input'), { target: { files: [png()] } });
+    expect(await screen.findByText(/vượt giới hạn kích thước/)).toBeInTheDocument();
+    expect(store.state.snap.draft.images).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it('accepts an image exactly at the pixel limit', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 5000, height: 4000, close: vi.fn() })));
+    renderResident('/resident/feedback/new');
+    fireEvent.change(screen.getByTestId('fb-file-input'), { target: { files: [png()] } });
+    await screen.findByAltText('Ảnh đã chọn 1');
+    vi.unstubAllGlobals();
   });
 
   it('treats a 5xx as uncertain too', async () => {
@@ -372,7 +400,7 @@ describe('Admin feedback workspace', () => {
 
     fireEvent.change(screen.getByLabelText(/Người phụ trách/), { target: { value: '  Tổ kỹ thuật  ' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Xác nhận bắt đầu' }));
-    await waitFor(() => expect(start).toHaveBeenCalledWith(21, 'Tổ kỹ thuật'));
+    await waitFor(() => expect(start).toHaveBeenCalledWith(21, 'Tổ kỹ thuật', { username: 'admin', role: 'ADMIN', householdId: null }));
   });
 
   it('after start the inspector offers completion, never reopening or editing the assignee', async () => {
@@ -401,7 +429,7 @@ describe('Admin feedback workspace', () => {
     expect(screen.getByText(/phản ánh không thể mở lại/)).toBeInTheDocument();
     expect(done).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn thành' }));
-    await waitFor(() => expect(done).toHaveBeenCalledWith(21));
+    await waitFor(() => expect(done).toHaveBeenCalledWith(21, { username: 'admin', role: 'ADMIN', householdId: null }));
     expect(await screen.findByText('Phản ánh đã hoàn thành. Không thể mở lại.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Đánh dấu đã hoàn thành' })).not.toBeInTheDocument();
   });
