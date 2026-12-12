@@ -7,7 +7,7 @@ import { EMPTY_FEEDBACK_DRAFT, useAppState } from '../../state/AppStateContext';
 import { Pager } from '../s08/Pager';
 import { FeedbackDetail } from './FeedbackDetail';
 import { FeedbackRow } from './FeedbackRow';
-import { useFeedbackPage } from './feedbackShared';
+import { FeedbackRange, useFeedbackPage } from './feedbackShared';
 import './feedback.css';
 
 /** Danh sách "Phản ánh của tôi": chỉ các phản ánh do chính tài khoản này gửi (không lọc theo mã hộ hiện tại). */
@@ -43,11 +43,11 @@ export function ResidentFeedbackPage() {
   }, [selectedId]);
   const newButton = (
     <>
-      <button type="button" className="btn btn-secondary" onClick={() => void reload()} disabled={loading}>
-        <Icon name="refresh" size={16} /> Tải lại
-      </button>
       <button type="button" className="btn btn-primary" onClick={() => navigate('/resident/feedback/new')}>
         <Icon name="plus" size={16} /> Gửi phản ánh
+      </button>
+      <button type="button" className="btn btn-secondary" onClick={() => void reload()} disabled={loading}>
+        <Icon name="refresh" size={16} /> Tải lại
       </button>
     </>
   );
@@ -130,6 +130,7 @@ export function ResidentFeedbackPage() {
               <FeedbackRow key={item.id} item={item} onSelect={setSelectedId} />
             ))}
           </ul>
+          <FeedbackRange data={data} />
           <Pager page={page} totalPages={data.totalPages} onPageChange={(p) => void load(p)} disabled={loading} label="Phân trang phản ánh" />
         </section>
       ) : null}

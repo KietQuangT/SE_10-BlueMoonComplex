@@ -579,6 +579,15 @@ describe('Evidence images', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it('shows the server-reported range and puts the primary action first, as in the approved design', async () => {
+    store.setUser({ username: 'cudan1', role: 'RESIDENT', householdId: 7 });
+    vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([dto({ id: 40 }), dto({ id: 41 })], { page: 1, size: 20, totalElements: 22, totalPages: 2 }));
+    renderResident();
+    expect(await screen.findByText('21–22 / 22')).toBeInTheDocument();
+    const buttons = screen.getAllByRole('button').map((b) => b.textContent?.trim());
+    expect(buttons.indexOf('Gửi phản ánh')).toBeLessThan(buttons.indexOf('Tải lại'));
+  });
+
   it('moves keyboard focus to Back on opening a detail and back to the same row on return', async () => {
     store.setUser({ username: 'cudan1', role: 'RESIDENT', householdId: 7 });
     vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([dto({ id: 40 }), dto({ id: 41 })]));

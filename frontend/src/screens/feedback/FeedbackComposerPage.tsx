@@ -190,7 +190,7 @@ export function FeedbackComposerPage() {
   return (
     <div className="fb-page fb-compose">
       <button type="button" className="fb-back" onClick={leave}>
-        <Icon name="arrow-left" size={16} /> {uncertain ? 'Phản ánh của tôi' : 'Quay lại'}
+        <Icon name="arrow-left" size={16} /> Phản ánh của tôi
       </button>
       <header className="fb-pagehead">
         <h1 className="screen-title">Gửi phản ánh</h1>
@@ -234,12 +234,13 @@ export function FeedbackComposerPage() {
           <div className="fb-field">
             <label htmlFor="fb-description">Nội dung phản ánh *</label>
             <p id="fb-description-hint" className="fb-hint">
-              Mô tả vấn đề bạn gặp phải để Ban quản trị có thể kiểm tra và xử lý.
+              Mô tả vấn đề bạn gặp phải. Bạn có thể ghi thêm vị trí trong nội dung nếu cần.
             </p>
             <textarea
               id="fb-description"
               ref={textarea}
               rows={6}
+              placeholder="Ví dụ: Đèn ở hành lang tầng 3 không sáng…"
               value={description}
               aria-invalid={fieldError || overLimit ? true : undefined}
               aria-describedby={`fb-description-hint fb-count${fieldError ? ' fb-description-error' : ''}`}
