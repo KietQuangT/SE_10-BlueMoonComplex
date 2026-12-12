@@ -101,6 +101,8 @@ class VisitorIT {
         return invalid;
     }
     @Test void qa03_invalid() throws Exception {
+        String oversized="{\"visitorName\":\"X\",\"visitAt\":\"2026-12-20T09:30:00+07:00\""+" ".repeat(20_000)+"}";
+        assertTrue(json.readTree(oversized).isObject()); var large=send(ra1,oversized); code(large,400,"VALIDATION"); assertEquals(0,count(houseA)); assertEquals(0,audits("VISITOR_REGISTERED"));
         for (String s:invalidBodies()) { var r=send(ra1,s); code(r,400,"VALIDATION"); for(String secret:List.of("khong-phai-ngay","51A-123$","ß1234","AB1","a".repeat(101))) assertFalse(r.getResponse().getContentAsString().contains(secret)); if (!s.isEmpty()) { var input=json.readTree(s); if(input.isObject()) for(String key:List.of("visitorName","plate")) { var value=input.get(key); if(value!=null && value.isTextual() && !value.asString().isBlank()) assertFalse(r.getResponse().getContentAsString().contains(value.asString())); } } assertEquals(0,count(houseA)); assertEquals(0,audits("VISITOR_REGISTERED")); }
         var text=mvc.perform(post("/api/v1/resident/visitors").with(ra1).with(csrf()).contentType(MediaType.TEXT_PLAIN).content("x")).andReturn(); code(text,400,"VALIDATION"); assertEquals(0,count(houseA)); assertEquals(0,audits("VISITOR_REGISTERED"));
     }
@@ -123,9 +125,9 @@ class VisitorIT {
         ExecutorService pool=Executors.newFixedThreadPool(2);
         try { for(int round=0;round<5;round++) { jdbc.update("DELETE FROM visitors WHERE household_id=?",houseA); for(int i=0;i<9;i++) insert(houseA,a1,Instant.parse("2026-12-15T00:00:00Z"),"X",null);
             CountDownLatch ready=new CountDownLatch(2),start=new CountDownLatch(1);
-            Callable<MvcResult> first=()->{ready.countDown(); start.await(); return send(ra1,payload("X","2026-12-15T09:00:00+07:00",null));};
-            Callable<MvcResult> second=()->{ready.countDown(); start.await(); return send(ra2,payload("X","2026-12-15T09:00:00+07:00",null));};
-            var f=pool.submit(first); var g=pool.submit(second); ready.await(); start.countDown(); var x=f.get(); var y=g.get(); assertEquals(Set.of(201,409),Set.of(x.getResponse().getStatus(),y.getResponse().getStatus())); code(x.getResponse().getStatus()==409?x:y,409,"VISITOR_LIMIT_EXCEEDED"); assertEquals(10,count(houseA));
+            Callable<MvcResult> first=()->{ready.countDown(); assertTrue(start.await(20,TimeUnit.SECONDS),"start latch timed out"); return send(ra1,payload("X","2026-12-15T09:00:00+07:00",null));};
+            Callable<MvcResult> second=()->{ready.countDown(); assertTrue(start.await(20,TimeUnit.SECONDS),"start latch timed out"); return send(ra2,payload("X","2026-12-15T09:00:00+07:00",null));};
+            var f=pool.submit(first); var g=pool.submit(second); assertTrue(ready.await(20,TimeUnit.SECONDS),"ready latch timed out"); start.countDown(); var x=f.get(20,TimeUnit.SECONDS); var y=g.get(20,TimeUnit.SECONDS); assertEquals(Set.of(201,409),Set.of(x.getResponse().getStatus(),y.getResponse().getStatus())); code(x.getResponse().getStatus()==409?x:y,409,"VISITOR_LIMIT_EXCEEDED"); assertEquals(10,count(houseA));
         } } finally { pool.shutdownNow(); }
     }
     @Test void qa08_inactive() throws Exception {
@@ -139,12 +141,12 @@ class VisitorIT {
         try (var c=dataSource.getConnection()) {
             c.setAutoCommit(false);
             try(var lock=c.prepareStatement("SELECT status FROM households WHERE id=? FOR UPDATE")) { lock.setLong(1,houseA); lock.executeQuery().close(); }
-            var result=pool.submit(()->send(ra1,valid())); entered.await();
+            var result=pool.submit(()->send(ra1,valid())); assertTrue(entered.await(20,TimeUnit.SECONDS),"household lock was not entered");
             long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(10); String waitState=null;
             while (System.nanoTime()<deadline && !result.isDone()) { var states=jdbc.queryForList("SELECT STATE FROM information_schema.PROCESSLIST WHERE ID<>CONNECTION_ID() AND INFO LIKE 'SELECT status FROM households WHERE id=% FOR UPDATE'",String.class); if (!states.isEmpty()) { waitState=states.get(0); break; } java.util.concurrent.locks.LockSupport.parkNanos(java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(20)); }
             assertNotNull(waitState,"POST did not reach the household lock query"); System.out.println("QA09 lock query state: "+waitState); assertTrue(Set.of("statistics","updating").contains(waitState),waitState); assertFalse(result.isDone());
             try(var update=c.prepareStatement("UPDATE households SET status='INACTIVE' WHERE id=?")) { update.setLong(1,houseA); update.executeUpdate(); }
-            c.commit(); code(result.get(),409,"HOUSEHOLD_INACTIVE"); assertEquals(0,count(houseA));
+            c.commit(); code(result.get(20,TimeUnit.SECONDS),409,"HOUSEHOLD_INACTIVE"); assertEquals(0,count(houseA));
         } finally { pool.shutdownNow(); reset(store); }
     }
     void denied(MvcResult r,int expected) throws Exception {
@@ -163,8 +165,8 @@ class VisitorIT {
     }
     @Test void qa11_householdList() throws Exception {
         long v1=created(ra1,payload("one"+marker,"2026-12-12T10:00:00+07:00","51A12345")); long v2=created(ra2,payload("two"+marker,"2026-12-12T11:00:00+07:00","51A12346")); long v3=created(rb1,payload("three"+marker,"2026-12-12T12:00:00+07:00",null));
-        long expired=insert(houseA,a1,base.minus(Duration.ofDays(30)),"expired",null); long recent=insert(houseA,a1,base.minus(Duration.ofDays(30)).plusSeconds(1),"recent",null);
-        var r=getAs(ra2,"/api/v1/resident/visitors"); status(r,200); assertTrue(r.getResponse().getHeader("Cache-Control").contains("no-store")); var b=body(r); assertEquals(3,b.get("totalElements").asInt()); assertEquals(0,b.get("page").asInt()); assertEquals(20,b.get("size").asInt()); assertEquals(1,b.get("totalPages").asInt()); assertEquals(List.of(v2,v1,recent),java.util.stream.Stream.of(b.get("content").get(0),b.get("content").get(1),b.get("content").get(2)).map(n->n.get("id").asLong()).toList()); assertNotEquals(expired,recent);
+        insert(houseA,a1,base.minus(Duration.ofDays(30)),"expired",null); long recent=insert(houseA,a1,base.minus(Duration.ofDays(30)).plusSeconds(1),"recent",null);
+        var r=getAs(ra2,"/api/v1/resident/visitors"); status(r,200); assertTrue(r.getResponse().getHeader("Cache-Control").contains("no-store")); var b=body(r); assertEquals(3,b.get("totalElements").asInt()); assertEquals(0,b.get("page").asInt()); assertEquals(20,b.get("size").asInt()); assertEquals(1,b.get("totalPages").asInt()); assertEquals(List.of(v2,v1,recent),java.util.stream.Stream.of(b.get("content").get(0),b.get("content").get(1),b.get("content").get(2)).map(n->n.get("id").asLong()).toList());
         var other=getAs(rb1,"/api/v1/resident/visitors"); status(other,200); assertEquals(1,body(other).get("totalElements").asInt()); assertEquals(v3,body(other).get("content").get(0).get("id").asLong()); assertFalse(other.getResponse().getContentAsString().contains("one"+marker)); assertFalse(other.getResponse().getContentAsString().contains("51A12345")); assertFalse(other.getResponse().getContentAsString().contains("two"+marker)); assertFalse(other.getResponse().getContentAsString().contains("51A12346"));
         var paged=getAs(ra1,"/api/v1/resident/visitors?size=1"); status(paged,200); assertEquals(1,body(paged).get("content").size()); assertEquals(3,body(paged).get("totalPages").asInt());
         for(String q:List.of("householdId=1","size=0","size=101","page=-1","page=abc")) code(getAs(ra1,"/api/v1/resident/visitors?"+q),400,"INVALID_FILTER");
@@ -253,4 +255,21 @@ class VisitorIT {
         }
     }
     @Test void qa19_schemaVersion() { assertEquals("21",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class)); }
+    @Test void qa20_residentWithoutHouseholdCannotList() throws Exception {
+        insert(houseA,a1,base,"secret-"+marker,"51A12345");
+        long orphan=user("orphan","RESIDENT",null); var response=getAs(auth(orphan,"RESIDENT",null),"/api/v1/resident/visitors");
+        code(response,403,"HOUSEHOLD_REQUIRED"); assertFalse(response.getResponse().getContentAsString().contains("secret-"+marker)); assertFalse(response.getResponse().getContentAsString().contains("51A12345"));
+    }
+    @Test void qa21_adminHidesExpiredBeforePurge() throws Exception {
+        long expired=insert(houseA,a1,base.minus(Duration.ofDays(30)).minusSeconds(1),"expired-"+marker,null);
+        long recent=insert(houseA,a1,base,"recent-"+marker,null);
+        var before=getAs(adm,"/api/v1/visitors"); status(before,200); assertEquals(1,body(before).get("content").size()); assertEquals(recent,body(before).get("content").get(0).get("id").asLong()); assertFalse(before.getResponse().getContentAsString().contains("expired-"+marker));
+        var cleaned=purge(); status(cleaned,200); assertEquals(1,body(cleaned).get("deleted").asInt()); assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM visitors WHERE id=?",Integer.class,expired));
+        var after=getAs(adm,"/api/v1/visitors"); status(after,200); assertEquals(1,body(after).get("content").size()); assertEquals(recent,body(after).get("content").get(0).get("id").asLong()); assertFalse(after.getResponse().getContentAsString().contains("expired-"+marker));
+    }
+    @Test void qa22_pageOffset() throws Exception {
+        insert(houseA,a1,base.plusSeconds(1),"first",null); long middle=insert(houseA,a1,base.plusSeconds(2),"middle",null); insert(houseA,a1,base.plusSeconds(3),"last",null);
+        var page=getAs(ra1,"/api/v1/resident/visitors?page=1&size=1"); status(page,200); var result=body(page); assertEquals(1,result.get("content").size()); assertEquals(middle,result.get("content").get(0).get("id").asLong()); assertEquals(1,result.get("page").asInt()); assertEquals(3,result.get("totalElements").asInt()); assertEquals(3,result.get("totalPages").asInt());
+        var beyond=getAs(ra1,"/api/v1/resident/visitors?page=3&size=1"); status(beyond,200); assertEquals(0,body(beyond).get("content").size()); assertEquals(3,body(beyond).get("totalElements").asInt());
+    }
 }
