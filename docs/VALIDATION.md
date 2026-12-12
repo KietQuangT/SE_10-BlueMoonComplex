@@ -446,3 +446,11 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Backup: bảng mới đi theo `mysqldump --hex-blob` sẵn có; M-01 (dump và nạp lại 5 MiB, SHA khớp) đạt. Restore thật chưa kiểm (V2-R3).
 - Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (Vercel/Funnel, bộ nhớ ảnh 20 megapixel, chuỗi hoàn thành rồi dọn ở V2-33, hạn chế ảnh nằm ngang, khóa giải mã toàn cục).
 
+
+### V2-33 — tiến độ và người phụ trách phản ánh (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D48: `POST /api/v1/feedback/{id}/start` (kèm người phụ trách) và `/complete`, thông báo cho người gửi cùng transaction, migration `V20`; không UI (V2-60).
+- Lệnh và kết quả: `FeedbackProgressIT` 15/15; verifier chạy cả bộ trên cây `1f61953b`: 534 unit, 408 integration, 0 lỗi, 6 bỏ qua (cần quyền tạo schema) chạy riêng 6/6. Hai assert phiên bản `"19"→"20"` ở `DebtReminderIT`, `PaymentConfirmationIT` được thực thi.
+- Lỗi đã bắt và sửa: body sai Content-Type trả 500 (prepass Codex tìm ra), nay 400 `VALIDATION`. Tám ca test yếu hơn hợp đồng đã siết sau lượt QA 1.
+- `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản (đã đo), xanh trong `qa-full.sh`; không do V20.
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (deadlock complete với purge, V20 không nguyên tử, đổi 500→400 ở mọi endpoint cho Content-Type sai, restore thật, UI).

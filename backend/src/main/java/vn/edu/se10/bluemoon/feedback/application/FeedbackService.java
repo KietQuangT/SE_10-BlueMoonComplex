@@ -17,6 +17,7 @@ import vn.edu.se10.bluemoon.feedback.api.FeedbackController.FeedbackResponse;
 import vn.edu.se10.bluemoon.feedback.api.FeedbackController.PurgeResponse;
 import vn.edu.se10.bluemoon.feedback.persistence.FeedbackStore;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
+import vn.edu.se10.bluemoon.notification.application.NotificationService;
 
 @Service
 public class FeedbackService {
@@ -24,10 +25,11 @@ public class FeedbackService {
     private final FeedbackStore store;
     private final FeedbackImageSanitizer sanitizer;
     private final AuditService audit;
+    private final NotificationService notifications;
     private final Clock clock;
     private final TransactionTemplate transaction;
-    public FeedbackService(FeedbackStore store, FeedbackImageSanitizer sanitizer, AuditService audit, Clock clock, PlatformTransactionManager manager) {
-        this.store=store; this.sanitizer=sanitizer; this.audit=audit; this.clock=clock; this.transaction=new TransactionTemplate(manager);
+    public FeedbackService(FeedbackStore store, FeedbackImageSanitizer sanitizer, AuditService audit, NotificationService notifications, Clock clock, PlatformTransactionManager manager) {
+        this.store=store; this.sanitizer=sanitizer; this.audit=audit; this.notifications=notifications; this.clock=clock; this.transaction=new TransactionTemplate(manager);
     }
     public FeedbackResponse submit(AuthenticatedUser user, String description, List<MultipartFile> files, boolean invalidParts) {
         long household=household(user);
@@ -69,6 +71,31 @@ public class FeedbackService {
         var image=store.image(id,imageId,owner(user));
         if (image==null) throw new NotFoundException("FEEDBACK_NOT_FOUND");
         return image;
+    }
+    @Transactional
+    public FeedbackResponse start(long actor, long id, String assignee) {
+        String name=assignee.strip();
+        if (name.isEmpty() || name.codePointCount(0,name.length())>100) throw new BadRequestException("VALIDATION");
+        var current=transition(id,"NEW");
+        store.start(id,name);
+        return progressed(actor,id,current.createdBy(),"NEW","IN_PROGRESS");
+    }
+    @Transactional
+    public FeedbackResponse complete(long actor, long id) {
+        var current=transition(id,"IN_PROGRESS");
+        store.complete(id,clock.instant());
+        return progressed(actor,id,current.createdBy(),"IN_PROGRESS","COMPLETED");
+    }
+    private FeedbackStore.Transition transition(long id, String from) {
+        var current=store.lockForTransition(id);
+        if (current==null) throw new NotFoundException("FEEDBACK_NOT_FOUND");
+        if (!from.equals(current.status())) throw new ConflictException("FEEDBACK_INVALID_TRANSITION");
+        return current;
+    }
+    private FeedbackResponse progressed(long actor, long id, long sender, String from, String to) {
+        notifications.feedbackStatus(id,sender,to,clock.instant());
+        audit.record(actor,"IN_PROGRESS".equals(to) ? "FEEDBACK_STARTED" : "FEEDBACK_COMPLETED","Feedback",Long.toString(id),Map.of("fromStatus",from,"toStatus",to));
+        return store.find(id);
     }
     @Transactional
     public PurgeResponse purge(long actor) {

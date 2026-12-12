@@ -42,7 +42,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-30 | M | Sơn | 3.2.1.1, PBI-016: thông báo khẩn, chung và theo hộ | Q2-09 | ADMIN gửi cho tất cả, hộ hoặc account; đánh dấu khẩn; thu hồi có audit; cư dân chỉ thấy tin của mình; gửi lại cùng UUID không nhân đôi; demo trên điện thoại thật; AC chung |
 | ☑ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
 | ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
-| ☐ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
+| ☑ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
 | ☐ | V2-40 | S | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
 | ☐ | V2-41 | M | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
@@ -77,7 +77,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-30 — Thông báo khẩn
 - [x] V2-31 — Nhắc nợ
 - [x] V2-32 — Phản ánh kèm ảnh
-- [ ] V2-33 — Tiến độ phản ánh
+- [x] V2-33 — Tiến độ phản ánh
 - [ ] V2-40 — Khách thăm (hoãn, D33)
 - [ ] V2-41 — Mượn dụng cụ (hoãn, D33)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
@@ -239,7 +239,7 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 
 ```text
 Task: V2-32 (WBS 3.2.1.2, PBI-017) — Gửi phản ánh kèm ảnh (backend)
-Commit/PR: nhánh hhoangsonnw/feat-v2-32-feedback, code 661f6d1 (7 commit của Codex) cộng commit tài liệu; chưa push, chưa PR
+Commit/PR: nhánh hhoangsonnw/feat-v2-32-feedback, code 661f6d1 (7 commit của Codex) cộng commit tài liệu; PR #97 đã merge (2e29fcc)
 Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần, 12/12/2026):
   - Worker `./mvnw verify`: 534 unit, 0 lỗi. `-Dit.test=FeedbackIT`: 26/26. 5 ca migration chạy riêng bằng user có quyền: 5/5, 0 bỏ qua (log worker, cùng SHA 661f6d1).
   - Verifier chạy lại độc lập trên cây 02fbefea: `qa-full.sh` lượt 1 ĐỎ 1 test (`IdentityCookieIT.loginRotatesCookieAndLogoutOnlyDeletesItsOwnSession`, `DeadlockLoserDataAccessException` khi đăng nhập, lớp chạy trước FeedbackIT, diff V2-32 không đụng identity); lượt 2 cùng cây, DB mới: 534 unit, 393 integration, 0 lỗi, 5 bỏ qua (`CustomFeeIT.qa22`, `PaymentConfirmationIT.qa26`, `DebtReminderIT.qa01/qa02`, `FeedbackIT.qa02`); 5 ca này chạy riêng 5/5, 0 bỏ qua.
@@ -250,5 +250,22 @@ QA: bluemoon-verifier hai lượt (lượt 1 FAIL lỗ hổng chặn, lượt 2 
 Người nhận đầu ra: Sơn; UI và demo điện thoại thật thuộc V2-60; trạng thái hoàn thành thuộc V2-33
 Xác nhận quyết định: D47; Sơn duyệt hợp đồng ngày 12/12/2026 sau 3 vòng hỏi đáp; Kiệt đồng ý theo lời Sơn, không có văn bản
 Chưa kiểm, lỗi còn lại: restore thật (V2-R3); chuỗi hoàn thành qua API rồi dọn (V2-33; dọn chỉ thử bằng dữ liệu dựng SQL và Clock giả); upload 3 ảnh 5 MiB qua Vercel và Funnel (V2-60); bộ nhớ JVM trong container với ảnh 20 megapixel; deadlock của lượt 1 (IdentityCookieIT) chưa tìm ra nguyên nhân, chưa lặp để đo tần suất, chưa chứng minh là lỗi có sẵn; khóa giải mã ảnh dùng chung toàn cục, một tài khoản gửi liên tục ảnh hỏng làm chậm người khác vì lần gửi lỗi không tính vào trần 10; truy vấn ảnh N+1 mỗi trang; `description` đọc được cả từ query string; CHECK của V19 không phân biệt hoa thường; test đua QA-22 phụ thuộc timeout 300 ms; ảnh điện thoại có thể nằm ngang vì không xoay EXIF (Sơn chấp nhận); hộ INACTIVE trong lúc upload (hộ lấy từ principal đầu request); chưa báo bằng văn bản cho Kiệt
+Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
+```
+
+```text
+Task: V2-33 (WBS 3.2.1.2, PBI-018) — Tiến độ và người phụ trách phản ánh (backend)
+Commit/PR: nhánh feat/v2-33-feedback-progress từ origin/main 2e29fcc; Claude viết code (không có lượt Codex viết code), CHƯA commit, chưa push, chưa PR; cây đã kiểm `git write-tree` = 1f61953b2a7a47b7e7c74817e9d2d3810a8e308d
+Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần, 12/12/2026):
+  - `FeedbackProgressIT` (qa01–qa14 và qa10b): 15/15, 0 bỏ qua (qa02 chạy thật vì user qa-db.sh có quyền tạo schema).
+  - Verifier chạy lại độc lập trên cây 1f61953b: `qa-full.sh` 534 unit, 408 integration, 0 lỗi, 6 bỏ qua (`CustomFeeIT.qa22`, `PaymentConfirmationIT.qa26`, `DebtReminderIT.qa01/qa02`, `FeedbackIT.qa02`, `FeedbackProgressIT.qa02`); 6 ca này chạy riêng 6/6, 0 bỏ qua. `IdentityCookieIT` xanh ở cả hai lượt qa-full.
+  - V-01: chỉ thêm V20; V-02: không đụng scripts, frontend, compose, .github, pom, billing, payment (main); V-03: test đổi chỉ `FeedbackProgressIT` (mới) và hai assert phiên bản `"19"→"20"` ở `DebtReminderIT`, `PaymentConfirmationIT`.
+  - Đã đo trên `origin/main` nguyên bản với DB của `qa-db.sh`: `DebtReminderIT.qa11/qa12/qa27` đỏ y hệt (`No database selected`), không do V20; xanh trong `qa-full.sh`.
+  - Phép thử đột biến: bỏ việc che `userId` trong `NotificationService.adminResponse` thì `qa14` đỏ.
+AC: Mới → Đang xử lý → Đã hoàn thành, sai bước 409, không mở lại; người phụ trách là chữ tự do bắt buộc khi nhận (1–100 ký tự, cắt trắng), cư dân và ADMIN đều thấy; mỗi lần đổi trạng thái tạo đúng một thông báo cho người gửi cùng transaction với audit, lỗi thì hoàn tác tất cả; ACCOUNTANT/RESIDENT 403, ẩn danh 401, thiếu CSRF 403; hai ADMIN đồng thời: một 200, một 409; chuỗi hoàn thành qua API rồi dọn đúng mốc 90 ngày và 12 tháng; người phụ trách không vào log, audit, thông báo, body lỗi; ADMIN thấy tin nhưng `userId` bị che ở cả danh sách và thu hồi: qa01–qa14, qa10b PASS.
+QA: bluemoon-verifier hai lượt (lượt 1 FAIL 8 ca vì assert yếu hơn hợp đồng, lượt 2 PASS sau vòng sửa 1). Prepass Codex gpt-6.2-sol: 53 mục (21 CÓ, 25 YẾU, 7 THIẾU), tìm ra lỗi thật: body sai Content-Type trả 500, đã sửa (400 `VALIDATION`). Review Opus 5.5 một lượt: không có lỗi chặn, 3 MAJOR là assert test (qa09, qa10, qa11) đã siết ở vòng sửa 1 và verifier lượt 2 chấm lại PASS; không có lượt Opus thứ hai cho phần test của vòng sửa 1. Vòng sửa dùng 1/2.
+Người nhận đầu ra: Sơn; UI thuộc V2-60; chưa báo Kiệt (cần báo trước khi merge)
+Xác nhận quyết định: D48; Sơn duyệt hợp đồng (G1) ngày 12/12/2026 sau 3 vòng hỏi đáp (C-1 đến C-10, số migration V20, người nhận); C-11 đến C-14 theo mặc định, duyệt cùng hợp đồng; Kiệt chưa xác nhận
+Chưa kiểm, lỗi còn lại: restore thật (V2-R3); UI và điện thoại thật (V2-60); deadlock `complete` đồng thời với purge chỉ có qa10b (10 vòng, cả hai 200) và suy luận khi đọc mã, nếu optimizer quét toàn bảng ở REPEATABLE READ thì một bên có thể 500 và rollback sạch; V20 gồm ba câu DDL không nguyên tử (hỏng giữa chừng phải `flyway repair`); `GlobalExceptionHandler` giờ trả 400 thay vì 500 cho `HttpMediaTypeNotSupportedException` ở mọi endpoint (chỉ route start/complete có `code=VALIDATION`, chỉ có test đích danh ở route feedback); mã `code` chọn theo URI thô nên `/feedback/1/%73tart` sai body nhận 400 không `code`; `strip()` không cắt NBSP; thứ tự lỗi 404 trước 409 không có test riêng; qa11 chỉ kiểm khóa audit STARTED ở qa03; dòng nhắc nợ trong danh sách ADMIN không assert ở qa14 (hồi quy `NotificationIT` xanh); body thông báo có số phản ánh nên ADMIN nối được sang mã hộ qua `GET /feedback` (C-2 chấp nhận); kiểm quyền chỉ ở SecurityConfig, service không tự kiểm role (giống purge); không có `verify.log` của worker vì Claude viết code (nguồn thứ hai là verifier); chưa báo Kiệt
 Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
 ```

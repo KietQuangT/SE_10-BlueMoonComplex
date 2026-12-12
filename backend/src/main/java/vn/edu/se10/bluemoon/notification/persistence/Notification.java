@@ -31,6 +31,8 @@ public class Notification {
     @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     @Column(name = "reminder_due_date") private LocalDate reminderDueDate;
     @Column(name = "reminder_archived_at") private Instant reminderArchivedAt;
+    @Column(name = "feedback_id") private Long feedbackId;
+    @Column(name = "feedback_status", length = 20) private String feedbackStatus;
 
     protected Notification() { }
     public Notification(String title, String body, boolean urgent, String targetType, Long targetHouseholdId,
@@ -45,6 +47,10 @@ public class Notification {
         this.title = "Nhắc nợ phí"; this.body = body; this.urgent = true; this.targetType = "HOUSEHOLD";
         this.targetHouseholdId = householdId; this.createdAt = createdAt; this.reminderDate = date;
         this.reminderDebt = debt; this.reminderCredit = credit; this.reminderDueDate = dueDate;
+    }
+    public Notification(String title, String body, long feedbackId, String feedbackStatus, long targetUserId, Instant createdAt) {
+        this.title = title; this.body = body; this.urgent = false; this.targetType = "ACCOUNT";
+        this.targetUserId = targetUserId; this.feedbackId = feedbackId; this.feedbackStatus = feedbackStatus; this.createdAt = createdAt;
     }
     public void revoke(long actorId, Instant at) { revokedBy = actorId; revokedAt = at; }
     public void archive(Instant at) { reminderArchivedAt = at; }
@@ -66,5 +72,6 @@ public class Notification {
     public BigDecimal getReminderCredit() { return reminderCredit; }
     public LocalDate getReminderDueDate() { return reminderDueDate; }
     public Instant getReminderArchivedAt() { return reminderArchivedAt; }
+    public boolean isFeedbackStatus() { return feedbackId != null; }
     public boolean isReminder() { return reminderDate != null; }
 }
