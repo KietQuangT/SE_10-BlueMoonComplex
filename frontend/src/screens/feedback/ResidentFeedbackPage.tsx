@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -29,6 +29,18 @@ export function ResidentFeedbackPage() {
   }, [location.pathname, location.state, navigate]);
 
   const selected = selectedId === null ? null : data?.content.find((f) => f.id === selectedId) ?? null;
+  const backRef = useRef<HTMLButtonElement>(null);
+  const lastSelectedRef = useRef<number | null>(null);
+  // Trả tiêu điểm: vào chi tiết thì tới nút quay lại, quay về danh sách thì tới đúng hàng vừa mở.
+  useEffect(() => {
+    if (selectedId !== null) {
+      lastSelectedRef.current = selectedId;
+      backRef.current?.focus();
+    } else if (lastSelectedRef.current !== null) {
+      document.querySelector<HTMLElement>(`[data-feedback-id="${lastSelectedRef.current}"]`)?.focus();
+      lastSelectedRef.current = null;
+    }
+  }, [selectedId]);
   const newButton = (
     <>
       <button type="button" className="btn btn-secondary" onClick={() => void reload()} disabled={loading}>
@@ -43,7 +55,7 @@ export function ResidentFeedbackPage() {
   if (selected) {
     return (
       <div className="fb-page fb-resident">
-        <button type="button" className="fb-back" onClick={() => setSelectedId(null)}>
+        <button type="button" ref={backRef} className="fb-back" onClick={() => setSelectedId(null)}>
           <Icon name="arrow-left" size={16} /> Phản ánh của tôi
         </button>
         <section className="surface-box fb-panel">

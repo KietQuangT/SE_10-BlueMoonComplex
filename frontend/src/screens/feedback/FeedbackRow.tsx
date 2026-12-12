@@ -19,6 +19,7 @@ export function FeedbackRow({
     <li>
       <button
         type="button"
+        data-feedback-id={item.id}
         className={`fb-row${selected ? ' active' : ''}`}
         aria-pressed={selected === undefined ? undefined : selected}
         onClick={() => onSelect(item.id)}
