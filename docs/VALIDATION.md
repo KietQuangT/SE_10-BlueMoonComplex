@@ -454,3 +454,12 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Lỗi đã bắt và sửa: body sai Content-Type trả 500 (prepass Codex tìm ra), nay 400 `VALIDATION`. Tám ca test yếu hơn hợp đồng đã siết sau lượt QA 1.
 - `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản (đã đo), xanh trong `qa-full.sh`; không do V20.
 - Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (deadlock complete với purge, V20 không nguyên tử, đổi 500→400 ở mọi endpoint cho Content-Type sai, restore thật, UI).
+
+### V2-40 — đăng ký khách thăm (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D50: `POST /api/v1/resident/visitors`, `GET /api/v1/resident/visitors`, `GET /api/v1/visitors` (ADMIN), `POST /api/v1/visitors/purge` (ADMIN); migration `V21`; không UI (V2-60).
+- Lệnh và kết quả: worker và verifier cùng SHA `2eb5640`: 534 unit; `VisitorIT` 23/23; `qa-full.sh` 431 IT, 0 lỗi, 7 bỏ qua (cần quyền tạo schema) chạy riêng 7/7. Chín đột biến (đọc status trước khóa, bỏ `FOR UPDATE`, bỏ lọc 30 ngày, `<=`/`<` ở purge, trần `>10`, bỏ trần body, offset sai, ngưỡng body lệch một, bỏ lọc cutoff ở ADMIN) đều làm đúng ca tương ứng đỏ.
+- Lỗi đã bắt và sửa: body JSON không giới hạn kích thước (review Opus) nay bị chặn ở 16 KB; verifier tìm ra qa22 phân trang yếu (không phân biệt offset sai) và thiếu ca biên 16.384/16.385 byte, đã siết ở vòng sửa 2; prepass Codex tìm ra rủi ro làm tròn microsecond đẩy đăng ký qua ngày khác, worker đã sửa.
+- `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản, xanh trong `qa-full.sh`; không do V21.
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (restore và bản sao lưu còn tên khách và biển, UI, vai Bảo vệ, deadlock cùng user với Feedback, ký tự điều khiển trong tên, số migration V21 trùng V2-R6).
+

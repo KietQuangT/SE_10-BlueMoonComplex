@@ -123,6 +123,16 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-FBK-007 | Người gửi và ADMIN thấy trạng thái, thời điểm hoàn thành và người phụ trách trong danh sách phản ánh. Người phụ trách (chữ tự do) không vào audit, log, thông báo hay body lỗi; audit chỉ ghi trạng thái trước và sau. | PBI-018, US-033, D48, NFR-003 |
 | FR-FBK-008 | Mỗi lần đổi trạng thái tạo đúng một thông báo cho tài khoản người gửi (mẫu cố định, kèm số phản ánh, không nêu mô tả hay người phụ trách) cùng transaction với đổi trạng thái và audit; lỗi ở bất kỳ phần nào hoàn tác tất cả. Tài khoản người gửi INACTIVE vẫn ghi thông báo. Danh sách ADMIN của thông báo che id người nhận ở loại tin này. | PBI-018, D48, D47 |
 
+### 3.8. Khách thăm
+
+| ID | Yêu cầu và điều kiện kiểm chứng | Nguồn |
+|---|---|---|
+| FR-VIS-001 | RESIDENT có hộ đăng ký khách thăm gồm tên khách (bắt buộc, 1–100 code point sau khi cắt khoảng trắng hai đầu), giờ đến (bắt buộc, ISO-8601 có offset, từ 00:00 hôm nay giờ Asia/Ho_Chi_Minh tới +30 ngày) và biển số (tùy chọn, chuẩn hóa như D38). Không thu CCCD, số điện thoại hay ghi chú. Hộ lấy từ tài khoản; body có khóa lạ, sai kiểu hoặc lớn hơn 16 KB bị 400 `VALIDATION` và không ghi dữ liệu. | D50, PBI-009, US-014 |
+| FR-VIS-002 | Mọi cư dân cùng hộ xem danh sách khách của hộ mình (phân trang); ADMIN xem mọi hộ; ACCOUNTANT nhận 403, ẩn danh 401, thiếu CSRF 403, cư dân không có hộ 403 `HOUSEHOLD_REQUIRED`. Response gồm đúng id, mã hộ, tên khách, giờ đến, biển, giờ tạo; không có tài khoản đăng ký. Không sửa, không hủy. | D50, NFR-003 |
+| FR-VIS-003 | Tối đa 10 đăng ký mỗi hộ cho cùng một ngày đến (giờ VN), vượt thì 409 `VISITOR_LIMIT_EXCEEDED`; hai đăng ký đồng thời ở trần chỉ một thành công (khóa dòng hộ, đọc lại trạng thái hộ dưới khóa). Hộ INACTIVE không đăng ký mới được (409 `HOUSEHOLD_INACTIVE`) nhưng vẫn xem được dữ liệu cũ. | D50, D47 |
+| FR-VIS-004 | Mọi API đọc ẩn khách có giờ đến cách hiện tại hơn 30 ngày (`visit_at <= now − 30 ngày`); ADMIN gọi API dọn để xóa hẳn các dòng đó. Không có job tự chạy. | D50 |
+| FR-VIS-005 | Đăng ký và dọn có audit cùng transaction: đăng ký chỉ ghi mã hộ, dọn chỉ ghi số dòng đã xóa. Tên khách, biển và giờ đến không vào audit, log hay body lỗi. | D50, D12, NFR-003 |
+
 ## 4. Giao diện và dữ liệu
 
 ### 4.1. API và UI
@@ -178,6 +188,7 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-NTF-* | PBI-016; NFR-SEC-002–003; NFR-DATA-002 | V2-30 |
 | FR-FBK-001 đến 005 | PBI-017; NFR-001, 003, 009 | V2-32 |
 | FR-FBK-006 đến 008 | PBI-018; US-033; NFR-001, 003 | V2-33 |
+| FR-VIS-001 đến 005 | PBI-009; US-014; NFR-003 | V2-40 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 
