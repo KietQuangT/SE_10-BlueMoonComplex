@@ -174,7 +174,7 @@ describe('S10 ApiInvoiceDetailPage (M-33)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Thu tiền mặt')).toBeInTheDocument();
+      expect(screen.getByText('Phiếu thu')).toBeInTheDocument();
     });
 
     expect(residentApi.fetchResidentReceipts).toHaveBeenCalledWith(

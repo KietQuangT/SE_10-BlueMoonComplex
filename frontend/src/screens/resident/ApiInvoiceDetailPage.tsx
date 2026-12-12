@@ -1,11 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  fetchResidentBillingSummary,
   fetchResidentInvoiceDetail,
   type ResidentInvoiceDetail,
 } from '../../api/residentBilling';
 import { ApiHttpError } from '../../api/client';
 import { messageForError } from '../../api/errors';
+import {
+  buildCreatePaymentRequestCommand,
+  fetchCurrentPaymentRequest,
+  isLocallyExpired,
+  type ResidentPaymentRequest,
+} from '../../api/paymentRequests';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { Icon } from '../../components/Icon';
@@ -17,6 +24,8 @@ import {
   formatVndDecimal,
 } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
+import { CreatePaymentRequestDialog } from '../paymentRequests/CreatePaymentRequestDialog';
+import { useResidentPaymentCommand } from '../paymentRequests/useResidentPaymentCommand';
 import {
   AllocationHistoryBlock,
   formatResidentQuantity,
@@ -24,6 +33,7 @@ import {
   ResidentInvoiceStatusBadge,
 } from './ResidentBillingHistory';
 import './s10.css';
+import '../paymentRequests/paymentLedger.css';
 
 export function ApiInvoiceDetailPage(): React.ReactElement {
   const { id } = useParams<{ id: string }>();
@@ -42,8 +52,19 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
   const [notFound, setNotFound] = useState(false);
   const [invalidId, setInvalidId] = useState(false);
 
+  // V2-23 single-invoice payment state
+  const { pending: pendingCommand, storageError, busy: cmdBusy, execute } =
+    useResidentPaymentCommand();
+  const [creditStatus, setCreditStatus] = useState<'loading' | 'eligible' | 'has-credit' | 'error'>('loading');
+  const [currentRequest, setCurrentRequest] = useState<ResidentPaymentRequest | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [paymentBanner, setPaymentBanner] = useState<string | null>(null);
+
   const isMountedRef = useRef(true);
   const genRef = useRef(0);
+  const metaGenRef = useRef(0);
   const isBlockedRef = useRef(false);
 
   useEffect(() => {
@@ -51,6 +72,7 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
     return () => {
       isMountedRef.current = false;
       genRef.current++;
+      metaGenRef.current++;
     };
   }, []);
 
@@ -148,10 +170,156 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
     void loadDetail();
   }, [loadDetail, reloadTrigger]);
 
+  const loadPaymentMeta = useCallback(async () => {
+    const gen = ++metaGenRef.current;
+    const keyAtStart = userKeyRef.current;
+    setCreditStatus('loading');
+
+    const [summaryRes, currentRes] = await Promise.allSettled([
+      fetchResidentBillingSummary(),
+      fetchCurrentPaymentRequest(),
+    ]);
+
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart || metaGenRef.current !== gen || isBlockedRef.current) {
+      return;
+    }
+
+    if (summaryRes.status === 'fulfilled') {
+      const credit = BigInt(summaryRes.value.creditBalance || '0');
+      setCreditStatus(credit > 0n ? 'has-credit' : 'eligible');
+    } else {
+      const err = summaryRes.reason;
+      if (err instanceof ApiHttpError) {
+        if (err.problem.status === 401) {
+          handleAuthError(err);
+          return;
+        }
+        if (err.problem.status === 403) {
+          handleForbiddenError(err);
+          return;
+        }
+      }
+      setCreditStatus('error');
+    }
+
+    if (currentRes.status === 'fulfilled') {
+      setCurrentRequest(isLocallyExpired(currentRes.value.expiresAt) ? null : currentRes.value);
+    } else {
+      const err = currentRes.reason;
+      if (err instanceof ApiHttpError) {
+        if (err.problem.status === 401) {
+          handleAuthError(err);
+          return;
+        }
+        if (err.problem.status === 403) {
+          handleForbiddenError(err);
+          return;
+        }
+      }
+      setCurrentRequest(null);
+    }
+  }, [handleAuthError, handleForbiddenError]);
+
+  useEffect(() => {
+    if (detail && detail.invoiceId === Number(id) && detail.invoiceStatus !== 'CANCELLED' && detail.remaining !== '0') {
+      void loadPaymentMeta();
+    } else {
+      metaGenRef.current += 1;
+      setCurrentRequest(null);
+    }
+  }, [detail, id, loadPaymentMeta]);
+
   const handleReloadAll = () => {
     isBlockedRef.current = false;
     setForbiddenError(null);
     setAuthError(false);
+    setPaymentError(null);
+    setReloadTrigger((prev) => prev + 1);
+  };
+
+  const handleCreateSingleInvoice = async () => {
+    if (!detail || cmdBusy || pendingCommand || storageError) return;
+    const keyAtStart = userKeyRef.current;
+    setCreateError(null);
+    setPaymentError(null);
+    setPaymentBanner(null);
+    const command = buildCreatePaymentRequestCommand({
+      invoiceId: detail.invoiceId,
+      label: `Tạo yêu cầu thanh toán hóa đơn kỳ ${formatPeriod(detail.period)}`,
+    });
+    const result = await execute(command, true);
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart) return;
+
+    if (result.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      setCreateDialogOpen(false);
+      navigate('/profile?tab=password');
+      return;
+    }
+
+    if (result.ok) {
+      metaGenRef.current += 1;
+      setCreateDialogOpen(false);
+      if (result.reconciledCurrent) {
+        setCurrentRequest(result.reconciledCurrent);
+        navigate('/resident/payment-request');
+        return;
+      }
+      setCurrentRequest(null);
+      setPaymentBanner(
+        'Yêu cầu thanh toán không còn hiệu lực trên máy chủ. Thông tin hóa đơn đã được tải lại.',
+      );
+      setReloadTrigger((prev) => prev + 1);
+      return;
+    }
+
+    if (result.error) {
+      if (
+        result.errorCode === 'INVOICE_NOT_PAYABLE' ||
+        result.errorCode === 'INVOICE_NOT_FOUND' ||
+        result.errorCode === 'HOUSEHOLD_HAS_CREDIT' ||
+        result.errorCode === 'IDEMPOTENCY_CONFLICT'
+      ) {
+        setCreateDialogOpen(false);
+        setPaymentError(result.error);
+        setReloadTrigger((prev) => prev + 1);
+      } else if (result.unknownOutcome || !result.errorCode) {
+        setCreateDialogOpen(false);
+        setPaymentError(result.error);
+      } else {
+        setCreateError(result.error);
+      }
+    }
+  };
+
+  const handleRetryPending = async () => {
+    if (!pendingCommand || cmdBusy || storageError) return;
+    const keyAtStart = userKeyRef.current;
+    setPaymentError(null);
+    setPaymentBanner(null);
+    const result = await execute(pendingCommand, false);
+    if (!isMountedRef.current || userKeyRef.current !== keyAtStart) return;
+
+    if (result.errorCode === 'PASSWORD_CHANGE_REQUIRED') {
+      navigate('/profile?tab=password');
+      return;
+    }
+
+    if (result.ok) {
+      metaGenRef.current += 1;
+      if (result.reconciledCurrent) {
+        setCurrentRequest(result.reconciledCurrent);
+        navigate('/resident/payment-request');
+        return;
+      }
+      setCurrentRequest(null);
+      setPaymentBanner('Đã đối soát thao tác: hiện không còn yêu cầu đang chờ.');
+      setReloadTrigger((prev) => prev + 1);
+      return;
+    }
+
+    if (result.error) {
+      setPaymentError(result.error);
+    }
     setReloadTrigger((prev) => prev + 1);
   };
 
@@ -236,6 +404,8 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
 
   const isCancelled = detail.invoiceStatus === 'CANCELLED';
   const remainingNonZero = detail.remaining !== '0';
+  const cmdBlocked = cmdBusy || Boolean(pendingCommand) || Boolean(storageError);
+  const canCreateSingle = !isCancelled && remainingNonZero && creditStatus === 'eligible';
 
   return (
     <>
@@ -277,6 +447,45 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
           </div>
         </div>
       )}
+
+      {storageError ? (
+        <div className="notice-box notice-danger" role="alert" style={{ marginBottom: '16px' }}>
+          {storageError}
+        </div>
+      ) : null}
+
+      {paymentError ? (
+        <div className="notice-box notice-danger" role="alert" style={{ marginBottom: '16px' }}>
+          {paymentError}
+        </div>
+      ) : null}
+
+      {paymentBanner ? (
+        <div className="notice-box notice-info" role="status" style={{ marginBottom: '16px' }}>
+          {paymentBanner}
+        </div>
+      ) : null}
+
+      {pendingCommand ? (
+        <section
+          className="notice-box notice-warn v223-pending-banner"
+          aria-label="Thao tác chưa rõ kết quả"
+        >
+          <h2>Thao tác chưa rõ kết quả</h2>
+          <p>{pendingCommand.label}</p>
+          <p className="v223-muted">
+            Hệ thống giữ nguyên mã định danh giao dịch để tránh tạo yêu cầu trùng lặp. Thử gửi lại đúng thao tác này để đối soát.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={cmdBusy}
+            onClick={() => void handleRetryPending()}
+          >
+            {cmdBusy ? 'Đang đối soát...' : 'Thử gửi lại'}
+          </button>
+        </section>
+      ) : null}
 
       {/* Fee lines breakdown */}
       <div className="resident-split">
@@ -332,6 +541,50 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
               <dd className="field-hint">Gồm tiền thu áp dụng và số dư đã bù trừ</dd>
             </div>
           </dl>
+
+          {!isCancelled && remainingNonZero ? (
+            <div className="v223-balance-cta" style={{ marginTop: '16px' }}>
+              {creditStatus === 'has-credit' ? (
+                <div className="v223-notice v223-notice-warn" role="note">
+                  <Icon name="alert" size={17} />
+                  <div>
+                    <strong>Hộ đang có số dư nộp thừa</strong>
+                    <p>Vui lòng liên hệ kế toán để bù trừ số dư trước khi tạo yêu cầu QR.</p>
+                  </div>
+                </div>
+              ) : creditStatus === 'eligible' ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={cmdBlocked}
+                    onClick={() => {
+                      setCreateError(null);
+                      setCreateDialogOpen(true);
+                    }}
+                  >
+                    <Icon name="qr" size={17} />
+                    Thanh toán hóa đơn này
+                  </button>
+                  <small className="v223-muted">Thanh toán QR mô phỏng · Không chuyển tiền thật</small>
+                </>
+              ) : creditStatus === 'error' ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => void loadPaymentMeta()}
+                >
+                  Kiểm tra điều kiện thanh toán QR
+                </button>
+              ) : null}
+
+              {currentRequest ? (
+                <Link to="/resident/payment-request" className="btn btn-secondary">
+                  Xem yêu cầu đang chờ (#{currentRequest.requestId})
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </section>
       </div>
 
@@ -365,6 +618,23 @@ export function ApiInvoiceDetailPage(): React.ReactElement {
           </p>
         </section>
       )}
+
+      {canCreateSingle ? (
+        <CreatePaymentRequestDialog
+          open={createDialogOpen}
+          scope="SINGLE"
+          period={detail.period}
+          amount={detail.remaining}
+          existingPending={currentRequest}
+          busy={cmdBusy}
+          error={createError}
+          onConfirm={() => void handleCreateSingleInvoice()}
+          onCancel={() => {
+            setCreateDialogOpen(false);
+            setCreateError(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { ApiHttpError } from '../../api/client';
 import type { Page } from '../../api/billing';
 import { allocationHistory, businessDate, businessToday, clearPending, creditBalance, invoiceDetail, invoiceSummary, listPaymentInvoices, loadPending, previewReceipt, receiptHistory, savePending, sendPending, type CreditAllocation, type InvoiceDetail, type PaymentInvoice, type PaymentReceipt, type PendingPayment, type Summary } from '../../api/payments';
@@ -187,7 +188,7 @@ export function ApiCollectionsPage() {
           <h3 id="s09-receipts" className="box-title finance-panel-heading">Lịch sử biên lai</h3>
           {!receipts.content.length ? <p className="surface-box-pad finance-panel-text">Chưa có biên lai.</p> : <ol className="s09-receipts">
             {receipts.content.map((item) => <li key={item.receiptId} className="surface-box-pad">
-              <p className="field-hint">#{item.receiptId} · {formatBusinessDate(item.paidOn)}{item.hasLateReason && ' · Có lý do'}</p>
+              <p className="field-hint">#{item.receiptId} · {formatBusinessDate(item.paidOn)}{item.method === 'QR_SIM' ? ' · QR mô phỏng' : item.method === 'CASH' ? ' · Tiền mặt' : ''}{item.hasLateReason && ' · Có lý do'}</p>
               <div className="s09-heading-row">
                 <strong className="tabular">{formatVnd(item.amount)}</strong>
                 <StatusBadge label={statusLabel[item.status]} tone={item.status === 'POSTED' ? 'paid' : 'neutral'} />
@@ -196,6 +197,7 @@ export function ApiCollectionsPage() {
               <p className="field-hint">Trả nợ {formatVnd(item.appliedAmount)} · Dư {formatVnd(item.creditAmount)}</p>
               {(item.hasVoidReason || item.voidedAt) && <p className="field-hint">{item.hasVoidReason && 'Có lý do hủy'}{item.voidedAt && ` · ${formatInstantVn(item.voidedAt)}`}</p>}
               <div className="s09-actions">
+                {accountant && item.status === 'POSTED' && <ReceiptPrintAction receiptId={item.receiptId} />}
                 {item.activeAllocationCount > 0 && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSourceReceipt(item.receiptId); setAllocationPage(0); }}>Xem {item.activeAllocationCount} phân bổ</button>}
                 {accountant && item.status === 'POSTED' && item.canVoid && <button type="button" className="btn btn-secondary btn-sm" disabled={blocked} onClick={() => start({ kind: 'void', receipt: item })}>Hủy biên lai</button>}
               </div>
@@ -219,6 +221,23 @@ export function ApiCollectionsPage() {
       {(action?.kind === 'void' || action?.kind === 'reverse') && <label className="form-field">Lý do<textarea className="input" maxLength={255} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
     </FormDialog>
   </div>;
+}
+
+function ReceiptPrintAction({ receiptId }: { receiptId: number }) {
+  const inRouter = useInRouterContext();
+  const to = `/accountant/receipts/${receiptId}`;
+  if (!inRouter) {
+    return (
+      <a href={to} className="btn btn-secondary btn-sm">
+        In biên lai
+      </a>
+    );
+  }
+  return (
+    <Link to={to} state={{ from: '/accountant/collections' }} className="btn btn-secondary btn-sm">
+      In biên lai
+    </Link>
+  );
 }
 
 function loadPendingSafely(actor: string): PendingPayment | null {

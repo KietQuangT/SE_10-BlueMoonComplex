@@ -58,6 +58,7 @@ export interface ResidentReceipt {
   amount: string;
   appliedAmount: string;
   creditAmount: string;
+  method?: 'CASH' | 'QR_SIM';
   status: ReceiptStatus;
   voidedAt: string | null;
   hasLateReason: boolean;
