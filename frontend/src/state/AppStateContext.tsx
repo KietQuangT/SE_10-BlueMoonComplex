@@ -75,6 +75,12 @@ export interface FeedbackFormDraft {
 
 export const EMPTY_FEEDBACK_DRAFT: FeedbackFormDraft = { description: '', images: [], householdId: null, uncertain: false };
 
+/** Đánh dấu "chưa biết đã gửi hay chưa" — bỏ qua khi bản nháp đã bị xóa (đăng xuất/đổi tài khoản) trong lúc chờ phản hồi. */
+export function markFeedbackUncertain(draft: FeedbackFormDraft, householdId: number | null): FeedbackFormDraft {
+  if (draft.description === '' && draft.images.length === 0) return draft;
+  return { ...draft, householdId, uncertain: true };
+}
+
 interface AppStateValue {
   mode: DataSourceMode;
   setMode: (next: DataSourceMode) => void;

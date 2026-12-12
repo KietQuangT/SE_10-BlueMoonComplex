@@ -21,6 +21,7 @@ export function FeedbackImageViewer({
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const rotateRef = useRef<HTMLButtonElement | null>(null);
   const [rotation, setRotation] = useState(0);
   const total = images.length;
   const image = images[index];
@@ -43,6 +44,13 @@ export function FeedbackImageViewer({
     if (total === 0) onClose();
   }, [total, onClose]);
 
+  // Nút Trước/Sau bị vô hiệu ở đầu/cuối dãy: giữ tiêu điểm trong hộp thoại thay vì để rơi ra ngoài.
+  useEffect(() => {
+    const active = document.activeElement;
+    const lost = active === document.body || (active instanceof HTMLButtonElement && active.disabled);
+    if (lost) rotateRef.current?.focus();
+  }, [index]);
+
   const go = (next: number) => {
     if (next < 0 || next >= total) return;
     setRotation(0);
@@ -55,7 +63,7 @@ export function FeedbackImageViewer({
     <dialog
       ref={dialogRef}
       className="fb-viewer"
-      aria-label={`Ảnh ${index + 1} trên ${total}`}
+      aria-labelledby="fb-viewer-title"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -66,7 +74,7 @@ export function FeedbackImageViewer({
       }}
     >
       <div className="fb-viewer-head">
-        <h2 className="fb-viewer-title">Ảnh {index + 1}/{total}</h2>
+        <h2 id="fb-viewer-title" className="fb-viewer-title" aria-live="polite">Ảnh {index + 1}/{total}</h2>
         <button type="button" className="btn btn-secondary" onClick={onClose}>
           <Icon name="close" size={16} /> Đóng ảnh
         </button>
@@ -91,7 +99,7 @@ export function FeedbackImageViewer({
         <button type="button" className="btn btn-secondary" disabled={index <= 0} onClick={() => go(index - 1)}>
           Trước
         </button>
-        <button type="button" className="btn btn-secondary" onClick={() => setRotation((r) => (r + 90) % 360)}>
+        <button type="button" ref={rotateRef} className="btn btn-secondary" onClick={() => setRotation((r) => (r + 90) % 360)}>
           <Icon name="rotate" size={16} /> Xoay ảnh
         </button>
         <button type="button" className="btn btn-secondary" disabled={index >= total - 1} onClick={() => go(index + 1)}>

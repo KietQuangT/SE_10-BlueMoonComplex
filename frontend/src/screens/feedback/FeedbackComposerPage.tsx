@@ -13,7 +13,7 @@ import {
 } from '../../api/feedback';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
-import { EMPTY_FEEDBACK_DRAFT, useAppState } from '../../state/AppStateContext';
+import { EMPTY_FEEDBACK_DRAFT, markFeedbackUncertain, useAppState } from '../../state/AppStateContext';
 import { useFeedbackActor } from './feedbackShared';
 import './feedback.css';
 
@@ -169,7 +169,7 @@ export function FeedbackComposerPage() {
         // Không biết đã tạo bản ghi hay chưa: giữ bản nháp, tuyệt đối không tự gửi lại.
         // Ghi cờ cả khi người dùng đã rời màn hình, để danh sách vẫn cảnh báo.
         // Bỏ qua nếu bản nháp đã bị xóa (đăng xuất/đổi tài khoản) trong lúc chờ phản hồi.
-        setFeedbackDraft((d) => (d.description === '' && d.images.length === 0 ? d : { ...d, householdId, uncertain: true }));
+        setFeedbackDraft((d) => markFeedbackUncertain(d, householdId));
       } else if (mountedRef.current) {
         if (err instanceof ApiHttpError && err.problem.code === 'HOUSEHOLD_INACTIVE') setInactive(true);
         setSubmitError(feedbackErrorMessage(err));
