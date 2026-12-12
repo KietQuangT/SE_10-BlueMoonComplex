@@ -29,7 +29,9 @@ public class VisitorController {
         service.household(user);
         try {
             if (request.getContentType()==null || !MediaType.APPLICATION_JSON.isCompatibleWith(MediaType.parseMediaType(request.getContentType()))) throw new BadRequestException("VALIDATION");
-            return ResponseEntity.status(HttpStatus.CREATED).body(service.register(user,mapper.readTree(request.getInputStream())));
+            byte[] body=request.getInputStream().readNBytes(16_385);
+            if (body.length>16_384) throw new BadRequestException("VALIDATION");
+            return ResponseEntity.status(HttpStatus.CREATED).body(service.register(user,mapper.readTree(body)));
         } catch (IOException | tools.jackson.core.JacksonException | org.springframework.http.InvalidMediaTypeException ex) { throw new BadRequestException("VALIDATION"); }
     }
     @GetMapping("/resident/visitors")
