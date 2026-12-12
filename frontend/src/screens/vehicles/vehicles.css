@@ -1,0 +1,422 @@
+/* ==========================================================================
+   V2-60 Phase B — V2-10 Vehicle Registry (Scoped Midnight Print styles)
+   Follows approved bluemoon-community-desk.html including final visual audit:
+   - Shared 3-column desktop / 2-column <=800px grid for both cars & motorbikes
+   - Equal card/slot geometry (min-height 166px desktop, 150px <=800px, 130px <=480px)
+   - Flat surfaces, fine hairline borders, ~5px radius, tabular plates
+   ========================================================================== */
+
+.v260-house-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin: 0 0 18px;
+}
+
+.v260-house-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 10px 2px;
+  min-height: 44px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.v260-house-tabs button:hover {
+  color: var(--ink-primary);
+}
+
+.v260-house-tabs button.active {
+  color: var(--ink-primary);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+
+.v260-house-tabs button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.v260-vehicles {
+  display: grid;
+  gap: 20px;
+}
+
+.v260-house-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--surface-panel);
+  font-size: 13.5px;
+}
+
+.v260-house-summary-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v260-house-summary-counts {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.v260-vehicle-group {
+  display: grid;
+  gap: 10px;
+}
+
+.v260-vehicle-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.v260-vehicle-group-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.v260-vehicle-group-head span {
+  font-size: 13px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared 3-column desktop geometry for both Ô tô and Xe máy */
+.v260-vehicle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.v260-vehicle-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 166px;
+  padding: 15px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--surface-panel);
+}
+
+.v260-vehicle-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v260-vehicle-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.v260-vehicle-plate {
+  font-size: clamp(18px, 2.2vw, 25px);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+  color: var(--ink-primary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.v260-vehicle-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.v260-vehicle-bottom .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.v260-vehicle-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 166px;
+  padding: 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-muted);
+  text-align: center;
+  font-size: 13.5px;
+}
+
+button.v260-vehicle-slot {
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+button.v260-vehicle-slot:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--surface-elevated);
+  color: var(--ink-primary);
+}
+
+button.v260-vehicle-slot:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button.v260-vehicle-slot:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.v260-vehicle-slot-title {
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.v260-vehicle-slot-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.v260-vehicle-empty-group {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 5px;
+  font-size: 13.5px;
+  color: var(--ink-muted);
+}
+
+.v260-vehicle-footnote {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+/* Stopped vehicle collapsible history (ADMIN / ACCOUNTANT only) ----------- */
+.v260-history-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--surface-panel);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.v260-history-toggle:hover {
+  background: var(--surface-elevated);
+}
+
+.v260-history-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.v260-history-list {
+  margin-top: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--surface-panel);
+  overflow: hidden;
+}
+
+.v260-history-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(80px, auto) minmax(180px, 1.4fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+.v260-history-row:last-child {
+  border-bottom: 0;
+}
+
+.v260-history-plate {
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+.v260-history-dates {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Register dialog normalized preview -------------------------------------- */
+.v260-plate-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--surface-elevated);
+  font-size: 13px;
+}
+
+.v260-plate-preview strong {
+  font-size: 17px;
+  letter-spacing: 0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+
+/* Accountant S09 vehicle header action & panel ---------------------------- */
+.v260-s09-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.v260-s09-head .btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.v260-s09-vehicle-panel {
+  grid-column: 1 / -1;
+  padding: 16px;
+}
+
+.v260-s09-vehicle-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.v260-s09-vehicle-panel-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Responsive rules matching approved HTML --------------------------------- */
+@media (max-width: 1050px) {
+  .v260-vehicle-card {
+    padding: 13px;
+  }
+}
+
+@media (max-width: 800px) {
+  .v260-vehicle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .v260-vehicle-card,
+  .v260-vehicle-slot {
+    min-height: 150px;
+  }
+
+  .v260-vehicle-plate {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .v260-house-tabs {
+    gap: 18px;
+  }
+
+  .v260-vehicle-card {
+    padding: 12px;
+    gap: 7px;
+  }
+
+  .v260-vehicle-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .v260-vehicle-plate {
+    font-size: 17px;
+    letter-spacing: 0.02em;
+  }
+
+  .v260-vehicle-bottom {
+    display: block;
+  }
+
+  .v260-vehicle-bottom .btn {
+    width: 100%;
+    margin-top: 7px;
+  }
+
+  .v260-vehicle-slot {
+    min-height: 130px;
+    padding: 10px;
+  }
+
+  .v260-history-row {
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+  }
+
+  .v260-history-dates {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 340px) {
+  .v260-house-tabs {
+    gap: 14px;
+  }
+
+  .v260-vehicle-grid {
+    gap: 8px;
+  }
+
+  .v260-vehicle-card {
+    padding: 10px;
+  }
+
+  .v260-vehicle-plate {
+    font-size: 16px;
+  }
+}

@@ -10,6 +10,7 @@ import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components
 import { formatBusinessDate, formatInstantVn, formatPeriod, formatVnd } from '../../lib/format';
 import { useAppState } from '../../state/AppStateContext';
 import { Pager } from '../s08/Pager';
+import { VehicleRegistrySection } from '../vehicles/VehicleRegistrySection';
 
 type Action = { kind: 'receipt' } | { kind: 'allocation' } | { kind: 'void'; receipt: PaymentReceipt } | { kind: 'reverse'; allocation: CreditAllocation };
 const statusLabel: Record<string, string> = { UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Đã thanh toán một phần', PAID: 'Đã thanh toán', POSTED: 'Đã ghi nhận', VOIDED: 'Đã hủy', ACTIVE: 'Đang hiệu lực', REVERSED: 'Đã đảo' };
@@ -36,6 +37,7 @@ export function ApiCollectionsPage() {
   const [error, setError] = useState(''); const [success, setSuccess] = useState('');
   const [action, setAction] = useState<Action | null>(null); const [amount, setAmount] = useState('');
   const [paidOn, setPaidOn] = useState(businessToday); const [reason, setReason] = useState(''); const [formError, setFormError] = useState('');
+  const [showVehicles, setShowVehicles] = useState(false);
   const failureRef = useRef(handleCallFailure); failureRef.current = handleCallFailure;
   const detailHeading = useRef<HTMLHeadingElement>(null);
 
@@ -45,7 +47,7 @@ export function ApiCollectionsPage() {
     setSelected(null); setDetail(null); setSummary(null); setCredit(null); setReceipts(null); setAllocations(null);
     setAction(null); setAmount(''); setReason(''); setError(''); setSuccess(''); setList(null); setListError(''); setDetailError('');
     setQuery(''); setPeriod(''); setStatus(''); setFilter({ q: '', period: '', paymentStatus: '', page: 0 });
-    setReceiptPage(0); setAllocationPage(0); setSourceReceipt(null);
+    setReceiptPage(0); setAllocationPage(0); setSourceReceipt(null); setShowVehicles(false);
     try { setPending(actor ? loadPending(actor) : null); setStorageError(''); }
     catch { setPending(null); setStorageError('Không đọc được giao dịch đang chờ. Liên hệ quản trị viên để đối soát.'); }
   }, [actor]);
@@ -167,7 +169,17 @@ export function ApiCollectionsPage() {
     </section>
     {selected && <section className="s09-detail" aria-labelledby="s09-detail">
       <div className="surface-box s09-balance">
-        <h2 id="s09-detail" className="box-title finance-panel-heading" ref={detailHeading} tabIndex={-1}>Căn {selected.apartmentCode} · {selected.householdCode} · Kỳ {formatPeriod(selected.period)}</h2>
+        <div className="v260-s09-head finance-panel-heading">
+          <h2 id="s09-detail" className="box-title" ref={detailHeading} tabIndex={-1} style={{ margin: 0 }}>Căn {selected.apartmentCode} · {selected.householdCode} · Kỳ {formatPeriod(selected.period)}</h2>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={showVehicles}
+            onClick={() => setShowVehicles((prev) => !prev)}
+          >
+            {showVehicles ? 'Ẩn phương tiện' : 'Xem phương tiện'}
+          </button>
+        </div>
         {detailError ? <ErrorRetryPanel message={detailError} onRetry={() => setGeneration((n) => n + 1)} /> : !detail || !summary || credit === null || !receipts || !allocations ? <SkeletonRows rows={3} /> : <>
           <div className="surface-box-pad s09-balance-body">
             <dl className="s09-due"><dt>Số tiền còn nợ</dt><dd className="station-figure">{formatVnd(summary.remaining)}</dd></dl>
@@ -183,6 +195,31 @@ export function ApiCollectionsPage() {
           </div>
         </>}
       </div>
+      {showVehicles && (
+        <section className="surface-box v260-s09-vehicle-panel" aria-label={`Phương tiện hộ ${selected.householdCode}`}>
+          <div className="v260-s09-vehicle-panel-head">
+            <h3>Phương tiện · Hộ {selected.householdCode} · Căn {selected.apartmentCode}</h3>
+          </div>
+          <VehicleRegistrySection
+            viewerRole="ACCOUNTANT"
+            householdId={selected.householdId}
+            householdCode={selected.householdCode}
+            apartmentCode={selected.apartmentCode}
+            actor={actor}
+            onCallFailure={failureRef.current}
+            headerAction={
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ minWidth: '44px', minHeight: '44px' }}
+                onClick={() => setShowVehicles(false)}
+              >
+                Đóng
+              </button>
+            }
+          />
+        </section>
+      )}
       {!detailError && detail && summary && credit !== null && receipts && allocations && <>
         <section className="surface-box" aria-labelledby="s09-receipts">
           <h3 id="s09-receipts" className="box-title finance-panel-heading">Lịch sử biên lai</h3>
