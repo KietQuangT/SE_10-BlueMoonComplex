@@ -43,7 +43,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
 | ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☑ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
-| ☐ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
+| ☑ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
 | ☐ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
 ## D. Định danh, quỹ, UI, nghiệm thu (WBS 3.3)
@@ -78,7 +78,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-31 — Nhắc nợ
 - [x] V2-32 — Phản ánh kèm ảnh
 - [x] V2-33 — Tiến độ phản ánh
-- [ ] V2-40 — Khách thăm (bỏ hoãn, D49)
+- [x] V2-40 — Khách thăm (bỏ hoãn, D49)
 - [ ] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
 - [ ] V2-51 — Quỹ bảo trì (bỏ hoãn, D49; đang bị chặn)
@@ -268,4 +268,22 @@ Người nhận đầu ra: Sơn; UI thuộc V2-60; chưa báo Kiệt (cần báo
 Xác nhận quyết định: D48; Sơn duyệt hợp đồng (G1) ngày 12/12/2026 sau 3 vòng hỏi đáp (C-1 đến C-10, số migration V20, người nhận); C-11 đến C-14 theo mặc định, duyệt cùng hợp đồng; Kiệt chưa xác nhận
 Chưa kiểm, lỗi còn lại: restore thật (V2-R3); UI và điện thoại thật (V2-60); deadlock `complete` đồng thời với purge chỉ có qa10b (10 vòng, cả hai 200) và suy luận khi đọc mã, nếu optimizer quét toàn bảng ở REPEATABLE READ thì một bên có thể 500 và rollback sạch; V20 gồm ba câu DDL không nguyên tử (hỏng giữa chừng phải `flyway repair`); `GlobalExceptionHandler` giờ trả 400 thay vì 500 cho `HttpMediaTypeNotSupportedException` ở mọi endpoint (chỉ route start/complete có `code=VALIDATION`, chỉ có test đích danh ở route feedback); mã `code` chọn theo URI thô nên `/feedback/1/%73tart` sai body nhận 400 không `code`; `strip()` không cắt NBSP; thứ tự lỗi 404 trước 409 không có test riêng; qa11 chỉ kiểm khóa audit STARTED ở qa03; dòng nhắc nợ trong danh sách ADMIN không assert ở qa14 (hồi quy `NotificationIT` xanh); body thông báo có số phản ánh nên ADMIN nối được sang mã hộ qua `GET /feedback` (C-2 chấp nhận); kiểm quyền chỉ ở SecurityConfig, service không tự kiểm role (giống purge); không có `verify.log` của worker vì Claude viết code (nguồn thứ hai là verifier); chưa báo Kiệt
 Kết luận: tick phần backend theo bằng chứng trên, kèm các điểm trên.
+```
+
+```text
+Task: V2-40 (WBS 3.2.1.3, PBI-009) — đăng ký khách thăm (backend)
+Commit/PR: nhánh hhoangsonnw/feat-v2-40 từ main 9f2e5e8; worker Codex viết code, 3 commit: 754ea39 (code), c1e729d (vòng sửa 1), 2eb5640 (vòng sửa 2, chỉ test); CHƯA push, chưa PR; cây đã kiểm = 2eb5640
+Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần, 12/12/2026, cùng SHA 2eb5640):
+  - `verify` đơn vị: 534/534. `VisitorIT` (qa01–qa23): 23/23, 0 bỏ qua, trên DB của qa-db.sh.
+  - Verifier chạy lại độc lập `qa-full.sh`: 431 IT, 0 lỗi, 7 bỏ qua (cần quyền tạo schema: `VisitorIT.qa17`, `FeedbackProgressIT.qa02`, `PaymentConfirmationIT.qa26`, `DebtReminderIT.qa01/qa02`, `FeedbackIT.qa02`, `CustomFeeIT.qa22`); 7 ca này chạy riêng trên DB có quyền: 7/7 xanh.
+  - V-01: chỉ thêm V21; V-02: không đụng frontend, scripts, .github, docker/compose, pom, billing, payment (main), notification, backup.sh, docs; V-03: ba IT cũ (`DebtReminderIT`, `PaymentConfirmationIT`, `FeedbackProgressIT`) mỗi file đúng 1 dòng "20"→"21".
+  - Đột biến (verifier, bản sao tạm): đọc status trước `FOR UPDATE` → qa09, qa07 đỏ; bỏ `FOR UPDATE` → qa07, qa09 đỏ; bỏ lọc 30 ngày ở đọc → qa11 đỏ; purge `<=` thành `<` → qa15 đỏ; trần `>=10` thành `>10` → qa06, qa07, qa13 đỏ; bỏ trần body → qa03 đỏ; offset = page → qa22 đỏ; bỏ riêng dòng kiểm 16.384 byte hoặc ngưỡng `>16_385` → qa23 đỏ; bỏ lọc cutoff ở GET ADMIN → qa21 đỏ.
+  - `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt `origin/main`, xanh trong `qa-full.sh`; không do V21.
+AC: đăng ký lưu đúng hộ (từ tài khoản), giờ đến, biển chuẩn hóa D38 (qa01, qa02); từ chối dữ liệu sai, khóa lạ, body quá 16 KB (qa03, qa04, qa23); cửa sổ giờ theo giờ VN (qa05); trần 10 mỗi hộ mỗi ngày kể cả đua đồng thời (qa06, qa07); hộ INACTIVE 409 và đọc lại trạng thái dưới khóa (qa08, qa09); 401/403, ACCOUNTANT 403, cư dân chỉ thấy hộ mình, ADMIN thấy mọi hộ, đường dẫn mã hóa không mở rộng quyền (qa10–qa12, qa20); không PII trong log, audit, body lỗi (qa13); audit cùng transaction, lỗi audit thì hoàn tác (qa14); ẩn và dọn đúng mốc 30 ngày (qa11, qa15, qa21); schema V21 và nâng cấp từ V20 (qa16, qa17); phân trang đúng (qa11, qa22)
+QA: bluemoon-verifier (Sonnet) ba lượt (754ea39 PASS qa01–qa19; c1e729d tìm ra qa22 yếu và thiếu ca biên 16.384/16.385; 2eb5640 PASS 23 ca, mọi đột biến đỏ đúng ca). Prepass Codex gpt-6.2-sol: 28 CÓ, 11 YẾU, 6 THIẾU (rủi ro làm tròn microsecond qua ngày đã được worker sửa). Review Opus 5.5: lượt 1 ĐẠT KÈM LƯU Ý (Q1 trần body, N1–N6), lượt sửa 1 ĐẠT; vòng sửa 2 chỉ sửa test, kiểm bằng đột biến của verifier, không có lượt Opus riêng. Vòng sửa dùng 2/2.
+Người nhận đầu ra: Sơn (UI thuộc V2-60); Kiệt phụ trách task
+Xác nhận quyết định: D50; Sơn duyệt hợp đồng (G1) ngày 12/12/2026 sau phỏng vấn Q1–Q12; Kiệt đồng ý theo lời Sơn; chưa có văn bản của Quân, Tuấn, PO/giảng viên
+Lệch ngoài mô tả hợp đồng (đã duyệt trong lúc làm): qa16 dùng `DataAccessException` kèm mã MySQL 3819/1406/1452 thay cho `DataIntegrityViolationException`; qa09 quan sát chờ khóa bằng `information_schema.PROCESSLIST` (trạng thái `statistics`, hạn 10 giây) vì user QA không có quyền `performance_schema`; qa12 phần ADMIN dùng MockMvc; qa14 `doThrow` trên đối tượng đích; ẩn danh POST không CSRF theo hành vi chung (không kiểm); thêm trần body 16 KB (400 `VALIDATION`) ngoài hợp đồng gốc theo review Opus, Sơn duyệt.
+Chưa kiểm, lỗi còn lại: restore thật và bản sao lưu (tên và biển còn trong backup sau 30 ngày; V2-R3); UI và điện thoại thật (V2-60); vai Bảo vệ không có nên PBI-009 chỉ đạt một phần; tên khách chấp nhận ký tự điều khiển, RTL, ZWJ (Sơn chốt giữ, UI phải escape); deadlock có thể xảy ra khi cùng một user gửi phản ánh và đăng ký khách đồng thời (thứ tự khóa ngược nhau, InnoDB hủy một bên: 500, rollback sạch; đã ghi comment `ponytail:`); đếm trần dựa vào thứ tự câu lệnh ở REPEATABLE READ (đã ghi comment); `server.tomcat.max-swallow-size` 32 MB đọc bỏ phần body thừa sau 400 (cấu hình có từ trước); chưa đối chiếu từng dòng ERROR trong log IT; `CurrentAccountFilter` và chuyển hộ hoặc khóa tài khoản khi đang có đăng ký chưa kiểm; V21 và V2-R6 cùng cần số migration: ai merge sau phải đổi số.
+Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 ```
