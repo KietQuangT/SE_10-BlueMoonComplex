@@ -43,15 +43,15 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-31 | M | Sơn | 3.2.1.1, PBI-020: job nhắc nợ kèm QR | V2-30, V2-20; Q2-10 | Quá hạn 5 ngày, lặp 30 ngày, cấu hình được (tối thiểu 7); số nợ, hạn, nút QR (US-030); xét số dư thừa; chạy trùng hoặc nhiều instance không gửi đôi; trả xong không nhắc; test bằng `Clock` giả |
 | ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☑ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
-| ☐ | V2-40 | S | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
-| ☐ | V2-41 | M | Kiệt | **Đã hoãn (D33).** 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
+| ☐ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
+| ☐ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
 ## D. Định danh, quỹ, UI, nghiệm thu (WBS 3.3)
 
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
-| ☐ | V2-51 | M | Sơn; Quân | **Đã hoãn (D33).** 3.3.1.1: công khai quỹ bảo trì | Q2-15; sổ ghi khoản chi chưa có task nào. **Đang bị chặn** | Số dư đầu + thu − chi = cuối; chỉ báo cáo đã duyệt được công khai; không suy từ tiền thu phí |
+| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ bảo trì | Q2-15; sổ ghi khoản chi chưa có task nào. **Đang bị chặn** | Số dư đầu + thu − chi = cuối; chỉ báo cáo đã duyệt được công khai; không suy từ tiền thu phí |
 | ☐ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
@@ -78,10 +78,10 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-31 — Nhắc nợ
 - [x] V2-32 — Phản ánh kèm ảnh
 - [x] V2-33 — Tiến độ phản ánh
-- [ ] V2-40 — Khách thăm (hoãn, D33)
-- [ ] V2-41 — Mượn dụng cụ (hoãn, D33)
+- [ ] V2-40 — Khách thăm (bỏ hoãn, D49)
+- [ ] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
-- [ ] V2-51 — Quỹ bảo trì (hoãn, D33)
+- [ ] V2-51 — Quỹ bảo trì (bỏ hoãn, D49; đang bị chặn)
 - [ ] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
 - [ ] V2-71 — E2E và nghiệm thu

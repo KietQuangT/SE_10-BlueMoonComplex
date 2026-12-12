@@ -25,7 +25,7 @@ Tám công việc WBS (`docs/sources/WBS_EXECUTION.csv`, trạng thái mọi dò
 | 3.3.1.1 | VNeID mô phỏng, báo cáo quỹ bảo trì | Sơn | 12 | 11/12–11/02 | 005 |
 | 3.3.1.2 | E2E, hiệu năng 10k, nghiệm thu | Tuấn, cả nhóm | 16 | 12/02–19/02 | |
 
-Ưu tiên theo backlog: **Must** PBI-014, 017. **Should** 016, 018, 020. **Could** 005, 009, 019. **Đã chốt (D33):** hoãn cả 3.2.1.3 và 3.3.1.1 (PBI-005, 009, 019, quỹ).
+Ưu tiên theo backlog: **Must** PBI-014, 017. **Should** 016, 018, 020. **Could** 005, 009, 019. **Đã chốt (D33):** hoãn cả 3.2.1.3 và 3.3.1.1 (PBI-005, 009, 019, quỹ). **Sửa bởi D49 (12/12/2026):** bỏ hoãn PBI-009, PBI-019 và quỹ; chỉ còn hoãn PBI-005 (VNeID).
 
 **Ngoài phạm vi:** thanh toán, VNeID, push thật; hóa đơn thuế và ký số (FE-047); camera; thông tin liên hệ hàng xóm (FE-015); yêu cầu dịch vụ và vi phạm xe (FE-036, không phải công thức phí xe, xem `docs/SOURCE_REVIEW.md`).
 
@@ -151,10 +151,10 @@ Hội đồng AI đề xuất; nhóm và PO/giảng viên đồng ý ngày 07/12
 
 | Mã | Quyết định | Nếu sau này mở lại thì làm theo | Ai xác nhận |
 |---|---|---|---|
-| Q2-12 khách (PBI-009) | Hoãn | Cư dân khai tên, giờ, biển số tùy chọn; không CCCD; hộ đó và ADMIN xem; dọn sau 30 ngày | Kiệt, nhóm, giảng viên |
-| Q2-13 dụng cụ (PBI-019) | Hoãn | ADMIN quản danh mục; ca một giờ; unique (món, ca); hộ hủy trước giờ; ADMIN ghi trả; không phí | Kiệt, nhóm, giảng viên |
+| Q2-12 khách (PBI-009) | Bỏ hoãn (D49); quy tắc dưới đây là đề xuất, chưa duyệt, G1 của V2-40 xác nhận | Cư dân khai tên, giờ, biển số tùy chọn; không CCCD; hộ đó và ADMIN xem; dọn sau 30 ngày | Kiệt, nhóm, giảng viên |
+| Q2-13 dụng cụ (PBI-019) | Bỏ hoãn (D49); quy tắc dưới đây là đề xuất, chưa duyệt, G1 của V2-41 xác nhận | ADMIN quản danh mục; ca một giờ; unique (món, ca); hộ hủy trước giờ; ADMIN ghi trả; không phí | Kiệt, nhóm, giảng viên |
 | Q2-14 VNeID (PBI-005) | Hoãn | ADMIN nối account với nhân khẩu; dữ liệu giả; không khớp đúng một account `ACTIVE` thì từ chối; đổi session ID; CCCD không vào log, URL, response | Sơn, nhóm, giảng viên |
-| Q2-15 quỹ | Hoãn; không suy quỹ từ tiền phí | Cần sổ thu chi, số dư đầu và giờ cho FE-027 | Sơn, nhóm, giảng viên |
+| Q2-15 quỹ | Bỏ hoãn (D49) nhưng vẫn bị chặn: chưa có task sổ thu chi; không suy quỹ từ tiền phí | Cần sổ thu chi, số dư đầu và giờ cho FE-027 | Sơn, nhóm, giảng viên |
 
 ### Kỹ thuật (D34)
 
