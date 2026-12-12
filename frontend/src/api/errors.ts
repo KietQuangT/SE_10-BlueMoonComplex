@@ -66,6 +66,15 @@ const BY_CODE: Record<string, string> = {
   INVALID_IDEMPOTENCY_KEY: 'Mã định danh giao dịch không hợp lệ. Vui lòng tải lại trang rồi thử lại.',
   RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu hoặc bạn không có quyền xem.',
   RECEIPT_VOIDED: 'Phiếu thu đã bị hủy nên không thể in biên lai.',
+  FEEDBACK_TOO_MANY_IMAGES: 'Chỉ được đính kèm tối đa 3 ảnh.',
+  FEEDBACK_IMAGE_INVALID: 'Ảnh không hợp lệ. Hãy chọn ảnh JPEG hoặc PNG.',
+  FEEDBACK_IMAGE_TOO_LARGE: 'Ảnh vượt giới hạn kích thước cho phép. Hãy chọn ảnh nhỏ hơn.',
+  UPLOAD_TOO_LARGE: 'Tệp tải lên vượt giới hạn. Mỗi ảnh tối đa 5 MB.',
+  HOUSEHOLD_INACTIVE: 'Hộ của bạn đã ngừng hoạt động. Bạn vẫn có thể xem phản ánh cũ nhưng không thể gửi mới.',
+  FEEDBACK_INVALID_TRANSITION: 'Trạng thái phản ánh đã thay đổi. Hãy tải lại danh sách trước khi tiếp tục.',
+  FEEDBACK_RATE_LIMITED: 'Bạn đã đạt giới hạn 10 phản ánh trong 24 giờ. Vui lòng thử lại sau.',
+  FEEDBACK_NOT_FOUND: 'Không tìm thấy phản ánh hoặc ảnh không còn khả dụng.',
+  HOUSEHOLD_REQUIRED: 'Tài khoản chưa được gắn với hộ gia đình. Vui lòng liên hệ ban quản trị.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
@@ -79,5 +88,8 @@ export function messageForError(err: unknown): string {
   if (status === 404) return 'Không tìm thấy bản ghi.';
   if (status === 400) return 'Dữ liệu chưa hợp lệ. Kiểm tra lại từng ô.';
   if (status === 409) return 'Thông tin bị trùng hoặc xung đột với dữ liệu hiện có.';
+  // Proxy/máy chủ có thể trả 413 hoặc 429 không có ProblemDetail.
+  if (status === 413) return 'Tệp tải lên vượt giới hạn. Mỗi ảnh tối đa 5 MB.';
+  if (status === 429) return 'Bạn thao tác quá nhanh hoặc đã đạt giới hạn. Vui lòng thử lại sau.';
   return `Có lỗi xảy ra, vui lòng thử lại.${requestId ? ` Mã yêu cầu: ${requestId}.` : ''}`;
 }
