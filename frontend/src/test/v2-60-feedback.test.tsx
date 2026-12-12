@@ -38,6 +38,7 @@ vi.mock('../state/AppStateContext', async () => {
   const React = await import('react');
   return {
     EMPTY_FEEDBACK_DRAFT: store.empty,
+    markFeedbackUncertain: (await vi.importActual<typeof import('../state/AppStateContext')>('../state/AppStateContext')).markFeedbackUncertain,
     useAppState: () => {
       const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
       return {
@@ -531,7 +532,7 @@ describe('Evidence images', () => {
     vi.spyOn(api, 'fetchFeedbackImage').mockImplementation(async () => new Blob(['x']));
     const { unmount } = renderAdmin();
     fireEvent.click(await screen.findByRole('button', { name: 'Xem ảnh 1' }));
-    const viewer = screen.getByRole('dialog', { hidden: true, name: /Ảnh 1 trên 3/ });
+    const viewer = screen.getByRole('dialog', { hidden: true, name: /Ảnh 1\/3/ });
     expect(within(viewer).getByRole('button', { name: 'Trước' })).toBeDisabled();
     fireEvent.click(within(viewer).getByRole('button', { name: 'Sau' }));
     expect(within(viewer).getByText('Ảnh 2/3')).toBeInTheDocument();
@@ -540,6 +541,10 @@ describe('Evidence images', () => {
     fireEvent.keyDown(viewer, { key: 'ArrowRight' });
     expect(within(viewer).getByText('Ảnh 3/3')).toBeInTheDocument();
     expect(within(viewer).getByAltText('Ảnh phản ánh 3')).not.toHaveClass('sideways');
+    // Tới cuối dãy: nút Sau bị vô hiệu, tiêu điểm phải ở lại trong hộp thoại (nút Xoay ảnh).
+    within(viewer).getByRole('button', { name: 'Sau' }).focus();
+    expect(within(viewer).getByRole('button', { name: 'Sau' })).toBeDisabled();
+    await waitFor(() => expect(within(viewer).getByRole('button', { name: /Xoay ảnh/ })).toHaveFocus());
     fireEvent.click(within(viewer).getByRole('button', { name: /Đóng ảnh/ }));
     expect(screen.queryByRole('dialog', { hidden: true, name: /Ảnh/ })).not.toBeInTheDocument();
     unmount();
@@ -559,6 +564,18 @@ describe('Evidence images', () => {
     await screen.findByText('Đã xóa 3 ảnh và dọn 0 mô tả.');
     await waitFor(() => expect(screen.queryAllByAltText(/Ảnh phản ánh/)).toHaveLength(0));
     expect(revoked.length).toBe(3);
+  });
+
+  it('moves keyboard focus to Back on opening a detail and back to the same row on return', async () => {
+    store.setUser({ username: 'cudan1', role: 'RESIDENT', householdId: 7 });
+    vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([dto({ id: 40 }), dto({ id: 41 })]));
+    renderResident();
+    fireEvent.click(await screen.findByRole('button', { name: /#41/ }));
+    const back = await screen.findByRole('button', { name: /Phản ánh của tôi/ });
+    await waitFor(() => expect(back).toHaveFocus());
+    fireEvent.click(back);
+    const row = await screen.findByRole('button', { name: /#41/ });
+    await waitFor(() => expect(row).toHaveFocus());
   });
 
   it('uses the resident endpoint for a resident', async () => {

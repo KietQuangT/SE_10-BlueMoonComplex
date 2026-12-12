@@ -90,3 +90,12 @@ describe('feedback draft recovery', () => {
     expect(result.current.feedbackDraft.description).toBe('');
   });
 });
+
+describe('markFeedbackUncertain', () => {
+  it('flags a live draft but never resurrects one cleared by logout while the request was in flight', async () => {
+    const { markFeedbackUncertain, EMPTY_FEEDBACK_DRAFT } = await import('../state/AppStateContext');
+    const live = { description: 'nội dung', images: [], householdId: 7, uncertain: false };
+    expect(markFeedbackUncertain(live, 7)).toEqual({ ...live, uncertain: true });
+    expect(markFeedbackUncertain(EMPTY_FEEDBACK_DRAFT, 7)).toBe(EMPTY_FEEDBACK_DRAFT);
+  });
+});

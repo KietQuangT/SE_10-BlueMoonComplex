@@ -29,7 +29,7 @@ export function FeedbackDetail({
       </header>
 
       <dl className="fb-facts">
-        <div><dt>Mã hộ</dt><dd>{item.householdCode}</dd></div>
+        <div><dt>Mã hộ khi gửi</dt><dd>{item.householdCode}</dd></div>
         <div><dt>Ngày gửi</dt><dd>{formatInstantVn(item.createdAt)}</dd></div>
         <div><dt>Người phụ trách</dt><dd className="fb-wrap">{item.assignee ?? 'Chưa phân công'}</dd></div>
         <div><dt>Ngày hoàn thành</dt><dd>{formatInstantVn(item.completedAt)}</dd></div>

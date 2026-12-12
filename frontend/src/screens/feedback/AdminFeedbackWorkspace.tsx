@@ -256,7 +256,12 @@ export function AdminFeedbackWorkspace() {
               <Icon name="arrow-left" size={16} /> Danh sách
             </button>
             {selected ? (
-              <FeedbackDetail item={selected} role="ADMIN" actions={actionsFor(selected)} />
+              <>
+                <div className="fb-panel-head">
+                  <h2>Chi tiết phản ánh</h2>
+                </div>
+                <FeedbackDetail item={selected} role="ADMIN" actions={actionsFor(selected)} />
+              </>
             ) : (
               <div className="fb-empty-inspector">
                 <h3>Chọn một phản ánh</h3>
