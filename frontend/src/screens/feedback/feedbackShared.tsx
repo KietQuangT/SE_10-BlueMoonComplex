@@ -173,3 +173,11 @@ export function useFeedbackActor(role: FeedbackRole): FeedbackActor | null {
   if (!user) return null;
   return { username: user.username, role, householdId: user.householdId ?? null };
 }
+
+/** Dòng tóm tắt "1–4 / 4" theo dữ liệu máy chủ trả về (không tự suy ra tổng). */
+export function FeedbackRange({ data }: { data: { page: number; size: number; totalElements: number; content: readonly unknown[] } }) {
+  if (data.content.length === 0) return null;
+  const from = data.page * data.size + 1;
+  const to = data.page * data.size + data.content.length;
+  return <p className="fb-range">{from}–{to} / {data.totalElements}</p>;
+}

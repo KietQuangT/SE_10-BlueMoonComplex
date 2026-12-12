@@ -17,7 +17,7 @@ import { Pager } from '../s08/Pager';
 import { FeedbackDetail } from './FeedbackDetail';
 import { FeedbackRow } from './FeedbackRow';
 import { StartFeedbackDialog, type StartTarget } from './StartFeedbackDialog';
-import { useFeedbackActor, useFeedbackPage } from './feedbackShared';
+import { FeedbackRange, useFeedbackActor, useFeedbackPage } from './feedbackShared';
 import './feedback.css';
 
 type Notice = { tone: 'success' | 'warn' | 'error'; text: string };
@@ -241,6 +241,7 @@ export function AdminFeedbackWorkspace() {
                 />
               ))}
             </ul>
+            <FeedbackRange data={data} />
             <Pager
               page={page}
               totalPages={data.totalPages}
