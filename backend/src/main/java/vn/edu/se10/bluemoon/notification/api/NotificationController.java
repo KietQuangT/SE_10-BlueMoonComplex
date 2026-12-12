@@ -64,7 +64,7 @@ public class NotificationController {
     }
     private static AdminNotificationResponse admin(vn.edu.se10.bluemoon.notification.persistence.Notification n) {
         return new AdminNotificationResponse(n.getId(), n.getTitle(), n.getBody(), n.isUrgent(), n.getTargetType(),
-                n.getTargetHouseholdId(), n.getTargetUserId(), n.getCreatedAt(), n.getCreatedBy(),
+                n.getTargetHouseholdId(), n.isFeedbackStatus() ? null : n.getTargetUserId(), n.getCreatedAt(), n.getCreatedBy(),
                 n.getRevokedAt() == null ? "ACTIVE" : "REVOKED", n.getRevokedAt(), n.getRevokedBy(), reminder(n));
     }
     public static Reminder reminder(vn.edu.se10.bluemoon.notification.persistence.Notification n) {
