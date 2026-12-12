@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiHttpError, clearCsrfMemory, getAuthenticatedBlob, sendAuthenticatedWrite } from '../api/client';
 import {
+  FeedbackActorChangedError,
+  type FeedbackActor,
   codePointLength,
   completeFeedback,
   feedbackErrorMessage,
@@ -15,6 +17,27 @@ import {
 
 const csrf = () => new Response(JSON.stringify({ headerName: 'X-CSRF-TOKEN', token: 'csrf' }), { status: 200 });
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const me = (username = 'cudan1', role = 'RESIDENT', householdId: number | null = 7) =>
+  json({ username, fullName: 'X', role, householdId, mustChangePassword: false });
+const resident: FeedbackActor = { username: 'cudan1', role: 'RESIDENT', householdId: 7 };
+const admin: FeedbackActor = { username: 'admin', role: 'ADMIN', householdId: null };
+
+/** fetch giả theo URL: csrf, /auth/me (có thể đổi tài khoản) và hàng đợi phản hồi cho lệnh ghi. */
+function server(opts: { writes: Array<() => Response>; meSequence?: Array<() => Response> }) {
+  const writes = [...opts.writes];
+  const meSeq = [...(opts.meSequence ?? [])];
+  const mock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes('/auth/csrf')) return csrf();
+    if (url.includes('/auth/me')) return (meSeq.shift() ?? (() => me('cudan1')))();
+    expect(init?.method).toBe('POST');
+    const next = writes.shift();
+    if (!next) throw new Error(`unexpected write to ${url}`);
+    return next();
+  });
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+const posts = (mock: ReturnType<typeof server>) => mock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
 
 afterEach(() => {
   clearCsrfMemory();
@@ -65,34 +88,32 @@ describe('feedback API', () => {
   });
 
   it('submits description and repeated "images" parts only', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(csrf()).mockResolvedValueOnce(json({ id: 7 }, 201));
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = server({ writes: [() => json({ id: 7 }, 201)] });
     const a = new File(['a'], 'a.png', { type: 'image/png' });
     const b = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
-    await submitFeedback('Đèn hành lang hỏng', [a, b]);
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/resident/feedback');
-    const body = fetchMock.mock.calls[1][1].body as FormData;
+    await submitFeedback('Đèn hành lang hỏng', [a, b], resident);
+    const [url, init] = posts(fetchMock)[0] as [string, RequestInit];
+    expect(url).toBe('/api/v1/resident/feedback');
+    const body = init.body as FormData;
     expect(Array.from(body.keys())).toEqual(['description', 'images', 'images']);
     expect(body.get('description')).toBe('Đèn hành lang hỏng');
     expect(body.getAll('images')).toEqual([a, b]);
   });
 
   it('start sends exactly {assignee}; complete and purge send no body', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(json({ id: 5 }))
-      .mockResolvedValueOnce(json({ id: 5 }))
-      .mockResolvedValueOnce(json({ imagesDeleted: 1, descriptionsCleared: 2 }));
-    vi.stubGlobal('fetch', fetchMock);
-    await startFeedback(5, 'Tổ kỹ thuật');
-    await completeFeedback(5);
-    const purged = await purgeFeedback();
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/v1/feedback/5/start');
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ assignee: 'Tổ kỹ thuật' });
-    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/feedback/5/complete');
-    expect(fetchMock.mock.calls[2][1].body).toBeUndefined();
-    expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/feedback/purge');
+    const fetchMock = server({
+      writes: [() => json({ id: 5 }), () => json({ id: 5 }), () => json({ imagesDeleted: 1, descriptionsCleared: 2 })],
+      meSequence: [() => me('admin', 'ADMIN', null), () => me('admin', 'ADMIN', null), () => me('admin', 'ADMIN', null)],
+    });
+    await startFeedback(5, 'Tổ kỹ thuật', admin);
+    await completeFeedback(5, admin);
+    const purged = await purgeFeedback(admin);
+    const sent = posts(fetchMock) as Array<[string, RequestInit]>;
+    expect(sent[0][0]).toBe('/api/v1/feedback/5/start');
+    expect(JSON.parse(sent[0][1].body as string)).toEqual({ assignee: 'Tổ kỹ thuật' });
+    expect(sent[1][0]).toBe('/api/v1/feedback/5/complete');
+    expect(sent[1][1].body).toBeUndefined();
+    expect(sent[2][0]).toBe('/api/v1/feedback/purge');
     expect(purged).toEqual({ imagesDeleted: 1, descriptionsCleared: 2 });
   });
 
@@ -114,6 +135,39 @@ describe('feedback API', () => {
     const err = await getAuthenticatedBlob('/x').catch((e) => e);
     expect(err).toBeInstanceOf(ApiHttpError);
     expect(feedbackErrorMessage(err)).toBe('Tệp tải lên vượt giới hạn. Mỗi ảnh tối đa 5 MB.');
+  });
+});
+
+describe('actor verification before every write', () => {
+  it('does not send at all when the signed-in account already changed', async () => {
+    const mock = server({ writes: [], meSequence: [() => me('someone-else')] });
+    const err = await submitFeedback('x', [], resident).catch((e) => e);
+    expect(err).toBeInstanceOf(FeedbackActorChangedError);
+    expect(posts(mock)).toHaveLength(0);
+    expect(isUncertainWriteOutcome(err)).toBe(false);
+  });
+
+  it('does not resend a CSRF-rejected multipart POST under a different account', async () => {
+    // 1st POST -> 403, then the account changed in another tab: the retry must be blocked.
+    const mock = server({
+      writes: [() => json({}, 403), () => json({ id: 1 }, 201)],
+      meSequence: [() => me('cudan1'), () => me('cudan1'), () => me('cudan2')],
+    });
+    const err = await submitFeedback('x', [new File(['a'], 'a.png', { type: 'image/png' })], resident).catch((e) => e);
+    expect(err).toBeInstanceOf(FeedbackActorChangedError);
+    expect(posts(mock)).toHaveLength(1);
+  });
+
+  it('blocks admin transitions when the role changed', async () => {
+    const mock = server({ writes: [], meSequence: [() => me('admin', 'RESIDENT', 7)] });
+    await expect(completeFeedback(3, admin)).rejects.toBeInstanceOf(FeedbackActorChangedError);
+    expect(posts(mock)).toHaveLength(0);
+  });
+
+  it('blocks a resident write when the household changed', async () => {
+    const mock = server({ writes: [], meSequence: [() => me('cudan1', 'RESIDENT', 99)] });
+    await expect(submitFeedback('x', [], resident)).rejects.toBeInstanceOf(FeedbackActorChangedError);
+    expect(posts(mock)).toHaveLength(0);
   });
 });
 

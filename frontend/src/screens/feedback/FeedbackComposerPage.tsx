@@ -14,6 +14,7 @@ import {
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Icon } from '../../components/Icon';
 import { EMPTY_FEEDBACK_DRAFT, useAppState } from '../../state/AppStateContext';
+import { useFeedbackActor } from './feedbackShared';
 import './feedback.css';
 
 const MSG_INVALID = 'Ảnh không hợp lệ. Hãy chọn ảnh JPEG hoặc PNG.';
@@ -61,6 +62,7 @@ export function FeedbackComposerPage() {
   const { user, feedbackDraft, setFeedbackDraft, handleCallFailure } = useAppState();
   const householdId = user?.householdId ?? null;
   const userKey = `${user?.username ?? ''}:${householdId ?? ''}`;
+  const actor = useFeedbackActor('RESIDENT');
 
   const [sending, setSending] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -91,10 +93,11 @@ export function FeedbackComposerPage() {
 
   // Bản nháp của hộ khác (đổi hộ giữa chừng) không được dùng lại.
   useEffect(() => {
-    if (feedbackDraft.householdId !== null && feedbackDraft.householdId !== householdId) {
+    // Chỉ so sánh khi đang có người đăng nhập: lúc phiên hết hạn (user = null) bản nháp phải được giữ lại.
+    if (user && feedbackDraft.householdId !== null && feedbackDraft.householdId !== householdId) {
       setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
     }
-  }, [feedbackDraft.householdId, householdId, setFeedbackDraft]);
+  }, [user, feedbackDraft.householdId, householdId, setFeedbackDraft]);
 
   useEffect(() => {
     const urls = feedbackDraft.images.map((file) => URL.createObjectURL(file));
@@ -141,7 +144,7 @@ export function FeedbackComposerPage() {
   };
 
   const doSubmit = async () => {
-    if (sendingRef.current) return;
+    if (sendingRef.current || !actor) return;
     const text = description.trim();
     const length = codePointLength(text);
     if (length < 1 || length > FEEDBACK_MAX_DESCRIPTION) {
@@ -156,7 +159,7 @@ export function FeedbackComposerPage() {
     setFieldError(null);
     setSubmitError(null);
     try {
-      const created = await submitFeedback(text, frozenFiles);
+      const created = await submitFeedback(text, frozenFiles, actor);
       setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
       if (mountedRef.current) navigate('/resident/feedback', { replace: true, state: { createdId: created.id } });
     } catch (err) {

@@ -17,7 +17,7 @@ import { Pager } from '../s08/Pager';
 import { FeedbackDetail } from './FeedbackDetail';
 import { FeedbackRow } from './FeedbackRow';
 import { StartFeedbackDialog, type StartTarget } from './StartFeedbackDialog';
-import { useFeedbackPage } from './feedbackShared';
+import { useFeedbackActor, useFeedbackPage } from './feedbackShared';
 import './feedback.css';
 
 type Notice = { tone: 'success' | 'warn' | 'error'; text: string };
@@ -26,6 +26,7 @@ type Notice = { tone: 'success' | 'warn' | 'error'; text: string };
 export function AdminFeedbackWorkspace() {
   const { handleCallFailure } = useAppState();
   const { data, page, loading, error, load, reload, applyUpdated } = useFeedbackPage('ADMIN');
+  const actor = useFeedbackActor('ADMIN');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [mobileDetail, setMobileDetail] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -60,7 +61,7 @@ export function AdminFeedbackWorkspace() {
     onKnownFailure: (err: unknown) => void,
     uncertainText: string,
   ) => {
-    if (busyRef.current) return;
+    if (busyRef.current || !actor) return;
     busyRef.current = true;
     setBusy(true);
     setNotice(null);
@@ -94,7 +95,7 @@ export function AdminFeedbackWorkspace() {
     run(
       async () => {
         setStartError(null);
-        const updated = await startFeedback(id, assignee);
+        const updated = await startFeedback(id, assignee, actor!);
         applyUpdated(updated);
         setSelectedId(updated.id);
         setStarting(null);
@@ -114,7 +115,7 @@ export function AdminFeedbackWorkspace() {
   const doComplete = (id: number) =>
     run(
       async () => {
-        const updated = await completeFeedback(id);
+        const updated = await completeFeedback(id, actor!);
         applyUpdated(updated);
         setSelectedId(updated.id);
         setCompleting(null);
@@ -131,7 +132,7 @@ export function AdminFeedbackWorkspace() {
   const doPurge = () =>
     run(
       async () => {
-        const result = await purgeFeedback();
+        const result = await purgeFeedback(actor!);
         setPurgeOpen(false);
         setNotice({
           tone: 'success',

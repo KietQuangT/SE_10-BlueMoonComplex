@@ -5,6 +5,7 @@ import {
   fetchFeedbackPage,
   feedbackErrorMessage,
   type FeedbackDto,
+  type FeedbackActor,
   type FeedbackImageInfo,
   type FeedbackPage,
   type FeedbackRole,
@@ -164,4 +165,11 @@ export function excerpt(text: string | null, max = 140): string {
   if (text == null) return 'Nội dung mô tả đã được dọn.';
   const chars = Array.from(text.replace(/\s+/g, ' ').trim());
   return chars.length > max ? `${chars.slice(0, max).join('')}…` : chars.join('');
+}
+
+/** Danh tính khóa tại thời điểm mở màn/hộp thoại, dùng cho kiểm tra trước khi ghi. */
+export function useFeedbackActor(role: FeedbackRole): FeedbackActor | null {
+  const { user } = useAppState();
+  if (!user) return null;
+  return { username: user.username, role, householdId: user.householdId ?? null };
 }
