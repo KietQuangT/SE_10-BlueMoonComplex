@@ -21,6 +21,8 @@ public class User {
     private String username;
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
+    @Column(name = "password_version", nullable = false)
+    private int passwordVersion;
     @Column(name = "full_name", nullable = false, length = 150)
     private String fullName;
     @Column(nullable = false, length = 20)
@@ -57,6 +59,7 @@ public class User {
 
     public Long getId() { return id; }
     public String getUsername() { return username; }
+    public int getPasswordVersion() { return passwordVersion; }
     public String getPasswordHash() { return passwordHash; }
     public String getFullName() { return fullName; }
     public String getStatus() { return status; }
@@ -66,7 +69,7 @@ public class User {
     public int getLockLevel() { return lockLevel; }
     public Instant getLockedUntil() { return lockedUntil; }
 
-    public void changePassword(String hash, Instant now) { passwordHash = hash; mustChangePassword = false; updatedAt = now; resetLoginFailures(); }
+    public void changePassword(String hash, Instant now) { passwordHash = hash; passwordVersion++; mustChangePassword = false; updatedAt = now; resetLoginFailures(); }
     public void setStatus(String status, Instant now) { this.status = status; this.updatedAt = now; }
     public void failedAttempt() { failedLoginCount++; }
     public void lock(Instant until) { lockLevel++; failedLoginCount = 0; lockedUntil = until; }

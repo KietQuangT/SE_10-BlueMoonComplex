@@ -19,7 +19,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
 | ☐ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
 | ☐ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
-| ☐ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
+| ☑ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
 | ☐ | V2-R7 | S | Sơn | Vẽ lại 8 file `.drawio` đã dán nhãn lỗi thời (bản `.md` đã sửa 07/12) | Không | 8 file ở PLAN 5.1 khớp bản `.md`; gỡ nhãn; mở được bằng draw.io; mermaid render được |
 
 ## B. Phí và thanh toán (WBS 3.1)
@@ -65,7 +65,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-R3 — Restore thật và timer
 - [ ] V2-R4 — Hồ sơ trạng thái v1
 - [ ] V2-R5 — Lỗi mở và UI chưa kiểm
-- [ ] V2-R6 — Race đổi mật khẩu
+- [x] V2-R6 — Race đổi mật khẩu
 - [ ] V2-R7 — Vẽ lại draw.io lỗi thời
 - [x] V2-09 — Hợp đồng phí mới
 - [x] V2-10 — Phương tiện và phí xe
@@ -355,3 +355,16 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Người nhận: Quân (Sơn báo đã đồng ý ở G1). Quyết định: D52, D54.
 - Chưa kiểm: CI (bỏ qua các ca cần quyền tạo schema, gồm `qa18`); đăng nhập thật (test dựng principal); UI (chưa có task); restore/backup (V2-R3). D52, D54 chưa có văn bản của Quân, Tuấn, Kiệt; PO/giảng viên chưa xác nhận.
 - Lưu ý vận hành: mô tả khoản chi là chữ tự do, mọi cư dân đọc được; ADMIN phải đọc danh sách khoản trước khi công bố, ẩn sau không thu hồi được nội dung đã đọc.
+
+### V2-R6 — race đổi mật khẩu và đăng nhập đồng thời (backend) — 13/12/2026 (đã tick)
+
+- Phạm vi theo D34: migration `V25` (`users.password_version INT NOT NULL DEFAULT 0`), đổi mật khẩu tăng phiên bản, `CurrentAccountFilter` từ chối session lệch phiên bản. API không đổi; không UI.
+- Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần), SHA `94b1cb4`, verifier chạy: `qa-full.sh` 534 unit, 503 integration, 0 lỗi, 11 bỏ qua (cần quyền tạo schema); 11 ca đó chạy riêng trên DB `qa-db.sh`: 11/11; `PasswordChangeIT` 13/13, 0 bỏ qua. Worker cùng SHA: 534 unit, 92 IT của 5 lớp.
+- AC: session lệch phiên bản bị từ chối (`qa01`, `qa03`, `qa03b`); đua với đăng nhập đồng thời (`qa01`, `qa02`, log SQL cho thấy login chờ khóa dòng); migration giữ dữ liệu (`qa06`, 4 ca nâng cấp); session serialize trước deploy vẫn đọc được (`qa07`); không lộ phiên bản trong response (`qa04`).
+- QA: `qa01`–`qa08` đạt, V-01 đến V-06 đạt. Đột biến bỏ vế so phiên bản: `qa01`, `qa03`, `qa03b` đỏ; bỏ lệnh tăng phiên bản: `qa01`, `qa04` đỏ.
+- Lỗi đã bắt và sửa (1 vòng, chỉ đổi test): 4 ca nâng cấp cũ đỏ vì so `SELECT * FROM users` (chúng bị bỏ qua trong `qa-full.sh`, verifier chạy riêng mới thấy); thêm `qa03b` và assert body 401, phiên bản sau đổi đồng thời theo review Opus. Review Opus xem tới `e71a75c`: không lỗi chặn ở code sản phẩm; phần test thêm sau đó do coordinator đọc và verifier kiểm, Opus không xem lại.
+- Người làm: Codex viết code; prepass Codex `gpt-6.2-sol`: 23 CÓ, 9 YẾU, 6 THIẾU (đầu vào cho review).
+- Bàn giao UI: cookie lệch làm `POST /login` đầu tiên trả 401 "Chưa xác thực"; lần sau token cũ nhận 403 và `frontend/src/api/client.ts` tự lấy token mới (đọc code, chưa chạy thử).
+- Commit/PR: 2 commit code và 1 commit tài liệu trên `feat/v2-r6-phien-ban-mat-khau`, nền `1527987`; PR vào `main`. Người nhận: Sơn; Tuấn (ghi ở PLAN mục Q2-17) chưa được báo. Quyết định: D34, Sơn duyệt G1.
+- Chưa kiểm: CI (skip các ca nâng cấp vì thiếu quyền tạo schema); deploy thật với session đang sống; vô hiệu và mở lại account không tăng phiên bản chưa có ca test; sau 401 đầu tiên chỉ kiểm bằng đăng nhập mới, chưa gửi lại cookie lệch; POST thiếu hoặc sai CSRF nhận 403 trước (suy từ thứ tự filter, chưa test); ca `tests/` và diagram chưa làm; UI. Lỗi còn lại: xem ARCHITECTURE. Nợ test: assert số migration mới nhất và so `SELECT *` trên `users` sẽ đỏ ở migration kế tiếp chạm `users`.
+- Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.

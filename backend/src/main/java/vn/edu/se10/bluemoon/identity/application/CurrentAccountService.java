@@ -11,7 +11,7 @@ public class CurrentAccountService {
     @Transactional(readOnly = true)
     public AuthenticatedUser refresh(long id) {
         return users.findWithRoleById(id).filter(u -> "ACTIVE".equals(u.getStatus()))
-            .map(u -> new AuthenticatedUser(u.getId(), u.getUsername(), u.getFullName(), u.getRole().getCode(), u.getHouseholdId(), u.isMustChangePassword()))
+            .map(u -> new AuthenticatedUser(u.getId(), u.getUsername(), u.getFullName(), u.getRole().getCode(), u.getHouseholdId(), u.isMustChangePassword(), u.getPasswordVersion()))
             .orElse(null);
     }
     @Transactional(readOnly = true)
