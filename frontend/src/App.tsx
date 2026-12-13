@@ -29,6 +29,9 @@ import { BillingPeriodsPage } from './screens/admin/BillingPeriodsPage';
 import { ResidencyReportPage } from './screens/admin/ResidencyReportPage';
 import { ReportPackagesPage } from './screens/admin/ReportPackagesPage';
 import { ReportDownloadsPage } from './screens/reporting/ReportDownloadsPage';
+import { AdminFeedbackWorkspace } from './screens/feedback/AdminFeedbackWorkspace';
+import { FeedbackComposerPage } from './screens/feedback/FeedbackComposerPage';
+import { ResidentFeedbackPage } from './screens/feedback/ResidentFeedbackPage';
 
 // Accountant Screens
 import { CollectionsPage } from './screens/accountant/CollectionsPage';
@@ -68,6 +71,17 @@ function AuthLoading({ message }: { message: string }): React.ReactElement {
         <div className="skeleton-line" />
       </div>
     </main>
+  );
+}
+
+function FeedbackApiOnly(): React.ReactElement {
+  return (
+    <div className="wayfinding-page">
+      <div className="surface-box surface-box-pad">
+        <h1 className="screen-title mb-2">Phản ánh</h1>
+        <p className="text-secondary">Phản ánh chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+      </div>
+    </div>
   );
 }
 
@@ -215,6 +229,10 @@ export function App(): React.ReactElement {
                 )
               }
             />
+            <Route
+              path="/admin/feedback"
+              element={mode === 'api' ? <AdminFeedbackWorkspace key={residentRouteKey} /> : <FeedbackApiOnly />}
+            />
           </Route>
 
           <Route element={<RequireRole roles={['ACCOUNTANT', 'ADMIN']} />}><Route path="/accountant/fee-rates" element={<FeeRatesPage />} /></Route>
@@ -357,6 +375,14 @@ export function App(): React.ReactElement {
                   </div>
                 )
               }
+            />
+            <Route
+              path="/resident/feedback"
+              element={mode === 'api' ? <ResidentFeedbackPage key={residentRouteKey} /> : <FeedbackApiOnly />}
+            />
+            <Route
+              path="/resident/feedback/new"
+              element={mode === 'api' ? <FeedbackComposerPage key={residentRouteKey} /> : <FeedbackApiOnly />}
             />
             <Route path="/resident/household" element={<MyHouseholdPage />} />
             <Route path="/resident/absence" element={<AbsencePage />} />

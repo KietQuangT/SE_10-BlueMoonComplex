@@ -140,18 +140,30 @@ export async function sendAuthenticatedWrite<TResponse>(
   beforeSend?: () => Promise<void>,
 ): Promise<TResponse> {
   const csrf = await ensureCsrfToken();
+  const isMultipart = typeof FormData !== 'undefined' && body instanceof FormData;
+  // Multipart: trình duyệt tự sinh Content-Type kèm boundary; header do người gọi truyền vào không được ghi đè.
+  const callerHeaders = isMultipart
+    ? Object.fromEntries(
+        Object.entries(extraHeaders ?? {}).filter(([name]) => name.toLowerCase() !== 'content-type'),
+      )
+    : extraHeaders;
   const execute = async (tokenObj: CsrfResponse): Promise<Response> => {
     if (beforeSend) await beforeSend();
     return fetch(url, {
       method,
       credentials: 'include',
       headers: {
-        'Content-Type': 'application/json',
+        ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
         Accept: 'application/json',
         [tokenObj.headerName]: tokenObj.token,
-        ...extraHeaders,
+        ...callerHeaders,
       },
-      body: body instanceof Blob ? body : body !== undefined ? JSON.stringify(body) : undefined,
+      body:
+        isMultipart || body instanceof Blob
+          ? (body as FormData | Blob)
+          : body !== undefined
+            ? JSON.stringify(body)
+            : undefined,
     });
   };
 
@@ -198,6 +210,24 @@ export async function getAuthenticated<TResponse>(url: string): Promise<TRespons
     throw new ApiHttpError(await parseProblem(res));
   }
   return (await res.json()) as TResponse;
+}
+
+/**
+ * Authenticated GET trả nhị phân (ví dụ ảnh phản ánh). Không lưu bộ nhớ đệm; hỗ trợ hủy bằng AbortSignal.
+ * Lỗi vẫn là ApiHttpError (ProblemDetail) như getAuthenticated.
+ */
+export async function getAuthenticatedBlob(url: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await fetch(url, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { Accept: 'image/jpeg, image/png, application/json' },
+    signal,
+  });
+  if (!res.ok) {
+    throw new ApiHttpError(await parseProblem(res));
+  }
+  return res.blob();
 }
 
 /**
