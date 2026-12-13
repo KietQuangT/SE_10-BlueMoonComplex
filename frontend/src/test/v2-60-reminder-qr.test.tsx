@@ -72,7 +72,7 @@ describe('V2-31 Debt Reminders & V2-23 Payment Integration', () => {
     vi.restoreAllMocks();
   });
 
-  it('identifies reminders by reminder != null, shows QR CTA only when active & qrAvailable=true, and hides QR CTA on archived reminders', async () => {
+  it('keeps reminder details visible under a heading and offers QR only for eligible current reminders', async () => {
     const fetchSpy = vi
       .spyOn(notifApi, 'fetchResidentNotifications')
       .mockImplementation(async ({ archived }) => {
@@ -153,7 +153,12 @@ describe('V2-31 Debt Reminders & V2-23 Payment Integration', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('1.285.000 đ')).toBeInTheDocument();
+    const activeReminder = within((await screen.findByText('1.285.000 đ')).closest('article')!);
+    expect(activeReminder.getByRole('heading', { name: 'Nhắc nợ phí' })).toBeInTheDocument();
+    expect(activeReminder.queryByRole('button', { name: 'Nhắc nợ phí' })).not.toBeInTheDocument();
+    expect(activeReminder.getByText(/Còn nợ 1\.285\.000 VND/)).toBeVisible();
+    expect(activeReminder.getByRole('button', { name: 'Thanh toán bằng QR' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nhắc nợ phí' })).toHaveAttribute('aria-expanded', 'false');
     expect(fetchSpy).toHaveBeenCalledWith({ page: 0, size: 20, archived: false });
 
     // Only id=102 has qrAvailable=true; id=101 has reminder=null; id=103 has qrAvailable=false

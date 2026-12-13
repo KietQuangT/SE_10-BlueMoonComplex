@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { clearCsrfMemory } from '../api/client';
@@ -9,6 +9,7 @@ import {
   stripJavaWhitespace,
   validateNotificationDraft,
 } from '../api/notifications';
+import * as residencyApi from '../api/residency';
 import { App } from '../App';
 import { AdminNotificationsPage } from '../screens/notifications/AdminNotificationsPage';
 import { NotificationComposerPage } from '../screens/notifications/NotificationComposerPage';
@@ -143,7 +144,7 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
     expect(stripJavaWhitespace(' \t\nTiêu đề\r ')).toBe('Tiêu đề');
   });
 
-  it('sends ALL, HOUSEHOLD, and ACCOUNT notifications with header-based UUID and paginated eligible recipients', async () => {
+  it('filters eligible households and accounts and sends an ACCOUNT notification with a header-based UUID', async () => {
     const sentRequests: Array<{ url: string; headers: Record<string, string>; body: unknown }> = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const url = String(input);
@@ -225,7 +226,12 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
         return jsonResp(
           {
             id: 77,
-            ...parsedBody,
+            title: 'Thông báo tài khoản thử nghiệm',
+            body: 'Nội dung dòng 1\nNội dung dòng 2',
+            urgent: true,
+            targetType: 'ACCOUNT',
+            householdId: null,
+            userId: 202,
             createdAt: '2026-12-12T08:00:00Z',
             createdBy: 101,
             status: 'ACTIVE',
@@ -296,12 +302,55 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
     expect('idempotencyKey' in (req.body as Record<string, unknown>)).toBe(false);
   });
 
+  it('loads an empty household list once, including after reopening the picker', async () => {
+    appState.households = [];
+    let resolveHouseholds!: (households: Household[]) => void;
+    const loadHouseholds = vi.spyOn(residencyApi, 'fetchHouseholds')
+      .mockImplementation(() => new Promise(() => {}))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveHouseholds = resolve; }));
+
+    render(<MemoryRouter><NotificationComposerPage /></MemoryRouter>);
+
+    const householdOption = screen.getByRole('radio', { name: 'Một hộ gia đình' });
+    fireEvent.click(householdOption);
+    await act(async () => resolveHouseholds([]));
+    expect(loadHouseholds).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Không có hộ đang hoạt động phù hợp.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Tất cả cư dân' }));
+    fireEvent.click(householdOption);
+    expect(loadHouseholds).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a household load error and fetches again only after clicking Thử lại', async () => {
+    appState.households = [];
+    let rejectHouseholds!: (error: Error) => void;
+    const loadHouseholds = vi.spyOn(residencyApi, 'fetchHouseholds')
+      .mockImplementation(() => new Promise(() => {}))
+      .mockImplementationOnce(() => new Promise((_, reject) => { rejectHouseholds = reject; }));
+
+    render(<MemoryRouter><NotificationComposerPage /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Một hộ gia đình' }));
+    await act(async () => rejectHouseholds(new TypeError('network down')));
+    expect(loadHouseholds).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Không tải được danh sách hộ');
+    expect(screen.getByRole('alert')).toHaveTextContent('Không kết nối được máy chủ.');
+
+    loadHouseholds.mockResolvedValueOnce(TEST_HOUSEHOLDS);
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByRole('button', { name: /HD-001/i })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(loadHouseholds).toHaveBeenCalledTimes(2);
+  });
+
   it('locks draft on uncertain send, never persists sensitive text to Web Storage or console, retries with same UUID even if REVOKED, and blocks actor change & IDEMPOTENCY_CONFLICT', async () => {
     const consoleLogSpy = vi.spyOn(console, 'log');
     const consoleErrorSpy = vi.spyOn(console, 'error');
     const consoleWarnSpy = vi.spyOn(console, 'warn');
 
     const seenPosts: Array<{ key: string; body: unknown }> = [];
+    const checkedActors: string[] = [];
     let postOutcome: 'timeout' | 'replay-revoked' | 'conflict' = 'timeout';
     let meUsername = 'admin01';
 
@@ -313,6 +362,7 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
           return jsonResp({ headerName: 'X-CSRF-TOKEN', token: 'csrf-1' });
         }
         if (url === '/api/v1/auth/me') {
+          checkedActors.push(meUsername);
           return jsonResp({
             username: meUsername,
             fullName: 'Quản trị',
@@ -429,10 +479,12 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
 
     // Actor changed mid-session blocks replay
     meUsername = 'admin02';
-    fireEvent.click(screen.getByRole('button', { name: /Thử gửi lại/i }));
-    await waitFor(() => {
-      expect(seenPosts).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Thử gửi lại/i }));
     });
+    expect(checkedActors).toEqual(['admin01', 'admin02']);
+    expect(seenPosts).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Thử gửi lại/i })).toBeEnabled();
 
     // Restore original actor and replay 200 OK with REVOKED status
     meUsername = 'admin01';
@@ -643,6 +695,51 @@ describe('V2-30 Notifications — contracts, Unicode, idempotency, privacy, and 
     const accAdminDenied = render(<App />);
     expect(screen.getByText(/không có quyền/i)).toBeInTheDocument();
     accAdminDenied.unmount();
+  });
+
+  it('clears the previous tab while loading and ignores its late response', async () => {
+    appState.role = 'RESIDENT';
+    appState.username = 'cudan01';
+    appState.householdId = 1;
+
+    const response = (id: number, title: string, archived: boolean) => jsonResp({
+      content: [{
+        id,
+        title,
+        body: 'Nội dung',
+        urgent: false,
+        createdAt: '2026-12-12T09:00:00Z',
+        archived,
+        reminder: null,
+      }],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    let resolveCurrent!: (response: Response) => void;
+    let resolveArchive!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(response(50, 'Tin hiện tại', false))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveCurrent = resolve; }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => { resolveArchive = resolve; }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter><ResidentNotificationsPage /></MemoryRouter>);
+
+    expect(await screen.findByText('Tin hiện tại')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đã lưu trữ' }));
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/v1/resident/notifications?page=0&size=20&archived=true');
+    expect(screen.queryByText('Tin hiện tại')).not.toBeInTheDocument();
+    expect(screen.queryByText('Chưa có tin lưu trữ')).not.toBeInTheDocument();
+
+    await act(async () => resolveArchive(response(40, 'Tin lưu trữ', true)));
+    expect(screen.getByText('Tin lưu trữ')).toBeInTheDocument();
+
+    await act(async () => resolveCurrent(response(51, 'Tin hiện tại trả về muộn', false)));
+    expect(screen.getByText('Tin lưu trữ')).toBeInTheDocument();
+    expect(screen.queryByText('Tin hiện tại trả về muộn')).not.toBeInTheDocument();
   });
 
   it('handles loading, empty, and error states on ResidentNotificationsPage', async () => {
