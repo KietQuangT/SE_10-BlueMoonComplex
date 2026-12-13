@@ -5,7 +5,7 @@
 .vis-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .vis-pagehead { display: grid; gap: var(--space-1); }
 .vis-pagehead h1, .vis-pagehead p { margin: 0; }
-.vis-hint { color: var(--ink-muted); font-size: var(--text-sm); margin: 0; }
+.vis-hint { color: var(--ink-muted); font-size: var(--text-sm); margin: 0; overflow-wrap: anywhere; }
 .tabular { font-variant-numeric: tabular-nums; }
 
 /* Tên khách có thể chứa ký tự điều khiển: hiện thành nhãn nhìn thấy được (D50) */
@@ -110,7 +110,7 @@
   .vis-table th:nth-child(n) { width: auto; }
   .vis-pager .btn, .vis-size select { min-height: 44px; }
   .vis-size-label { display: none; }
-  .vis-page .btn { min-height: 44px; }
+  .vis-page .btn, .vis-back { min-height: 44px; }
   .vis-maintenance { flex-direction: column; align-items: stretch; gap: 12px; margin-top: var(--space-3); }
   .vis-maintenance .btn { align-self: flex-start; }
   .vis-fieldset { padding: var(--space-3); gap: 14px; }

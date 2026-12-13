@@ -120,42 +120,42 @@ export function useVisitorActor(role: VisitorRole): VisitorActor | null {
 /** Bảng sổ đăng ký dùng chung cho cư dân và Ban quản trị; giữ nguyên thứ tự của máy chủ. */
 export function VisitorList({ items, showHousehold }: { items: readonly VisitorDto[]; showHousehold: boolean }) {
   return (
-    <table className={`vis-table${showHousehold ? ' vis-table-admin' : ''}`}>
-      <thead>
-        <tr>
-          <th scope="col">Tên khách</th>
-          {showHousehold ? <th scope="col">Mã hộ</th> : null}
-          <th scope="col">Giờ đến</th>
-          <th scope="col">Biển số</th>
-          <th scope="col">Đăng ký lúc</th>
+    <table role="table" className={`vis-table${showHousehold ? ' vis-table-admin' : ''}`}>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">Tên khách</th>
+          {showHousehold ? <th scope="col" role="columnheader">Mã hộ</th> : null}
+          <th scope="col" role="columnheader">Giờ đến</th>
+          <th scope="col" role="columnheader">Biển số</th>
+          <th scope="col" role="columnheader">Đăng ký lúc</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {items.map((v) => {
           const [day, hm] = formatInstantVn(v.visitAt).split(' ');
           return (
-            <tr key={v.id}>
-              <td className="vis-cell-name" data-label="Tên khách">
+            <tr key={v.id} role="row">
+              <td role="cell" className="vis-cell-name" data-label="Tên khách">
                 <span className="vis-name">
                   <VisitorName value={v.visitorName} />
                 </span>
                 <span className="vis-id tabular">#{v.id}</span>
               </td>
               {showHousehold ? (
-                <td className="vis-cell-house tabular" data-label="Mã hộ">
+                <td role="cell" className="vis-cell-house tabular" data-label="Mã hộ">
                   {v.householdCode}
                 </td>
               ) : null}
-              <td className="vis-cell-arrival tabular" data-label="Giờ đến">
+              <td role="cell" className="vis-cell-arrival tabular" data-label="Giờ đến">
                 <time dateTime={v.visitAt}>
                   <b>{day}</b>
                   {hm ? <span className="vis-time">{hm}</span> : null}
                 </time>
               </td>
-              <td className="vis-cell-plate tabular" data-label="Biển số">
+              <td role="cell" className="vis-cell-plate tabular" data-label="Biển số">
                 {v.plate ? v.plate : <span className="vis-none">Không có</span>}
               </td>
-              <td className="vis-cell-created tabular" data-label="Đăng ký lúc">
+              <td role="cell" className="vis-cell-created tabular" data-label="Đăng ký lúc">
                 <time dateTime={v.createdAt}>{formatInstantVn(v.createdAt)}</time>
               </td>
             </tr>
@@ -204,7 +204,7 @@ export function VisitorPager({
         <button type="button" className="btn btn-secondary" aria-label="Trang trước" disabled={loading || data.page <= 0} onClick={() => onPage(data.page - 1)}>
           ‹
         </button>
-        <span className="vis-page tabular" aria-live="polite">
+        <span className="vis-pageno tabular" aria-live="polite">
           {data.page + 1}/{Math.max(data.totalPages, 1)}
         </span>
         <button

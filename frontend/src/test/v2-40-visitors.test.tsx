@@ -376,7 +376,16 @@ describe('trang đăng ký khách', () => {
   it('tên có ký tự điều khiển được báo trước cách sẽ hiển thị', () => {
     renderAt('/resident/visitors/new');
     fireEvent.change(screen.getByLabelText(/Tên khách/), { target: { value: `An${cp(0x202e)}x` } });
-    expect(screen.getByText(/sẽ hiển thị là: An\[U\+202E\]x/)).toBeTruthy();
+    const hint = document.getElementById('vis-name-hidden')!;
+    expect(hint.textContent).toMatch(/sẽ hiển thị là: An\[U\+202E\]x/);
+    expect(hint.querySelector('bdi')?.textContent).toBe('An[U+202E]x');
+    expect(screen.getByLabelText(/Tên khách/).getAttribute('aria-describedby')).toContain('vis-name-hidden');
+  });
+
+  it('ký tự ẩn dễ giả tên (soft hyphen, Hangul filler, ký tự thẻ) cũng được hiện nhãn', () => {
+    renderAt('/resident/visitors/new');
+    fireEvent.change(screen.getByLabelText(/Tên khách/), { target: { value: `A${cp(0xad)}B${cp(0x3164)}C${cp(0xe0041)}` } });
+    expect(document.getElementById('vis-name-hidden')!.textContent).toContain('A[U+00AD]B[U+3164]C[U+E0041]');
   });
 
   it('đăng ký thành công: gửi đúng ba trường, xóa bản nháp và về danh sách với mã thật', async () => {
@@ -592,6 +601,30 @@ describe('trang đăng ký khách', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Bỏ bản nháp' }));
       await waitFor(() => expect(store.state.snap.draft).toEqual(store.empty));
       expect((screen.getByLabelText(/Tên khách/) as HTMLInputElement).value).toBe('');
+    });
+
+    it('gửi lại bị chặn bởi kiểm tra ngày thì vẫn giữ trạng thái chưa xác định', async () => {
+      const spy = await reachUncertain();
+      fireEvent.change(screen.getByLabelText('Ngày đến'), { target: { value: '2020-01-01' } });
+      fireEvent.click(screen.getByRole('button', { name: /Vẫn đăng ký lại/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Xác nhận đăng ký lại' }));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(store.state.snap.draft.uncertain).toBe(true);
+    });
+
+    it('màn hình dựng lại khi lượt gửi trước còn chờ: không gửi chồng', async () => {
+      const d = deferred<api.VisitorDto>();
+      const spy = vi.spyOn(api, 'registerVisitor').mockReturnValue(d.promise);
+      const first = renderAt('/resident/visitors/new');
+      fill();
+      submit();
+      first.unmount();
+      renderAt('/resident/visitors/new');
+      submit();
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText(/Lượt đăng ký trước vẫn đang được gửi/)).toBeTruthy();
+      await act(async () => d.resolve(dto({ id: 6 })));
     });
 
     it('phản hồi lỗi đến muộn sau khi bản nháp đã bị xóa không làm sống lại bản nháp', async () => {
