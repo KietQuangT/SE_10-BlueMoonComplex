@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -14,6 +14,12 @@ export function ResidentVisitorsPage() {
   const { user, households, visitorDraft, setVisitorDraft } = useAppState();
   const { data, size, loading, error, load, setSize, reload } = useVisitorPage('RESIDENT');
   const [createdId, setCreatedId] = useState<number | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+
+  // Đăng ký xong: đưa tiêu điểm tới thông báo để trình đọc màn hình đọc kết quả.
+  useEffect(() => {
+    if (createdId !== null) noticeRef.current?.focus();
+  }, [createdId]);
 
   // Mã lượt khách vừa tạo đến từ phản hồi thật của máy chủ, truyền qua router state một lần.
   useEffect(() => {
@@ -24,7 +30,8 @@ export function ResidentVisitorsPage() {
     }
   }, [location.pathname, location.state, navigate]);
 
-  const household = households.find((h) => h.id === user?.householdId);
+  // Cư dân không có API riêng cho mã hộ: lấy từ danh sách hộ đã nạp hoặc từ chính các lượt máy chủ trả về.
+  const householdCode = households.find((h) => h.id === user?.householdId)?.householdCode ?? data?.content[0]?.householdCode ?? null;
   const ownDraftUncertain = Boolean(user) && visitorDraft.uncertain && visitorDraft.owner === visitorDraftOwner(user!);
   const noHousehold = user?.householdId == null || error?.code === 'HOUSEHOLD_REQUIRED';
   const goNew = () => navigate('/resident/visitors/new');
@@ -45,13 +52,13 @@ export function ResidentVisitorsPage() {
       <ScreenHeader
         screenCode="VIS-R"
         title="Khách thăm của hộ"
-        description={household ? `Danh sách đăng ký của hộ ${household.householdCode}.` : 'Danh sách đăng ký khách thăm của hộ bạn.'}
+        description={householdCode ? `Danh sách đăng ký của hộ ${householdCode}.` : 'Danh sách đăng ký khách thăm của hộ bạn.'}
         contract="api-live"
         actions={actions}
       />
 
       {createdId !== null ? (
-        <p className="vis-notice vis-notice-success" role="status">
+        <p ref={noticeRef} tabIndex={-1} className="vis-notice vis-notice-success" role="status">
           Đã đăng ký khách #{createdId}.
         </p>
       ) : null}

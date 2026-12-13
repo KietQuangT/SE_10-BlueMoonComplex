@@ -269,6 +269,7 @@ describe('danh sách khách thăm của hộ', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText('Đã đăng ký khách #57.')).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Đã đăng ký khách #57.');
     expect(screen.queryByText('#57', { selector: '.vis-id' })).toBeNull(); // không có trên trang này và cũng không bị coi là lỗi
     expect(screen.queryByText(/chưa lưu|thất bại|không thành công/i)).toBeNull();
   });
