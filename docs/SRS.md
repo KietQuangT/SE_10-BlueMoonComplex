@@ -37,7 +37,7 @@ Các mã FR được giữ ổn định khi sửa nội dung. Quyền trong bả
 |---|---|---|
 | FR-ACC-001 | Chỉ ADMIN cấp account ADMIN, ACCOUNTANT hoặc RESIDENT; username/email hợp lệ, không trùng; RESIDENT phải được gán hộ. | PBI-001, D14–D15, D19 |
 | FR-ACC-002 | Sinh mật khẩu tạm và gửi qua email mô phỏng, không log mật khẩu; mật khẩu đăng nhập được lưu dưới dạng hash. Kênh mô phỏng lưu nội dung thư tạm thời trong `mock_emails`, cần bảo vệ quyền truy cập và xử lý nội dung theo hợp đồng S02/S03. | PBI-001, D19, D23 |
-| FR-ACC-003 | Account mới phải đổi mật khẩu. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, có chữ hoa, chữ thường, số và ký tự không phải chữ/số; không trùng mật khẩu hiện tại. Đổi thành công hủy mọi session và yêu cầu đăng nhập lại. | PBI-002, D23 |
+| FR-ACC-003 | Account mới phải đổi mật khẩu. Mật khẩu mới tối thiểu 8 ký tự, tối đa 72 byte UTF-8, có chữ hoa, chữ thường, số và ký tự không phải chữ/số; không trùng mật khẩu hiện tại. Đổi thành công hủy mọi session và yêu cầu đăng nhập lại; session xác thực bằng mật khẩu cũ, kể cả ghi sau lúc đổi, bị từ chối 401. | PBI-002, D23, D34 |
 | FR-ACC-004 | Đăng nhập hợp lệ đổi session ID; sai thông tin xác thực trả lỗi không tiết lộ account. Thực hiện khóa tạm theo D17–D18; ADMIN không bị khóa tự động. ADMIN có thể mở khóa thủ công theo D22. | PBI-003, D17–D18, D22 |
 | FR-ACC-005 | Server thực thi role, trạng thái account và quyền theo hộ cho mỗi request; chưa xác thực trả 401, thiếu quyền trả 403, trừ trường hợp hợp đồng dùng 404 để không tiết lộ tài nguyên. | PBI-003, NFR-001–002 |
 | FR-ACC-006 | ADMIN vô hiệu account và hủy các session liên quan; giữ lịch sử. Account bị vô hiệu không tiếp tục truy cập; quy trình mở lại theo hợp đồng S04. | PBI-004 |
