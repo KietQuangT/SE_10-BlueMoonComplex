@@ -79,13 +79,23 @@ class PasswordChangeIT extends AccountIntegrationBase {
         long target=createTarget(); String name=prefix+"-target"; Session a=login(name,"Temporary1!",200), b=login(name,"Temporary1!",200);
         String hash=jdbc.queryForObject("SELECT password_hash FROM users WHERE id=?",String.class,target);
         jdbc.update("UPDATE users SET password_version=password_version+1 WHERE id=?",target);
-        mvc.perform(get("/api/v1/auth/me").cookie(a.cookie())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/me").cookie(a.cookie())).andExpect(status().isUnauthorized()).andExpect(content().contentType("application/problem+json;charset=UTF-8")).andExpect(content().string("{\"type\":\"about:blank\",\"title\":\"Chưa xác thực\",\"status\":401}"));
         assertThat(change(b,"Temporary1!","Changed2!")).isEqualTo(401);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME=?",Long.class,name)).isZero();
         assertThat(jdbc.queryForObject("SELECT password_hash FROM users WHERE id=?",String.class,target)).isEqualTo(hash);
         assertThat(jdbc.queryForObject("SELECT failed_login_count FROM users WHERE id=?",Integer.class,target)).isZero();
         mvc.perform(get("/api/v1/auth/me").cookie(cookie)).andExpect(status().isOk());
         Session fresh=login(name,"Temporary1!",200); mvc.perform(get("/api/v1/auth/me").cookie(fresh.cookie())).andExpect(status().isOk());
+    }
+    @Test void qa03b_staleCookieIsRejectedOnFirstRequest() throws Exception {
+        long target=createTarget(); String name=prefix+"-target";
+        Session c1=login(name,"Temporary1!",200), c2=login(name,"Temporary1!",200), c3=login(name,"Temporary1!",200);
+        jdbc.update("UPDATE users SET password_version=password_version+1 WHERE id=?",target);
+        mvc.perform(get("/api/v1/auth/csrf").cookie(c1.cookie())).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/login").cookie(c2.cookie()).header("X-CSRF-TOKEN",c2.csrf()).contentType("application/json").content("{\"username\":\""+name+"\",\"password\":\"Temporary1!\"}")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/logout").cookie(c3.cookie()).header("X-CSRF-TOKEN",c3.csrf())).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME=?",Long.class,name)).isZero();
+        login(name,"Temporary1!",200);
     }
     int version(long id) { return jdbc.queryForObject("SELECT password_version FROM users WHERE id=?",Integer.class,id); }
     @Test void qa04_passwordVersionLifecycle() throws Exception {
@@ -184,10 +194,11 @@ class PasswordChangeIT extends AccountIntegrationBase {
         mvc.perform(get("/api/v1/auth/me").cookie(session.cookie())).andExpect(status().isOk());
     }
     @Test void concurrentChangesHaveOneWinner() throws Exception {
-        createTarget(); Session a=login(prefix+"-target","Temporary1!",200), b=login(prefix+"-target","Temporary1!",200);
+        long target=createTarget(); Session a=login(prefix+"-target","Temporary1!",200), b=login(prefix+"-target","Temporary1!",200);
         var pool=Executors.newFixedThreadPool(2); var start=new CountDownLatch(1);
         try {var x=pool.submit(()->{start.await();return changeResponse(a,"Temporary1!","Changed2!");}); var y=pool.submit(()->{start.await();return changeResponse(b,"Temporary1!","Changed3!");}); start.countDown(); var rx=x.get(30,TimeUnit.SECONDS); var ry=y.get(30,TimeUnit.SECONDS);
             assertThat(List.of(rx.getStatus(),ry.getStatus()).stream().filter(v->v==204)).hasSize(1);
+            assertThat(version(target)).isEqualTo(1);
             var loser=rx.getStatus()==204?ry:rx; assertThat(loser.getStatus()).isIn(400,401); if(loser.getStatus()==400) assertThat(loser.getContentAsString()).contains("CURRENT_PASSWORD_INCORRECT");
             String winner=rx.getStatus()==204?"Changed2!":"Changed3!", lost=rx.getStatus()==204?"Changed3!":"Changed2!";
             login(prefix+"-target",lost,401); login(prefix+"-target",winner,200);

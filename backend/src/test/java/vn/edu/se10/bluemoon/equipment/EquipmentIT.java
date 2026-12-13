@@ -782,7 +782,7 @@ class EquipmentIT {
                     org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
                     assertEquals("25", old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
                     assertEquals(households, old.queryForList("SELECT * FROM households"));
-                    assertEquals(users, old.queryForList("SELECT * FROM users"));
+                    var usersAfter=old.queryForList("SELECT * FROM users"); usersAfter.forEach(row -> assertEquals(0, row.remove("password_version"))); assertEquals(users,usersAfter);
                     assertEquals(visitors, old.queryForList("SELECT * FROM visitors"));
                     assertEquals(0, old.queryForObject("SELECT COUNT(*) FROM equipment", Integer.class));
                     assertEquals(0, old.queryForObject("SELECT COUNT(*) FROM equipment_bookings", Integer.class));
