@@ -137,6 +137,7 @@ export function VisitorRegistrationPage() {
       if (mountedRef.current) navigate('/resident/visitors', { replace: true, state: { createdId: created.id } });
     } catch (err) {
       if (err instanceof ApiHttpError && err.problem.status === 401) {
+        if (!mountedRef.current) return;
         handleCallFailure(err); // bản nháp vẫn nằm trong bộ nhớ của phiên để khôi phục sau khi đăng nhập lại
       } else if (isUncertainVisitorWrite(err)) {
         // Không biết đã tạo lượt khách hay chưa: giữ bản nháp, tuyệt đối không tự gửi lại.
