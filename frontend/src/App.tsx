@@ -32,6 +32,10 @@ import { ReportDownloadsPage } from './screens/reporting/ReportDownloadsPage';
 import { AdminFeedbackWorkspace } from './screens/feedback/AdminFeedbackWorkspace';
 import { FeedbackComposerPage } from './screens/feedback/FeedbackComposerPage';
 import { ResidentFeedbackPage } from './screens/feedback/ResidentFeedbackPage';
+import { AdminEquipmentBookings } from './screens/equipment/AdminEquipmentBookings';
+import { AdminEquipmentPage } from './screens/equipment/AdminEquipmentPage';
+import { ResidentEquipmentBookings } from './screens/equipment/ResidentEquipmentBookings';
+import { ResidentEquipmentPage } from './screens/equipment/ResidentEquipmentPage';
 
 // Accountant Screens
 import { CollectionsPage } from './screens/accountant/CollectionsPage';
@@ -80,6 +84,17 @@ function FeedbackApiOnly(): React.ReactElement {
       <div className="surface-box surface-box-pad">
         <h1 className="screen-title mb-2">Phản ánh</h1>
         <p className="text-secondary">Phản ánh chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+      </div>
+    </div>
+  );
+}
+
+function EquipmentApiOnly(): React.ReactElement {
+  return (
+    <div className="wayfinding-page">
+      <div className="surface-box surface-box-pad">
+        <h1 className="screen-title mb-2">Mượn dụng cụ</h1>
+        <p className="text-secondary">Tính năng mượn dụng cụ chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
       </div>
     </div>
   );
@@ -233,6 +248,14 @@ export function App(): React.ReactElement {
               path="/admin/feedback"
               element={mode === 'api' ? <AdminFeedbackWorkspace key={residentRouteKey} /> : <FeedbackApiOnly />}
             />
+            <Route
+              path="/admin/equipment"
+              element={mode === 'api' ? <AdminEquipmentPage key={user?.username} /> : <EquipmentApiOnly />}
+            />
+            <Route
+              path="/admin/equipment/bookings"
+              element={mode === 'api' ? <AdminEquipmentBookings key={user?.username} /> : <EquipmentApiOnly />}
+            />
           </Route>
 
           <Route element={<RequireRole roles={['ACCOUNTANT', 'ADMIN']} />}><Route path="/accountant/fee-rates" element={<FeeRatesPage />} /></Route>
@@ -383,6 +406,14 @@ export function App(): React.ReactElement {
             <Route
               path="/resident/feedback/new"
               element={mode === 'api' ? <FeedbackComposerPage key={residentRouteKey} /> : <FeedbackApiOnly />}
+            />
+            <Route
+              path="/resident/equipment"
+              element={mode === 'api' ? <ResidentEquipmentPage key={residentRouteKey} /> : <EquipmentApiOnly />}
+            />
+            <Route
+              path="/resident/equipment/bookings"
+              element={mode === 'api' ? <ResidentEquipmentBookings key={residentRouteKey} /> : <EquipmentApiOnly />}
             />
             <Route path="/resident/household" element={<MyHouseholdPage />} />
             <Route path="/resident/absence" element={<AbsencePage />} />

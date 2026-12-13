@@ -45,7 +45,8 @@ export type IconName =
   | 'send'
   | 'message'
   | 'image'
-  | 'rotate';
+  | 'rotate'
+  | 'box';
 
 interface IconProps {
   name: IconName;
@@ -411,6 +412,14 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
         <svg {...common}>
           {title ? <title>{title}</title> : null}
           <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" />
+        </svg>
+      );
+    case 'box':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <rect x="3" y="7" width="18" height="14" rx="2" />
+          <path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3" />
         </svg>
       );
   }
