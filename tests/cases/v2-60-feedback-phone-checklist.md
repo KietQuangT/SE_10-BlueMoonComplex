@@ -1,6 +1,6 @@
 # V2-60 — checklist kiểm phản ánh trên điện thoại thật (FBK-M-02)
 
-**Trạng thái: CHƯA THỰC HIỆN.** Giả lập di động của Chromium không thay thế bước này. Chưa có kết quả nào trên thiết bị thật hay qua Vercel/Funnel; không ghi kết quả suy đoán vào bảng dưới.
+**Trạng thái: Sơn báo đã thử trên điện thoại thật, đạt (13/12/2026); không ghi kết quả từng bước nên bảng dưới để trống, giới hạn body của proxy vẫn chưa biết.** Giả lập di động của Chromium không thay thế bước này. Chưa có kết quả nào trên thiết bị thật hay qua Vercel/Funnel; không ghi kết quả suy đoán vào bảng dưới.
 
 ## Điều kiện
 - Môi trường thử được cho phép (Vercel + Funnel trỏ tới backend thử). Không dùng dữ liệu thật; không đổi cấu hình Vercel, Funnel, giới hạn tải lên, CORS hay triển khai backend khi chưa được duyệt.
