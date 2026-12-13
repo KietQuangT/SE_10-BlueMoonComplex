@@ -33,12 +33,12 @@
 
 .v260-house-tabs button.active {
   color: var(--ink-primary);
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--accent-primary);
   font-weight: 600;
 }
 
 .v260-house-tabs button:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -183,13 +183,13 @@ button.v260-vehicle-slot {
 }
 
 button.v260-vehicle-slot:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--surface-elevated);
+  border-color: var(--accent-primary);
+  background: var(--bg-elevated);
   color: var(--ink-primary);
 }
 
 button.v260-vehicle-slot:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -240,11 +240,11 @@ button.v260-vehicle-slot:disabled {
 }
 
 .v260-history-toggle:hover {
-  background: var(--surface-elevated);
+  background: var(--bg-elevated);
 }
 
 .v260-history-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--border-focus);
   outline-offset: 2px;
 }
 
@@ -291,7 +291,7 @@ button.v260-vehicle-slot:disabled {
   padding: 10px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 5px;
-  background: var(--surface-elevated);
+  background: var(--bg-elevated);
   font-size: 13px;
 }
 
