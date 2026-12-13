@@ -10,6 +10,7 @@ import { ChangeStatusBadge, ResidencyBadge, changeTypeLabel } from '../../compon
 import { Icon } from '../../components/Icon';
 import { ErrorPage } from '../common/ErrorPage';
 import { SHOW_DEV_TOOLS } from '../../lib/devTools';
+import { VehicleRegistrySection } from '../vehicles/VehicleRegistrySection';
 
 /** M-13 — Chi tiết hộ: thông tin, thành viên, lịch sử biến động, tài khoản gắn hộ (đề xuất). */
 export function HouseholdDetailPage(): React.ReactElement {
@@ -18,7 +19,9 @@ export function HouseholdDetailPage(): React.ReactElement {
   const [returnId, setReturnId] = useState<number | null>(null);
   const [returnError, setReturnError] = useState('');
   const [returnBusy, setReturnBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<'overview' | 'vehicles'>('overview');
   useEffect(() => {
+    setActiveTab('overview');
     if (mode === 'api' && id) void loadHouseholdDetail(Number(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, id]);
@@ -64,6 +67,45 @@ export function HouseholdDetailPage(): React.ReactElement {
         </div>
       )}
 
+      <div className="v260-house-tabs" role="group" aria-label="Mục chi tiết hộ">
+        <button
+          type="button"
+          className={activeTab === 'overview' ? 'active' : ''}
+          aria-pressed={activeTab === 'overview'}
+          onClick={() => setActiveTab('overview')}
+        >
+          Tổng quan hộ
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'vehicles' ? 'active' : ''}
+          aria-pressed={activeTab === 'vehicles'}
+          onClick={() => setActiveTab('vehicles')}
+        >
+          Phương tiện
+        </button>
+      </div>
+
+      {activeTab === 'vehicles' ? (
+        mode === 'api' ? (
+          <VehicleRegistrySection
+            viewerRole="ADMIN"
+            householdId={household.id}
+            householdCode={household.householdCode}
+            apartmentCode={household.apartmentCode}
+            householdStatus={household.status}
+            actor={user?.username ?? ''}
+            onCallFailure={handleCallFailure}
+          />
+        ) : (
+          <div className="surface-box">
+            <div className="state-panel">
+              <h3>Sổ phương tiện chỉ hoạt động ở chế độ máy chủ</h3>
+              <p>Đăng nhập vào máy chủ để xem và quản lý phương tiện của hộ gia đình.</p>
+            </div>
+          </div>
+        )
+      ) : (
       <div className="split-layout">
         <div className="admin-detail-main">
           <section className="surface-box" aria-labelledby="members-heading">
@@ -284,6 +326,7 @@ export function HouseholdDetailPage(): React.ReactElement {
           </section>
         </aside>
       </div>
+      )}
       <ConfirmDialog open={returnId != null} title={`Xác nhận ${members.find((m) => m.id === returnId)?.fullName ?? ''} đã quay lại?`} consequence="Trạng thái nhân khẩu chuyển sang Đang cư trú." confirmLabel="Đã quay lại" busy={returnBusy} onCancel={() => setReturnId(null)} onConfirm={() => { void (async () => {
         if (returnId == null) return;
         setReturnBusy(true); setReturnError('');

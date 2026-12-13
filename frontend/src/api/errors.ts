@@ -66,6 +66,13 @@ const BY_CODE: Record<string, string> = {
   INVALID_IDEMPOTENCY_KEY: 'Mã định danh giao dịch không hợp lệ. Vui lòng tải lại trang rồi thử lại.',
   RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu hoặc bạn không có quyền xem.',
   RECEIPT_VOIDED: 'Phiếu thu đã bị hủy nên không thể in biên lai.',
+  HOUSEHOLD_INACTIVE: 'Hộ gia đình đã ngừng hoạt động nên không thể đăng ký thêm phương tiện.',
+  HOUSEHOLD_REQUIRED: 'Tài khoản cư dân chưa được gắn với hộ gia đình hợp lệ.',
+  VEHICLE_LIMIT_EXCEEDED: 'Hộ đã đạt giới hạn số phương tiện đang hoạt động cho loại xe này.',
+  // Never reveal which household owns the duplicate plate or echo raw plate in error messages.
+  VEHICLE_PLATE_EXISTS: 'Biển số này đang được đăng ký hoạt động trong hệ thống.',
+  VEHICLE_NOT_FOUND: 'Không tìm thấy phương tiện này. Tải lại danh sách để kiểm tra.',
+  VEHICLE_ALREADY_STOPPED: 'Phương tiện này đã ngừng hoạt động trước đó.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
