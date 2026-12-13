@@ -73,6 +73,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           items: [
             { to: '/admin/notifications', label: 'Thông báo', icon: 'bell' },
             { to: '/admin/feedback', label: 'Phản ánh', icon: 'message' },
+            { to: '/admin/equipment/bookings', label: 'Mượn dụng cụ', icon: 'box' },
           ],
         },
         {
@@ -118,6 +119,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
               count: mode === 'demo' ? unpaidMine : undefined,
             },
             { to: '/resident/household', label: 'Hộ gia đình của tôi', icon: 'users' },
+            { to: '/resident/equipment', label: 'Mượn dụng cụ', icon: 'box' },
             {
               to: '/resident/absence',
               label: 'Khai báo tạm vắng',
@@ -220,9 +222,14 @@ export function AppShell(): React.ReactElement {
     (pathname === '/resident/payment-request' ||
       pathname === '/resident/payment-wallet' ||
       pathname.startsWith('/resident/receipts/'));
+  const isEquipmentRoute =
+    pathname === '/resident/equipment' ||
+    pathname.startsWith('/resident/equipment/') ||
+    pathname === '/admin/equipment' ||
+    pathname.startsWith('/admin/equipment/');
   const pageLabel = error
     ? 'Không thể truy cập'
-    : REPORTS[pathname] ?? (isReceiptRoute ? 'Biên lai' : activeItem?.label);
+    : REPORTS[pathname] ?? (isReceiptRoute ? 'Biên lai' : isEquipmentRoute ? 'Mượn dụng cụ' : activeItem?.label);
 
   const closeMenu = () => {
     returnFocus.current = true;
@@ -274,6 +281,8 @@ export function AppShell(): React.ReactElement {
         const receiptFromQueue = receiptOrigin === '/accountant/payment-requests';
         const extraActive =
           (item.to === '/resident/invoices' && isFocusedResidentPayment) ||
+          (item.to === '/admin/equipment/bookings' && pathname.startsWith('/admin/equipment')) ||
+          (item.to === '/resident/equipment' && pathname.startsWith('/resident/equipment')) ||
           (isAccountantReceipt &&
             ((receiptFromQueue && item.to === '/accountant/payment-requests') ||
               (!receiptFromQueue && item.to === '/accountant/collections')));
@@ -424,7 +433,10 @@ export function AppShell(): React.ReactElement {
             <NavLink
               key={tab.to}
               to={tab.to}
-              className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}
+              className={({ isActive }) => {
+                const isEquipmentTab = tab.to === '/resident/household' && pathname.startsWith('/resident/equipment');
+                return `mobile-nav-item${isActive || isEquipmentTab ? ' active' : ''}`;
+              }}
             >
               <Icon name={tab.icon} size={17} />
               {tab.label}

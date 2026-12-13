@@ -84,6 +84,15 @@ const BY_CODE: Record<string, string> = {
   FEEDBACK_INVALID_TRANSITION: 'Trạng thái phản ánh đã thay đổi. Hãy tải lại danh sách trước khi tiếp tục.',
   FEEDBACK_RATE_LIMITED: 'Bạn đã đạt giới hạn 10 phản ánh trong 24 giờ. Vui lòng thử lại sau.',
   FEEDBACK_NOT_FOUND: 'Không tìm thấy phản ánh hoặc ảnh không còn khả dụng.',
+  EQUIPMENT_SLOT_TAKEN: 'Ca này vừa được hộ khác đặt. Vui lòng chọn giờ khác.',
+  EQUIPMENT_BOOKING_LIMIT_EXCEEDED: 'Hộ đã có đủ 2 đơn chưa tới giờ. Hãy kiểm tra đơn của hộ.',
+  EQUIPMENT_STOPPED: 'Dụng cụ này đã ngừng sử dụng.',
+  EQUIPMENT_NAME_EXISTS: 'Tên dụng cụ này đã tồn tại trong danh mục đang dùng.',
+  EQUIPMENT_SLOT_STARTED: 'Ca đã tới giờ bắt đầu nên không thể hủy.',
+  EQUIPMENT_SLOT_NOT_STARTED: 'Chưa tới giờ bắt đầu, chưa thể ghi nhận trả.',
+  EQUIPMENT_BOOKING_NOT_ACTIVE: 'Đơn đã hủy hoặc đã trả. Hãy tải lại danh sách.',
+  EQUIPMENT_NOT_FOUND: 'Không tìm thấy dụng cụ. Hãy tải lại danh mục.',
+  EQUIPMENT_BOOKING_NOT_FOUND: 'Không tìm thấy đơn mượn hoặc bạn không có quyền xem.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
