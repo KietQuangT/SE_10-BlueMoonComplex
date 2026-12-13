@@ -21,7 +21,7 @@ public class CurrentAccountFilter extends OncePerRequestFilter {
         var auth = context.getAuthentication();
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof AuthenticatedUser principal) {
             var current = accounts.refresh(principal.userId());
-            if (current == null) {
+            if (current == null || current.passwordVersion() != principal.passwordVersion()) {
                 var session = request.getSession(false);
                 if (session != null) session.invalidate();
                 SecurityContextHolder.clearContext();
@@ -29,7 +29,7 @@ public class CurrentAccountFilter extends OncePerRequestFilter {
                 response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Chưa xác thực\",\"status\":401}");
                 return;
             }
-            current = new AuthenticatedUser(current.userId(), current.username(), current.fullName(), current.role(), current.householdId(), principal.mustChangePassword());
+            current = new AuthenticatedUser(current.userId(), current.username(), current.fullName(), current.role(), current.householdId(), principal.mustChangePassword(), current.passwordVersion());
             var replacement = UsernamePasswordAuthenticationToken.authenticated(current, null, List.of(new SimpleGrantedAuthority("ROLE_" + current.role())));
             var freshContext = SecurityContextHolder.createEmptyContext();
             freshContext.setAuthentication(replacement);

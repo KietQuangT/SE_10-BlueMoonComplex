@@ -371,7 +371,7 @@ class FundPublicationIT {
                     old.update("INSERT INTO fund_entries(fund_id,type,amount,entry_date,voucher_no,description,status,created_by,created_at) VALUES((SELECT id FROM funds LIMIT 1),'INCOME',1,'2026-01-01','v','d','PENDING',(SELECT id FROM users LIMIT 1),NOW(6))");
                     var users=old.queryForList("SELECT * FROM users"); var funds=old.queryForList("SELECT * FROM funds"); var entries=old.queryForList("SELECT * FROM fund_entries");
                     org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-                    assertEquals("24",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
+                    assertEquals("25",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
                     assertEquals(users,old.queryForList("SELECT * FROM users")); assertEquals(funds,old.queryForList("SELECT * FROM funds")); assertEquals(entries,old.queryForList("SELECT * FROM fund_entries"));
                     assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM fund_publications",Integer.class));
                     String insert="INSERT INTO fund_publications(fund_id,month_start,published_by,published_at) VALUES((SELECT id FROM funds LIMIT 1),?,(SELECT id FROM users LIMIT 1),NOW(6))";

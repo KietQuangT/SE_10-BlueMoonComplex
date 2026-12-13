@@ -390,7 +390,7 @@ class FundIT {
         }
     }
     @Test void qa17_schema() throws Exception {
-        long f=approvedFund(); assertEquals("24",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
+        long f=approvedFund(); assertEquals("25",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
         constraint(1062,"uq_fund_active_name",() -> jdbc.update("INSERT INTO funds(name,opening_balance,start_date,status,created_by,created_at) VALUES(?,0,'2026-01-01','PENDING',?,NOW(6))",marker,acc1));
         constraint(3819,"ck_fund_opening",() -> jdbc.update("INSERT INTO funds(name,opening_balance,start_date,status,created_by,created_at) VALUES(?,-1,'2026-01-01','PENDING',?,NOW(6))",marker+"a",acc1));
         constraint(3819,"ck_fund_status",() -> jdbc.update("INSERT INTO funds(name,opening_balance,start_date,status,created_by,created_at,decided_by,decided_at) VALUES(?,0,'2026-01-01','X',?,NOW(6),?,NOW(6))",marker+"a",acc1,adm1));
@@ -416,7 +416,7 @@ class FundIT {
                     old.update("INSERT INTO equipment_bookings(equipment_id,household_id,slot_start,status,created_at) VALUES((SELECT id FROM equipment LIMIT 1),(SELECT id FROM households LIMIT 1),NOW(6),'BOOKED',NOW(6))");
                     var households=old.queryForList("SELECT * FROM households"); var users=old.queryForList("SELECT * FROM users"); var equipment=old.queryForList("SELECT * FROM equipment"); var bookings=old.queryForList("SELECT * FROM equipment_bookings");
                     org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-                    assertEquals("24",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
+                    assertEquals("25",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
                     assertEquals(households,old.queryForList("SELECT * FROM households")); assertEquals(users,old.queryForList("SELECT * FROM users")); assertEquals(equipment,old.queryForList("SELECT * FROM equipment")); assertEquals(bookings,old.queryForList("SELECT * FROM equipment_bookings"));
                     assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM funds",Integer.class)); assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM fund_entries",Integer.class));
                     old.update("INSERT INTO funds(name,opening_balance,start_date,status,created_by,created_at) VALUES('f',0,'2026-01-01','PENDING',(SELECT id FROM users LIMIT 1),NOW(6))");

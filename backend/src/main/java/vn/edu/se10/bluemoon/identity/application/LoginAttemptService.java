@@ -83,7 +83,7 @@ public class LoginAttemptService {
         user.resetLoginFailures();
         rateLimiter.clear(user.getId());
         audit.record(user.getId(), "LOGIN_SUCCESS", "User", user.getId().toString(), null);
-        return new Result(new AuthenticatedUser(user.getId(), user.getUsername(), user.getFullName(), user.getRole().getCode(), user.getHouseholdId(), user.isMustChangePassword()), true);
+        return new Result(new AuthenticatedUser(user.getId(), user.getUsername(), user.getFullName(), user.getRole().getCode(), user.getHouseholdId(), user.isMustChangePassword(), user.getPasswordVersion()), true);
     }
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
