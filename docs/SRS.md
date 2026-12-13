@@ -132,6 +132,16 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-VIS-003 | Tối đa 10 đăng ký mỗi hộ cho cùng một ngày đến (giờ VN), vượt thì 409 `VISITOR_LIMIT_EXCEEDED`; hai đăng ký đồng thời ở trần chỉ một thành công (khóa dòng hộ, đọc lại trạng thái hộ dưới khóa). Hộ INACTIVE không đăng ký mới được (409 `HOUSEHOLD_INACTIVE`) nhưng vẫn xem được dữ liệu cũ. | D50, D47 |
 | FR-VIS-004 | Mọi API đọc ẩn khách có giờ đến cách hiện tại hơn 30 ngày (`visit_at <= now − 30 ngày`); ADMIN gọi API dọn để xóa hẳn các dòng đó. Không có job tự chạy. | D50 |
 | FR-VIS-005 | Đăng ký và dọn có audit cùng transaction: đăng ký chỉ ghi mã hộ, dọn chỉ ghi số dòng đã xóa. Tên khách, biển và giờ đến không vào audit, log hay body lỗi. | D50, D12, NFR-003 |
+| FR-EQP-001 | ADMIN quản danh mục dụng cụ dùng chung: tạo (tên 1–100 code point sau khi cắt khoảng trắng hai đầu, duy nhất giữa các món chưa ngừng, không phân biệt hoa thường, có phân biệt dấu) và ngừng. Mỗi dòng danh mục là một chiếc. Không đổi tên, không mở lại, không seed. Ngừng món không hủy đơn đã đặt, chỉ chặn đơn mới (409 `EQUIPMENT_STOPPED`). | D51, PBI-019 |
+| FR-EQP-002 | RESIDENT có hộ đặt một ca một giờ tròn theo giờ Asia/Ho_Chi_Minh (cả 24 giờ), bắt đầu sau hiện tại và không quá 7 ngày. Hộ lấy từ tài khoản. Mỗi món mỗi ca chỉ một đơn chưa hủy (409 `EQUIPMENT_SLOT_TAKEN`, kể cả khi đặt đồng thời). Mỗi hộ tối đa 2 đơn `BOOKED` chưa tới giờ (409 `EQUIPMENT_BOOKING_LIMIT_EXCEEDED`). Hộ INACTIVE không đặt mới (409 `HOUSEHOLD_INACTIVE`) nhưng vẫn xem và hủy. Không phí, không thông báo. | D51, US-037 |
+| FR-EQP-003 | Cư dân cùng hộ hủy đơn `BOOKED` trước giờ bắt đầu (ADMIN không hủy). ADMIN ghi trả từ giờ bắt đầu trở đi, không hạn cuối. Không trả hoặc không đến: không có trạng thái riêng, không phạt, không chặn ca sau. | D51 |
+| FR-EQP-004 | Cư dân xem đơn của hộ mình (phân trang) và, theo ngày, giờ đã bị chiếm của từng món chưa ngừng mà không lộ hộ đặt; ADMIN xem mọi đơn kèm mã hộ; ACCOUNTANT 403. Đơn của hộ khác trả 404 như đơn không tồn tại. | D51, NFR-003 |
+| FR-EQP-005 | Tạo, ngừng, đặt, hủy, trả đều ghi audit cùng transaction; audit đơn chỉ ghi mã hộ và mã món. | D51, D12 |
+| FR-FND-001 | ACCOUNTANT tạo quỹ gồm tên (1–100 code point, duy nhất giữa quỹ chưa bị từ chối, không phân biệt hoa thường, phân biệt dấu), số dư đầu (đồng nguyên, không âm, tối đa 18 chữ số) và ngày bắt đầu không ở tương lai. ADMIN duyệt hoặc từ chối kèm lý do, một lần. Không đổi tên, không sửa số dư đầu. | D52, D53 |
+| FR-FND-002 | ACCOUNTANT ghi khoản thu hoặc chi (số tiền > 0, ngày, số chứng từ, mô tả; khoản chi thêm loại chi phí) vào quỹ đã duyệt; sửa hoặc xóa được khi còn chờ duyệt. Ngày khoản từ ngày bắt đầu quỹ tới hôm nay (giờ Asia/Ho_Chi_Minh); ngày trước ngày ghi bắt buộc lý do nhập lùi. Số chứng từ được trùng. | D52, D53, US-027 |
+| FR-FND-003 | ADMIN duyệt hoặc từ chối khoản chờ, gửi phiên bản đã xem (lệch thì 409); chỉ ADMIN hủy khoản đã duyệt, kèm lý do. Số dư = số dư đầu + thu − chi trên khoản đã duyệt, được phép âm và có cờ cảnh báo. Thao tác đồng thời không tính hai lần. | D52, D53, NFR-007 |
+| FR-FND-004 | ADMIN ngừng và mở lại quỹ; quỹ ngừng không nhận khoản mới, không sửa, duyệt hay hủy, vẫn xem, xóa và từ chối khoản chờ được. Tháng đã khóa và mọi tháng trước chặn tạo, sửa, duyệt, hủy (việc công bố làm khóa thuộc V2-51). | D53 |
+| FR-FND-005 | ACCOUNTANT và ADMIN xem mọi quỹ và khoản (lọc trạng thái, tháng; phân trang); RESIDENT 403. Mọi lệnh ghi có audit cùng transaction, không ghi chữ tự do (tên quỹ, loại chi phí, số chứng từ, mô tả, lý do). | D53, D12, NFR-003 |
 
 ## 4. Giao diện và dữ liệu
 
@@ -189,6 +199,8 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-FBK-001 đến 005 | PBI-017; NFR-001, 003, 009 | V2-32 |
 | FR-FBK-006 đến 008 | PBI-018; US-033; NFR-001, 003 | V2-33 |
 | FR-VIS-001 đến 005 | PBI-009; US-014; NFR-003 | V2-40 |
+| FR-EQP-001 đến 005 | PBI-019; US-037; US-047 (ma trận); NFR-003 | V2-41 |
+| FR-FND-001 đến 005 | US-027, FE-027; NFR-003, 007 | V2-52 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 

@@ -44,14 +44,15 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-32 | L | Kiệt | 3.2.1.2, PBI-017: gửi phản ánh kèm ảnh | Q2-11; S05 ☑ | ADMIN nhận phản ánh kèm tối đa 3 ảnh; từ chối sai loại hoặc quá cỡ theo nội dung; bỏ EXIF; chỉ người gửi và ADMIN xem; ảnh có trong backup và restore; dọn theo hạn giữ; chữ tự do không vào log, audit; AC chung |
 | ☑ | V2-33 | M | Kiệt | 3.2.1.2, PBI-018: tiến độ và người phụ trách | V2-32, V2-30 | Mới → Đang xử lý → Đã hoàn thành, sai bước 409; có người phụ trách (US-033); đổi trạng thái tạo thông báo cùng transaction; AC chung |
 | ☑ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
-| ☐ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
+| ☑ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
 ## D. Định danh, quỹ, UI, nghiệm thu (WBS 3.3)
 
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
 | ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
-| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ bảo trì | Q2-15; sổ ghi khoản chi chưa có task nào. **Đang bị chặn** | Số dư đầu + thu − chi = cuối; chỉ báo cáo đã duyệt được công khai; không suy từ tiền thu phí |
+| ☑ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
+| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☐ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
@@ -79,9 +80,10 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-32 — Phản ánh kèm ảnh
 - [x] V2-33 — Tiến độ phản ánh
 - [x] V2-40 — Khách thăm (bỏ hoãn, D49)
-- [ ] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
+- [x] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
-- [ ] V2-51 — Quỹ bảo trì (bỏ hoãn, D49; đang bị chặn)
+- [x] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
+- [ ] V2-51 — Công khai quỹ (D52; chờ V2-52)
 - [ ] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
 - [ ] V2-71 — E2E và nghiệm thu
@@ -301,3 +303,29 @@ Lệch ngoài mô tả hợp đồng (đã duyệt trong lúc làm): qa16 dùng 
 Chưa kiểm, lỗi còn lại: restore thật và bản sao lưu (tên và biển còn trong backup sau 30 ngày; V2-R3); UI và điện thoại thật (V2-60); vai Bảo vệ không có nên PBI-009 chỉ đạt một phần; tên khách chấp nhận ký tự điều khiển, RTL, ZWJ (Sơn chốt giữ, UI phải escape); deadlock có thể xảy ra khi cùng một user gửi phản ánh và đăng ký khách đồng thời (thứ tự khóa ngược nhau, InnoDB hủy một bên: 500, rollback sạch; đã ghi comment `ponytail:`); đếm trần dựa vào thứ tự câu lệnh ở REPEATABLE READ (đã ghi comment); `server.tomcat.max-swallow-size` 32 MB đọc bỏ phần body thừa sau 400 (cấu hình có từ trước); chưa đối chiếu từng dòng ERROR trong log IT; `CurrentAccountFilter` và chuyển hộ hoặc khóa tài khoản khi đang có đăng ký chưa kiểm; V21 và V2-R6 cùng cần số migration: ai merge sau phải đổi số.
 Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 ```
+
+### V2-41 — mượn dụng cụ dùng chung (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D51: `POST/GET /api/v1/equipment`, `POST /api/v1/equipment/{id}/stop`, `GET /api/v1/equipment-bookings`, `POST /api/v1/equipment-bookings/{id}/return` (ADMIN); `GET /api/v1/resident/equipment?date=`, `POST/GET /api/v1/resident/equipment-bookings`, `POST /api/v1/resident/equipment-bookings/{id}/cancel` (RESIDENT); migration `V22`; không UI (V2-60).
+- Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần), cây `backend/` `ceadc12fb1af`, verifier chạy: `qa-full.sh` 534 unit, 453 integration, 0 lỗi, 8 bỏ qua (cần quyền tạo schema); 8 ca đó chạy riêng 8/8; `EquipmentIT` riêng 22/22, 0 bỏ qua.
+- AC: hai đơn trùng khung giờ chỉ một thành công (`qa05`, `qa06`); hủy đúng quyền (`qa09`, `qa10`, `qa18`); ghi nhận trả (`qa11`, `qa12`); 401/403/chéo hộ (`qa18`, `qa19`); audit cùng transaction (`qa20`); audit không PII (`qa01`, `qa02`, `qa09`, `qa11`; STOPPED chỉ đọc code); log không PII chỉ kiểm tĩnh (module không ghi log, đơn không chứa PII), chưa có test; FR-EQP-001 đến 005 trong SRS. Đột biến bỏ `FOR UPDATE` ở khóa hộ: `qa08` đỏ.
+- QA: `qa01`–`qa22` đạt, V-01 đến V-05 đạt (V-05 ở lượt trước, phần khóa không đổi).
+- Lỗi đã bắt và sửa (2 đợt): verifier thấy `qa17`, `qa22` assert yếu hơn checklist; review Opus (đạt, không lỗi chặn) thấy cư dân không có hộ nhận 400 thay vì 403 ở danh sách và `date` nhận năm 0000.
+- Review Opus đã xem cả phần code sửa sau review (cây `ceadc12fb1af`): đạt.
+- Người làm: Claude viết code (task M, không có `self_review.md`); prepass Codex `gpt-6.2-sol` không ra báo cáo (màn hình worker báo model quá tải), chạy lại bằng `gpt-6-luna`: 22 CÓ, 5 YẾU, 0 THIẾU; Opus xem báo cáo, không có điểm phải sửa.
+- Commit/PR: chưa commit; nhánh `feat/v2-41-muon-dung-cu`, nền `63f9445`. Người nhận: Kiệt (phụ trách). Quyết định: D51, Sơn duyệt G1; Kiệt đồng ý theo lời Sơn.
+- Chưa kiểm: điện thoại và UI (V2-60); restore/backup (V2-R3); CI; thứ tự và tập khóa của `GET /equipment`; thứ tự `HOUSEHOLD_INACTIVE` trước `NOT_FOUND`; deadlock thật giữa đặt ca và luồng khóa `users` rồi `households` (chỉ suy luận, giống D50); hủy hoặc trả đồng thời với đặt cùng món có thể deadlock (500, rollback); PBI-019 và US-037 ghi "v1.0" nhưng làm ở v2 (D49, chưa có văn bản của Quân, Tuấn, PO); ca `tests/` và diagram v2 chưa làm; `V22` trùng số dự kiến của V2-R6, ai merge sau phải đổi.
+- Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
+
+### V2-52 — sổ thu chi quỹ (backend) — 13/12/2026 (đã tick)
+
+- Phạm vi theo D52, D53: `POST/GET /api/v1/funds`, `POST /api/v1/funds/{id}/approve|reject|stop|reopen`, `POST/GET /api/v1/funds/{id}/entries`, `PUT/DELETE /api/v1/fund-entries/{id}`, `POST /api/v1/fund-entries/{id}/approve|reject|cancel`; migration `V23`; không công bố (V2-51), không UI.
+- Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần), SHA `ad7431c`, verifier chạy: `qa-full.sh` 534 unit, 475 integration, 0 lỗi, 9 bỏ qua (cần quyền tạo schema), TREE `12b41a1fea97`; `FundIT` trên DB `qa-db.sh` 22/22, 0 bỏ qua (gồm `qa18`). 8 ca bỏ qua còn lại đã chạy xanh ở `e979bbc`; từ đó chỉ `FundIT` đổi. Worker cùng SHA: 534 unit, `FundIT` 22/22.
+- AC: số dư = đầu + thu − chi trên khoản đã duyệt (`qa06`); `BigDecimal` (`qa06`, số 19 chữ số); kế toán ghi, ADMIN duyệt (`qa15`); khoản đã duyệt chỉ hủy kèm lý do (`qa07`, `qa09`); số âm có cảnh báo (`qa06`); duyệt đồng thời không tính hai lần (`qa10`, `qa11`); 401/403 (`qa15`), chéo hộ không áp dụng (RESIDENT 403); audit cùng transaction (`qa16`), audit không chứa chữ tự do (`qa22`); log không PII chỉ kiểm tĩnh (gói `fund` không ghi log), chưa có test; FR-FND-001 đến 005 trong SRS.
+- QA: `qa01`–`qa20` đạt, V-01 đến V-05 đạt. Đột biến bỏ `FOR UPDATE` ở khóa quỹ: `qa13`, `qa20` đỏ; bỏ điều kiện status/version hoặc guard status: `qa11` đỏ.
+- Lỗi đã bắt và sửa: prepass thấy 46 assert yếu, 8 thiếu; vòng sửa 1 làm chắc 9 nhóm rủi ro cao (không phải toàn bộ); verifier thấy `qa08`, `qa10`, `qa14`, `qa15` yếu hơn checklist (vòng sửa 2). Cả hai vòng chỉ đổi `FundIT`. Review Opus (ở `e979bbc`): đạt, không lỗi chặn; code sản phẩm không đổi sau review.
+- Người làm: Codex `gpt-6.1-terra` viết code (lượt đầu dừng sau migration, được nhắn làm tiếp); prepass Codex `gpt-6.2-sol`: 32 CÓ, 46 YẾU, 8 THIẾU (dùng làm đầu vào, không phải bằng chứng).
+- Commit/PR: 8 commit code và 1 commit tài liệu trên `feat/v2-52-so-quy`, nền `28f53f6`; PR vào `main`. Người nhận: Sơn. Quyết định: D52, D53, Sơn duyệt G1.
+- Bàn giao cho V2-51: khóa dòng quỹ (`FundStore.lock`) rồi mới ghi `locked_through`, chỉ cho tăng; chỉ công bố quỹ đã duyệt, G1 quyết quỹ STOPPED và khoản còn chờ trong tháng công bố (sẽ treo); thêm khóa vào DTO `Fund` phải sửa assert 10 khóa; mô tả và loại chi phí là chữ tự do, có thể chứa PII, UI phải escape.
+- Chưa kiểm: CI (skip `qa18` và các ca nâng cấp vì thiếu quyền tạo schema); đăng nhập thật bằng ACCOUNTANT/ADMIN (test dựng principal); UI (chưa có task); restore/backup (V2-R3); chưa có test: `GET /funds` với tham số lạ, id sai kiểu trên URL, hai request tạo cùng tên quỹ chạy song song (chỉ có ca tuần tự qua unique của DB); đột biến bỏ guard status ở DELETE làm `qa11` đỏ chỉ vì mẫu chờ khóa chứa chính guard, nên lớp điều kiện thứ hai của DELETE chưa được chứng minh (lớp thứ nhất là khóa dòng quỹ); `DebtReminderIT` `qa11/qa12/qa27` đỏ khi worker chạy gộp sáu lớp ở `36e3d07` (không chạy lại kiểu gộp ở SHA sau), xanh trong `qa-full.sh` và khi verifier chạy riêng ba ca trên DB `qa-db.sh`; khối V2-40 đã ghi ba ca này đỏ trên DB đó với `origin/main` nguyên bản; hai khoản trùng cùng được duyệt thì tính hai lần (chọn ở G1); D52, D53 chưa có văn bản của Quân, Tuấn, Kiệt, PO; `V23` phải kiểm lại nếu V2-R6 merge trước.
+- Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
