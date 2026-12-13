@@ -744,7 +744,7 @@ class EquipmentIT {
 
     @Test
     void qa21_schema() {
-        assertEquals("23", jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
+        assertEquals("24", jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
         seed(e1, houseA, I1, "BOOKED");
         constraint(1062, "uq_booking_active_slot", () -> seed(e1, houseB, I1, "BOOKED"));
         seed(e2, houseA, I1, "RETURNED");
@@ -780,7 +780,7 @@ class EquipmentIT {
                     var users = old.queryForList("SELECT * FROM users");
                     var visitors = old.queryForList("SELECT * FROM visitors");
                     org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-                    assertEquals("23", old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
+                    assertEquals("24", old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1", String.class));
                     assertEquals(households, old.queryForList("SELECT * FROM households"));
                     assertEquals(users, old.queryForList("SELECT * FROM users"));
                     assertEquals(visitors, old.queryForList("SELECT * FROM visitors"));

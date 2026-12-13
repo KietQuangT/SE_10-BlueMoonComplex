@@ -9,10 +9,15 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 import vn.edu.se10.bluemoon.fund.api.FundController.Entry;
 import vn.edu.se10.bluemoon.fund.api.FundController.Fund;
+import vn.edu.se10.bluemoon.fund.api.FundController.Publication;
+import vn.edu.se10.bluemoon.fund.api.FundController.ReportExpense;
+import vn.edu.se10.bluemoon.fund.api.FundController.ResidentFund;
 
 @Repository
 public class FundStore {
     public record LockedFund(String status, LocalDate startDate, LocalDate lockedThrough) { }
+    public record Totals(BigDecimal opening, BigDecimal income, BigDecimal expense) { }
+    public record PublicationState(Instant publishedAt, boolean hidden) { }
     private final JdbcTemplate jdbc;
     public FundStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     private static final String FUND = "SELECT f.*, f.opening_balance + COALESCE((SELECT SUM(CASE WHEN e.type='INCOME' THEN e.amount ELSE -e.amount END) FROM fund_entries e WHERE e.fund_id=f.id AND e.status='APPROVED'),0) AS balance FROM funds f";
@@ -45,5 +50,30 @@ public class FundStore {
     }
     public long count(long id,String status,LocalDate start,LocalDate end) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM fund_entries WHERE fund_id=? AND (? IS NULL OR status=?) AND (? IS NULL OR entry_date>=?) AND (? IS NULL OR entry_date<?)",Long.class,id,status,status,start,start,end,end);
+    }
+    public Optional<PublicationState> publication(long id,LocalDate month) {
+        return jdbc.query("SELECT published_at,hidden FROM fund_publications WHERE fund_id=? AND month_start=?",(r,n) -> new PublicationState(instant(r.getTimestamp(1)),r.getBoolean(2)),id,month).stream().findFirst();
+    }
+    public List<Publication> publications(long id) {
+        return jdbc.query("SELECT * FROM fund_publications WHERE fund_id=? ORDER BY month_start DESC",(r,n) -> {
+            boolean hidden=r.getBoolean("hidden");
+            return new Publication(YearMonth.from(r.getDate("month_start").toLocalDate()).toString(),instant(r.getTimestamp("published_at")),hidden?instant(r.getTimestamp("hidden_at")):null,hidden?r.getString("hidden_reason"):null);
+        },id);
+    }
+    public List<ResidentFund> visibleFunds() {
+        var funds=new LinkedHashMap<Long,ResidentFund>();
+        jdbc.query("SELECT f.id,f.name,p.month_start FROM fund_publications p JOIN funds f ON f.id=p.fund_id WHERE NOT p.hidden ORDER BY f.id,p.month_start DESC",r -> {
+            long id=r.getLong(1); String name=r.getString(2);
+            funds.computeIfAbsent(id,k -> new ResidentFund(k,name,new ArrayList<>())).months().add(YearMonth.from(r.getDate(3).toLocalDate()).toString());
+        });
+        return List.copyOf(funds.values());
+    }
+    public Totals totals(long id,LocalDate start,LocalDate end) {
+        return jdbc.queryForObject("SELECT f.opening_balance+COALESCE(SUM(CASE WHEN e.entry_date<? THEN IF(e.type='INCOME',e.amount,-e.amount) END),0),COALESCE(SUM(CASE WHEN e.entry_date>=? AND e.type='INCOME' THEN e.amount END),0),COALESCE(SUM(CASE WHEN e.entry_date>=? AND e.type='EXPENSE' THEN e.amount END),0) FROM funds f LEFT JOIN fund_entries e ON e.fund_id=f.id AND e.status='APPROVED' AND e.entry_date<? WHERE f.id=? GROUP BY f.id,f.opening_balance",
+            (r,n) -> new Totals(r.getBigDecimal(1),r.getBigDecimal(2),r.getBigDecimal(3)),start,start,start,end,id);
+    }
+    public List<ReportExpense> expenses(long id,LocalDate start,LocalDate end) {
+        return jdbc.query("SELECT entry_date,category,description,amount FROM fund_entries WHERE fund_id=? AND status='APPROVED' AND type='EXPENSE' AND entry_date>=? AND entry_date<? ORDER BY entry_date DESC,id DESC",
+            (r,n) -> new ReportExpense(r.getDate(1).toLocalDate(),r.getString(2),r.getString(3),r.getBigDecimal(4).toPlainString()),id,start,end);
     }
 }

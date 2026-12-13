@@ -24,6 +24,12 @@ public class FundController {
     public record Entry(long id, long fundId, String type, String amount, LocalDate entryDate, String category,
                         String voucherNo, String description, String lateReason, String status, int version,
                         String reason, Instant createdAt, Instant decidedAt, Instant cancelledAt) { }
+    public record ReportExpense(LocalDate entryDate, String category, String description, String amount) { }
+    public record Report(long fundId, String fundName, String month, String openingBalance, String totalIncome,
+                         String totalExpense, String closingBalance, boolean negative, Instant publishedAt,
+                         List<ReportExpense> expenses) { }
+    public record Publication(String month, Instant publishedAt, Instant hiddenAt, String hiddenReason) { }
+    public record ResidentFund(long id, String name, List<String> months) { }
     private final FundService service;
     private final ObjectMapper mapper;
     public FundController(FundService service, ObjectMapper mapper) { this.service = service; this.mapper = mapper; }
@@ -78,6 +84,26 @@ public class FundController {
     @PostMapping("/fund-entries/{id}/cancel")
     public Entry cancel(@AuthenticationPrincipal AuthenticatedUser u, @PathVariable long id, HttpServletRequest r) {
         service.admin(u); return service.entryAction(u,id,"CANCELLED",json(r));
+    }
+    @PostMapping("/funds/{id}/publications")
+    public ResponseEntity<Report> publish(@AuthenticationPrincipal AuthenticatedUser u, @PathVariable long id, HttpServletRequest r) {
+        service.admin(u); return ResponseEntity.status(201).body(service.publish(u,id,json(r)));
+    }
+    @GetMapping("/funds/{id}/publications")
+    public ResponseEntity<List<Publication>> publications(@AuthenticationPrincipal AuthenticatedUser u, @PathVariable long id, HttpServletRequest r) {
+        service.reader(u); filters(r, Set.of()); return noStore(service.publications(u,id));
+    }
+    @PostMapping("/funds/{id}/publications/{month}/hide")
+    public Publication hide(@AuthenticationPrincipal AuthenticatedUser u, @PathVariable long id, @PathVariable String month, HttpServletRequest r) {
+        service.admin(u); return service.hide(u,id,month,json(r));
+    }
+    @GetMapping("/resident/funds")
+    public ResponseEntity<List<ResidentFund>> residentFunds(@AuthenticationPrincipal AuthenticatedUser u, HttpServletRequest r) {
+        service.resident(u); filters(r, Set.of()); return noStore(service.residentFunds(u));
+    }
+    @GetMapping("/resident/funds/{id}/reports/{month}")
+    public ResponseEntity<Report> residentReport(@AuthenticationPrincipal AuthenticatedUser u, @PathVariable long id, @PathVariable String month, HttpServletRequest r) {
+        service.resident(u); filters(r, Set.of()); return noStore(service.residentReport(u,id,month));
     }
     private static void filters(HttpServletRequest r, Set<String> allowed) {
         if (!allowed.containsAll(r.getParameterMap().keySet())) throw new BadRequestException("INVALID_FILTER");
