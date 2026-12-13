@@ -34,14 +34,17 @@ export function MyHouseholdPage(): React.ReactElement {
       tierLabel="Mức A"
       actions={
         mode === 'api' ? (
-          <div className="screen-actions">
+          <>
             <Link className="btn btn-secondary" to="/resident/equipment">
               Mượn dụng cụ
+            </Link>
+            <Link className="btn btn-secondary" to="/resident/visitors">
+              Khách thăm
             </Link>
             <Link className="btn btn-secondary" to="/resident/feedback">
               Phản ánh của tôi
             </Link>
-          </div>
+          </>
         ) : undefined
       }
     />

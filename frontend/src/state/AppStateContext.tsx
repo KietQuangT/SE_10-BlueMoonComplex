@@ -81,6 +81,36 @@ export function markFeedbackUncertain(draft: FeedbackFormDraft, householdId: num
   return { ...draft, householdId, uncertain: true };
 }
 
+/**
+ * Bản nháp đăng ký khách thăm (V2-40): chỉ giữ trong bộ nhớ, không ghi localStorage/URL/log.
+ * `owner` = tài khoản + vai + hộ lúc soạn; khác chủ thì màn soạn bỏ bản nháp (người cùng hộ cũng không dùng chung).
+ */
+export interface VisitorFormDraft {
+  name: string;
+  date: string;
+  time: string;
+  plate: string;
+  owner: string | null;
+  /** Lần gửi trước mất phản hồi: chưa biết đã tạo lượt khách hay chưa nên không được tự gửi lại. */
+  uncertain: boolean;
+}
+
+export const EMPTY_VISITOR_DRAFT: VisitorFormDraft = { name: '', date: '', time: '', plate: '', owner: null, uncertain: false };
+
+export function visitorDraftOwner(user: Pick<SessionUser, 'username' | 'role' | 'householdId'>): string {
+  return `${user.username}|${user.role}|${user.householdId ?? ''}`;
+}
+
+export function isVisitorDraftEmpty(d: VisitorFormDraft): boolean {
+  return d.name === '' && d.date === '' && d.time === '' && d.plate === '';
+}
+
+/** Đánh dấu "chưa biết đã gửi hay chưa" — bỏ qua khi bản nháp đã bị xóa hoặc đã thuộc chủ khác trong lúc chờ phản hồi. */
+export function markVisitorUncertain(draft: VisitorFormDraft, owner: string): VisitorFormDraft {
+  if (isVisitorDraftEmpty(draft) || draft.owner !== owner) return draft;
+  return { ...draft, uncertain: true };
+}
+
 interface AppStateValue {
   mode: DataSourceMode;
   setMode: (next: DataSourceMode) => void;
@@ -100,6 +130,8 @@ interface AppStateValue {
   setAbsenceDraft: React.Dispatch<React.SetStateAction<AbsenceFormDraft>>;
   feedbackDraft: FeedbackFormDraft;
   setFeedbackDraft: React.Dispatch<React.SetStateAction<FeedbackFormDraft>>;
+  visitorDraft: VisitorFormDraft;
+  setVisitorDraft: React.Dispatch<React.SetStateAction<VisitorFormDraft>>;
 
   // Auth Actions
   login: (username: string, password: string) => Promise<SessionUser>;
@@ -201,12 +233,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const demoDraft = (): AbsenceFormDraft => ({ residentId: '1', effectiveDate: '2026-11-12', endDateAssumed: '2026-11-18', reason: '' });
   const [absenceDraft, setAbsenceDraft] = useState<AbsenceFormDraft>(emptyDraft);
   const [feedbackDraft, setFeedbackDraft] = useState<FeedbackFormDraft>(EMPTY_FEEDBACK_DRAFT);
+  const [visitorDraft, setVisitorDraft] = useState<VisitorFormDraft>(EMPTY_VISITOR_DRAFT);
   const draftOwner = useRef<string | null>(null);
   const draftMode = useRef<DataSourceMode>('api');
   const selectDraftOwner = (nextMode: DataSourceMode, username?: string) => {
     if (draftMode.current !== nextMode || (username != null && draftOwner.current !== username)) {
       setAbsenceDraft(nextMode === 'api' ? emptyDraft() : demoDraft());
       setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
+      setVisitorDraft(EMPTY_VISITOR_DRAFT);
     }
     draftMode.current = nextMode;
     if (username != null) draftOwner.current = username;
@@ -334,6 +368,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setReturnToPath(null);
     setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
+    setVisitorDraft(EMPTY_VISITOR_DRAFT);
     setForcedUiState('normal');
   };
 
@@ -848,6 +883,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setAbsenceDraft,
       feedbackDraft,
       setFeedbackDraft,
+      visitorDraft,
+      setVisitorDraft,
       login,
       loginDemoAs,
       logout,
@@ -895,6 +932,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       qaDrawerOpen,
       absenceDraft,
       feedbackDraft,
+      visitorDraft,
       households,
       residents,
       accounts,
