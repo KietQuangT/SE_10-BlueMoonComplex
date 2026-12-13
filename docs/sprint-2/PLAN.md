@@ -152,9 +152,9 @@ Hội đồng AI đề xuất; nhóm và PO/giảng viên đồng ý ngày 07/12
 | Mã | Quyết định | Nếu sau này mở lại thì làm theo | Ai xác nhận |
 |---|---|---|---|
 | Q2-12 khách (PBI-009) | Bỏ hoãn (D49); đã chốt ở D50 (V2-40) với quy tắc đầy đủ, khác đề xuất bên dưới ở giờ đến, trần 10 khách mỗi hộ mỗi ngày và ẩn dữ liệu quá 30 ngày kể từ giờ khách đến | Cư dân khai tên, giờ, biển số tùy chọn; không CCCD; hộ đó và ADMIN xem; dọn sau 30 ngày | Kiệt, nhóm, giảng viên |
-| Q2-13 dụng cụ (PBI-019) | Bỏ hoãn (D49); quy tắc dưới đây là đề xuất, chưa duyệt, G1 của V2-41 xác nhận | ADMIN quản danh mục; ca một giờ; unique (món, ca); hộ hủy trước giờ; ADMIN ghi trả; không phí | Kiệt, nhóm, giảng viên |
+| Q2-13 dụng cụ (PBI-019) | Bỏ hoãn (D49); đã chốt ở D51 (V2-41), đề xuất bên dưới được giữ và bổ sung | ADMIN quản danh mục; ca một giờ; unique (món, ca); hộ hủy trước giờ; ADMIN ghi trả; không phí | Kiệt, nhóm, giảng viên |
 | Q2-14 VNeID (PBI-005) | Hoãn | ADMIN nối account với nhân khẩu; dữ liệu giả; không khớp đúng một account `ACTIVE` thì từ chối; đổi session ID; CCCD không vào log, URL, response | Sơn, nhóm, giảng viên |
-| Q2-15 quỹ | Bỏ hoãn (D49) nhưng vẫn bị chặn: chưa có task sổ thu chi; không suy quỹ từ tiền phí | Cần sổ thu chi, số dư đầu và giờ cho FE-027 | Sơn, nhóm, giảng viên |
+| Q2-15 quỹ | Đã chốt ở D52: thêm task sổ thu chi V2-52 (ngoài WBS), rồi V2-51 | Kế toán ghi, ADMIN duyệt, công bố theo tháng | Sơn (quyết thay nhóm); PO/giảng viên chưa xác nhận |
 
 ### Kỹ thuật (D34)
 
