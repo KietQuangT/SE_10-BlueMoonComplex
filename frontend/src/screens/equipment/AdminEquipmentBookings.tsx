@@ -20,10 +20,12 @@ import { useAppState } from '../../state/AppStateContext';
 import { EquipmentBookingList } from './EquipmentBookingList';
 import { canReturnBooking, nextHourBoundaryDelayMs } from './equipmentTime';
 import { sanitizeDisplayText } from './safeText';
+import { useEquipmentCallFailure } from './useEquipmentCallFailure';
 import './equipment.css';
 
 export function AdminEquipmentBookings(): React.ReactElement {
-  const { user, handleCallFailure } = useAppState();
+  const { user } = useAppState();
+  const handleEquipmentFailure = useEquipmentCallFailure();
 
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
@@ -91,7 +93,7 @@ export function AdminEquipmentBookings(): React.ReactElement {
         setNowMs(Date.now());
       } catch (err) {
         if (!mountedRef.current || gen !== fetchGenRef.current) return;
-        handleCallFailure(err);
+        if (handleEquipmentFailure(err)) return;
         setLoadError(equipmentErrorMessage(err, 'booking'));
       } finally {
         if (mountedRef.current && gen === fetchGenRef.current) {
@@ -99,7 +101,7 @@ export function AdminEquipmentBookings(): React.ReactElement {
         }
       }
     },
-    [handleCallFailure],
+    [handleEquipmentFailure],
   );
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function AdminEquipmentBookings(): React.ReactElement {
       setReturnTarget(null);
       setNotice({
         kind: 'error',
-        text: 'Chưa tới giờ bắt đầu, chưa thể ghi nhận trả.',
+        text: 'Chưa tới giờ bắt đầu, chưa thể ghi nhận trả. Hãy quay lại từ giờ bắt đầu ca.',
       });
       return;
     }
@@ -135,7 +137,7 @@ export function AdminEquipmentBookings(): React.ReactElement {
     } catch (err) {
       if (!mountedRef.current) return;
       setReturnTarget(null);
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
 
       if (isUncertainEquipmentOutcome(err)) {
         setNotice({

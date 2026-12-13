@@ -20,6 +20,7 @@ import { useAppState } from '../../state/AppStateContext';
 import { EquipmentBookingList } from './EquipmentBookingList';
 import { canCancelBooking, nextHourBoundaryDelayMs } from './equipmentTime';
 import { sanitizeDisplayText } from './safeText';
+import { useEquipmentCallFailure } from './useEquipmentCallFailure';
 import './equipment.css';
 
 interface LocationFlashState {
@@ -29,7 +30,8 @@ interface LocationFlashState {
 export function ResidentEquipmentBookings(): React.ReactElement {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, households, handleCallFailure } = useAppState();
+  const { user, households } = useAppState();
+  const handleEquipmentFailure = useEquipmentCallFailure();
   const household = households.find((h) => h.id === user?.householdId);
   const flash = (location.state as LocationFlashState | null) ?? null;
 
@@ -91,11 +93,12 @@ export function ResidentEquipmentBookings(): React.ReactElement {
 
   const loadBookings = useCallback(
     async (targetPage: number, targetSize: number) => {
-      if (!user || user.householdId == null) {
+      const gen = ++fetchGenRef.current;
+      if (actor.householdId == null) {
+        setData(null);
         setLoading(false);
         return;
       }
-      const gen = ++fetchGenRef.current;
       setLoading(true);
       setLoadError(null);
       try {
@@ -105,7 +108,7 @@ export function ResidentEquipmentBookings(): React.ReactElement {
         setNowMs(Date.now());
       } catch (err) {
         if (!mountedRef.current || gen !== fetchGenRef.current) return;
-        handleCallFailure(err);
+        if (handleEquipmentFailure(err)) return;
         setLoadError(equipmentErrorMessage(err, 'booking'));
       } finally {
         if (mountedRef.current && gen === fetchGenRef.current) {
@@ -113,11 +116,19 @@ export function ResidentEquipmentBookings(): React.ReactElement {
         }
       }
     },
-    [handleCallFailure, user],
+    [actor, handleEquipmentFailure],
   );
 
   useEffect(() => {
-    void loadBookings(page, size);
+    let active = true;
+    // Start after the effect settles so a StrictMode setup replay sends one GET.
+    queueMicrotask(() => {
+      if (active) void loadBookings(page, size);
+    });
+    return () => {
+      active = false;
+      fetchGenRef.current += 1;
+    };
   }, [loadBookings, page, size]);
 
   const handleConfirmCancel = async () => {
@@ -129,7 +140,7 @@ export function ResidentEquipmentBookings(): React.ReactElement {
       setCancelTarget(null);
       setNotice({
         kind: 'error',
-        text: 'Ca đã tới giờ bắt đầu nên không thể hủy.',
+        text: 'Ca đã tới giờ bắt đầu nên không thể hủy. Hãy kiểm tra đơn của hộ.',
       });
       return;
     }
@@ -149,7 +160,7 @@ export function ResidentEquipmentBookings(): React.ReactElement {
     } catch (err) {
       if (!mountedRef.current) return;
       setCancelTarget(null);
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
 
       if (isUncertainEquipmentOutcome(err)) {
         setNotice({

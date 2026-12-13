@@ -28,6 +28,7 @@ import {
   vnTodayDateString,
 } from './equipmentTime';
 import { sanitizeDisplayText } from './safeText';
+import { useEquipmentCallFailure } from './useEquipmentCallFailure';
 import './equipment.css';
 
 interface BookingConfirmSnapshot {
@@ -38,13 +39,12 @@ interface BookingConfirmSnapshot {
   slotStart: string;
 }
 
-function unknownOutcomeStorageKey(username: string, householdId: number | null): string {
-  return `eqp:unknown-book:${username}:${householdId ?? 'none'}`;
-}
+const UNKNOWN_BOOKING_KEY = 'eqp:unknown-book';
 
 export function ResidentEquipmentPage(): React.ReactElement {
   const navigate = useNavigate();
-  const { user, households, handleCallFailure } = useAppState();
+  const { user, households } = useAppState();
+  const handleEquipmentFailure = useEquipmentCallFailure();
   const household = households.find((h) => h.id === user?.householdId);
   const householdInactiveFromContext = household?.status === 'INACTIVE';
 
@@ -66,9 +66,8 @@ export function ResidentEquipmentPage(): React.ReactElement {
 
   const [householdInactive, setHouseholdInactive] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState<boolean>(() => {
-    if (!user?.username) return false;
     try {
-      return sessionStorage.getItem(unknownOutcomeStorageKey(user.username, user.householdId ?? null)) === '1';
+      return sessionStorage.getItem(UNKNOWN_BOOKING_KEY) === '1';
     } catch {
       return false;
     }
@@ -168,7 +167,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
         return true;
       } catch (err) {
         if (!mountedRef.current || gen !== fetchGenRef.current) return false;
-        handleCallFailure(err);
+        if (handleEquipmentFailure(err)) return false;
         setLoadError(equipmentErrorMessage(err, 'booking'));
         return false;
       } finally {
@@ -177,7 +176,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
         }
       }
     },
-    [handleCallFailure, user],
+    [handleEquipmentFailure, user],
   );
 
   useEffect(() => {
@@ -288,16 +287,13 @@ export function ResidentEquipmentPage(): React.ReactElement {
     } catch (err) {
       if (!mountedRef.current) return;
       setConfirmTarget(null);
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
 
       if (isUncertainEquipmentOutcome(err)) {
         setSelectedHour(null);
         setUnknownOutcome(true);
         try {
-          sessionStorage.setItem(
-            unknownOutcomeStorageKey(actor.username, actor.householdId),
-            '1',
-          );
+          sessionStorage.setItem(UNKNOWN_BOOKING_KEY, '1');
         } catch {
           // Ignore storage quota errors
         }
@@ -324,8 +320,8 @@ export function ResidentEquipmentPage(): React.ReactElement {
         setNotice({
           kind: 'error',
           text: refreshed
-            ? 'Ca này vừa được hộ khác đặt. Vui lòng chọn giờ khác.'
-            : 'Ca này vừa được hộ khác đặt. Không thể làm mới lịch ca lúc này.',
+            ? equipmentErrorMessage(err, 'booking')
+            : 'Ca này vừa được đặt và chưa thể làm mới lịch ca. Hãy tải lại lịch để chọn giờ khác.',
         });
         return;
       }
@@ -450,9 +446,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
               onClick={() => {
                 setUnknownOutcome(false);
                 try {
-                  sessionStorage.removeItem(
-                    unknownOutcomeStorageKey(actor.username, actor.householdId),
-                  );
+                  sessionStorage.removeItem(UNKNOWN_BOOKING_KEY);
                 } catch {
                   // Ignore storage errors
                 }
