@@ -197,6 +197,9 @@ export function equipmentErrorMessage(
       if (code === 'EQUIPMENT_STOPPED' && context === 'booking') {
         return 'Dụng cụ này đã ngừng sử dụng. Vui lòng chọn dụng cụ khác.';
       }
+      if (status === 403 && (!code || code === 'FORBIDDEN')) {
+        return 'Bạn không có quyền thực hiện thao tác này. Hãy quay lại trang được cấp quyền hoặc liên hệ Ban quản trị.';
+      }
     }
   }
   return messageForError(err);

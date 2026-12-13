@@ -17,10 +17,12 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { EmptyStatePanel, ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { useAppState } from '../../state/AppStateContext';
 import { codePointLength, sanitizeDisplayText, stripJavaSemantics } from './safeText';
+import { useEquipmentCallFailure } from './useEquipmentCallFailure';
 import './equipment.css';
 
 export function AdminEquipmentPage(): React.ReactElement {
-  const { user, handleCallFailure } = useAppState();
+  const { user } = useAppState();
+  const handleEquipmentFailure = useEquipmentCallFailure();
 
   const [items, setItems] = useState<EquipmentDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,6 +41,8 @@ export function AdminEquipmentPage(): React.ReactElement {
   const stopGuardRef = useRef(false);
   const fetchGenRef = useRef(0);
   const mountedRef = useRef(true);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const focusStopNoticeRef = useRef(false);
 
   const actor: EquipmentActor = useMemo(
     () => ({
@@ -57,6 +61,12 @@ export function AdminEquipmentPage(): React.ReactElement {
     };
   }, []);
 
+  useEffect(() => {
+    if (stopTarget || !focusStopNoticeRef.current || !noticeRef.current) return;
+    focusStopNoticeRef.current = false;
+    noticeRef.current.focus();
+  }, [stopTarget, notice]);
+
   const loadCatalogue = useCallback(async () => {
     const gen = ++fetchGenRef.current;
     setLoading(true);
@@ -67,14 +77,14 @@ export function AdminEquipmentPage(): React.ReactElement {
       setItems(list);
     } catch (err) {
       if (!mountedRef.current || gen !== fetchGenRef.current) return;
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
       setLoadError(equipmentErrorMessage(err, 'catalogue'));
     } finally {
       if (mountedRef.current && gen === fetchGenRef.current) {
         setLoading(false);
       }
     }
-  }, [handleCallFailure]);
+  }, [handleEquipmentFailure]);
 
   useEffect(() => {
     void loadCatalogue();
@@ -113,7 +123,7 @@ export function AdminEquipmentPage(): React.ReactElement {
       await loadCatalogue();
     } catch (err) {
       if (!mountedRef.current) return;
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
 
       if (isUncertainEquipmentOutcome(err)) {
         setAddOpen(false);
@@ -153,6 +163,7 @@ export function AdminEquipmentPage(): React.ReactElement {
     try {
       const updated = await stopEquipmentApi(stopTarget.id, actor);
       if (!mountedRef.current) return;
+      focusStopNoticeRef.current = true;
       setStopTarget(null);
       setNotice({
         kind: 'success',
@@ -162,7 +173,8 @@ export function AdminEquipmentPage(): React.ReactElement {
     } catch (err) {
       if (!mountedRef.current) return;
       setStopTarget(null);
-      handleCallFailure(err);
+      if (handleEquipmentFailure(err)) return;
+      focusStopNoticeRef.current = true;
 
       if (isUncertainEquipmentOutcome(err)) {
         setNotice({
@@ -222,6 +234,8 @@ export function AdminEquipmentPage(): React.ReactElement {
 
       {notice ? (
         <div
+          ref={noticeRef}
+          tabIndex={-1}
           className={`eqp-notice is-${notice.kind === 'success' ? 'success' : notice.kind === 'error' ? 'error' : 'info'}`}
           role={notice.kind === 'success' ? 'status' : 'alert'}
         >

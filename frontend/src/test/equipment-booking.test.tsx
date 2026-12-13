@@ -147,7 +147,7 @@ describe('ResidentEquipmentPage', () => {
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Xác nhận đặt' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Ca này vừa được hộ khác đặt. Vui lòng chọn giờ khác.')).toBeInTheDocument();
+      expect(screen.getByText('Ca này vừa được đặt. Vui lòng chọn giờ khác.')).toBeInTheDocument();
       expect(fetchSpy).toHaveBeenCalledTimes(2);
     });
 

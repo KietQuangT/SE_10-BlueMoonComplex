@@ -148,7 +148,7 @@ describe('equipment API contracts', () => {
       'Ngày hoặc thông số danh sách không hợp lệ. Hãy tải lại.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_SLOT_TAKEN'), 'booking')).toBe(
-      'Ca này vừa được hộ khác đặt. Vui lòng chọn giờ khác.',
+      'Ca này vừa được đặt. Vui lòng chọn giờ khác.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_BOOKING_LIMIT_EXCEEDED'), 'booking')).toBe(
       'Hộ đã có đủ 2 đơn chưa tới giờ. Hãy kiểm tra đơn của hộ.',
@@ -157,16 +157,16 @@ describe('equipment API contracts', () => {
       'Dụng cụ này đã ngừng sử dụng. Vui lòng chọn dụng cụ khác.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_STOPPED'), 'catalogue')).toBe(
-      'Dụng cụ này đã ngừng sử dụng.',
+      'Dụng cụ này đã ngừng sử dụng. Hãy kiểm tra lại danh mục.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_NAME_EXISTS'), 'catalogue')).toBe(
-      'Tên dụng cụ này đã tồn tại trong danh mục đang dùng.',
+      'Tên dụng cụ này đã tồn tại trong danh mục đang dùng. Vui lòng nhập tên khác.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_SLOT_STARTED'), 'booking')).toBe(
-      'Ca đã tới giờ bắt đầu nên không thể hủy.',
+      'Ca đã tới giờ bắt đầu nên không thể hủy. Hãy kiểm tra đơn của hộ.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_SLOT_NOT_STARTED'), 'booking')).toBe(
-      'Chưa tới giờ bắt đầu, chưa thể ghi nhận trả.',
+      'Chưa tới giờ bắt đầu, chưa thể ghi nhận trả. Hãy quay lại từ giờ bắt đầu ca.',
     );
     expect(equipmentErrorMessage(err(409, 'EQUIPMENT_BOOKING_NOT_ACTIVE'), 'booking')).toBe(
       'Đơn đã hủy hoặc đã trả. Hãy tải lại danh sách.',
@@ -178,7 +178,7 @@ describe('equipment API contracts', () => {
       'Không tìm thấy dụng cụ. Hãy tải lại danh mục.',
     );
     expect(equipmentErrorMessage(err(404, 'EQUIPMENT_BOOKING_NOT_FOUND'), 'booking')).toBe(
-      'Không tìm thấy đơn mượn hoặc bạn không có quyền xem.',
+      'Không tìm thấy đơn mượn hoặc bạn không có quyền xem. Hãy kiểm tra lại danh sách.',
     );
     expect(equipmentErrorMessage(err(403, 'HOUSEHOLD_REQUIRED'), 'booking')).toBe(
       'Tài khoản chưa được gắn hộ. Vui lòng liên hệ Ban quản trị.',
