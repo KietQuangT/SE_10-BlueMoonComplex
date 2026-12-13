@@ -119,6 +119,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/agency-data-packages").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/agency-data-packages/*", "/api/v1/agency-data-packages/*/preview", "/api/v1/agency-data-packages/*/content.xlsx").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/agency-data-packages/*/approve", "/api/v1/agency-data-packages/*/reject", "/api/v1/agency-data-packages/*/revoke", "/api/v1/agency-data-packages/*/handoff").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/funds", "/api/v1/funds/*/entries").hasAnyRole("ACCOUNTANT", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/funds", "/api/v1/funds/*/entries").hasRole("ACCOUNTANT")
+                .requestMatchers(HttpMethod.PUT, "/api/v1/fund-entries/*").hasRole("ACCOUNTANT")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/fund-entries/*").hasRole("ACCOUNTANT")
+                .requestMatchers(HttpMethod.POST, "/api/v1/funds/*/approve", "/api/v1/funds/*/reject", "/api/v1/funds/*/stop", "/api/v1/funds/*/reopen", "/api/v1/fund-entries/*/approve", "/api/v1/fund-entries/*/reject", "/api/v1/fund-entries/*/cancel").hasRole("ADMIN")
                 .anyRequest().denyAll())
             .securityContext(context -> context.securityContextRepository(contextRepository))
             .exceptionHandling(errors -> errors

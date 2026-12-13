@@ -239,7 +239,7 @@ export function FeedbackComposerPage() {
 
       {inactive ? (
         <p className="fb-notice fb-notice-warn" role="alert">
-          Hộ của bạn đã ngừng hoạt động. Bạn vẫn có thể xem phản ánh cũ nhưng không thể gửi mới.
+          {submitError}
         </p>
       ) : null}
       {submitError && !inactive ? <p className="fb-notice fb-notice-error" role="alert">{submitError}</p> : null}

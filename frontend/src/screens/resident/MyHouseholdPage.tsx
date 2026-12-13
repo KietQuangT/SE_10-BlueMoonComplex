@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../../state/AppStateContext';
 import { formatAreaM2, formatBusinessDate } from '../../lib/format';
@@ -6,10 +6,15 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { ContractBadge } from '../../components/Badge';
 import { ErrorRetryPanel, SkeletonRows } from '../../components/StateFrame';
 import { ResidencyBadge } from '../../components/ResidencyBadge';
+import { VehicleRegistrySection } from '../vehicles/VehicleRegistrySection';
 
 /** M-30 — Hộ gia đình của tôi (chỉ xem; CCCD che 4 số cuối, không hiện SĐT — Q3). */
 export function MyHouseholdPage(): React.ReactElement {
-  const { user, households, residents, mode, forcedUiState, setForcedUiState } = useAppState();
+  const { user, households, residents, mode, forcedUiState, setForcedUiState, handleCallFailure } = useAppState();
+  const [activeTab, setActiveTab] = useState<'household' | 'vehicles'>('household');
+  useEffect(() => {
+    setActiveTab('household');
+  }, [user?.username]);
   const household = households.find((h) => h.id === user?.householdId);
   const members =
     forcedUiState === 'empty'
@@ -57,6 +62,46 @@ export function MyHouseholdPage(): React.ReactElement {
   return (
     <>
       {header}
+      <div className="v260-house-tabs" role="group" aria-label="Mục hộ gia đình của tôi">
+        <button
+          type="button"
+          className={activeTab === 'household' ? 'active' : ''}
+          aria-pressed={activeTab === 'household'}
+          onClick={() => setActiveTab('household')}
+        >
+          Thành viên và căn hộ
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'vehicles' ? 'active' : ''}
+          aria-pressed={activeTab === 'vehicles'}
+          onClick={() => setActiveTab('vehicles')}
+        >
+          Phương tiện
+        </button>
+      </div>
+
+      {activeTab === 'vehicles' ? (
+        mode === 'api' ? (
+          <VehicleRegistrySection
+            viewerRole="RESIDENT"
+            householdId={user?.householdId ?? 0}
+            householdCode={household?.householdCode}
+            apartmentCode={household?.apartmentCode}
+            householdStatus={household?.status}
+            actor={user?.username ?? ''}
+            onCallFailure={handleCallFailure}
+          />
+        ) : (
+          <div className="surface-box">
+            <div className="state-panel">
+              <h3>Hộ của bạn chưa có phương tiện đăng ký.</h3>
+              <p>Đăng nhập vào máy chủ để xem phương tiện đang hoạt động của hộ.</p>
+            </div>
+          </div>
+        )
+      ) : (
+      <>
       <div className="resident-split">
         <section className="surface-box" aria-labelledby="members-title">
           <div className="box-toolbar">
@@ -124,6 +169,8 @@ export function MyHouseholdPage(): React.ReactElement {
         )}
       </div>
       <p className="screen-desc">Thiếu ai hoặc thông tin chưa đúng? Liên hệ Ban quản trị để cập nhật hồ sơ.</p>
+      </>
+      )}
     </>
   );
 }

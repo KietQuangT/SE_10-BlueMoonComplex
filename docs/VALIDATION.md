@@ -419,9 +419,82 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `npm test` 308/308, `npm run build` qua (sau cùng thêm câu hướng dẫn khi bấm nhầm "Không thu" và 1 test, chỉ người viết chạy). Verifier chạy lại độc lập 306/306 và 31 đột biến (30 đỏ); đột biến còn sống được thêm 1 test, chỉ người viết chạy.
 - QA verifier: vòng 1 19/20 (qa08 assert yếu, đã sửa), vòng 2 20/20. Prepass Codex nêu 2 lỗi, đã sửa. Review Opus: đạt, không lỗi chặn. Sau review và QA vòng 2 còn một dòng sửa và một test, chỉ người viết chạy. Hồ sơ ở `_agents_workspace/V2-60/` (ngoài repo).
 - Sơn tự thử trên backend dev: trình được kỳ 2026-12, sang Chờ duyệt, tổng đúng (M-01); rộng 360px đạt (M-02). Theo lời Sơn, không lưu ảnh.
+- Chưa kiểm: hai kế toán thao tác cùng lúc.
+- Còn thiếu của V2-60: màn xe, thông báo, phản ánh, nút QR. Loại phí tùy chỉnh và chọn hộ theo kỳ (Sơn yêu cầu 11/12/2026) là V2-12, mục dưới, chung PR.
+
+### V2-12 — loại phí kế toán tự tạo và chọn hộ chịu phí theo kỳ — 11/12/2026 (đã tick)
+
+- Phạm vi theo D46: ba cách tính (mỗi hộ, diện tích, số thành viên); bỏ hộ khỏi phí tùy chỉnh, điện, nước, internet kèm lý do; migration `V18`; UI.
+- Lệnh và kết quả (backend): `qa-full.sh` ba lượt liên tiếp trên cây `8b2ce2ef`, mỗi lượt unit 534/0 lỗi và integration 367/0 lỗi, 4 bỏ qua. Sau lượt này backend chỉ sửa một chú thích trong test.
+- 4 ca bỏ qua đều là ca nâng cấp migration, tự bỏ khi user DB không tạo được schema (cả trên CI). Ca nâng cấp V17→V18 (`CustomFeeIT.qa22`) chạy riêng trên DB có quyền: đạt. Ba ca còn lại không chạy lại ở lượt cuối.
+- Đột biến: bỏ kiểm lý do, bỏ lọc hộ bị loại, bỏ khóa kỳ, bỏ so tập loại trừ lúc phát hành, chọn giá cũ đều làm test đỏ.
+- Prepass Codex và review Opus: không lỗi chặn về tiền, quyền, migration. Ba vòng sửa; vòng 3 do Sơn duyệt, chỉ sửa test và chú thích.
+- **Rủi ro còn lại:** tạo loại phí hoặc đơn giá đúng lúc trình hoặc duyệt, tùy kế hoạch truy vấn của MySQL, một bên có thể nhận 500 và rollback (thử lại được, không hỏng dữ liệu; suy từ đọc mã, chưa tái hiện lỗi 500). Không có test giữ chắc `STRAIGHT_JOIN`. Hợp đồng qa38 ghi "không 500": chưa chứng minh được cho mọi kế hoạch.
+- Chấp nhận: ngừng loại theo thành viên mà mọi hộ 0 người không chặn phát hành; tải CSV từ trình duyệt khác không tăng version nên lưu danh sách có thể đè; lưu danh sách cho dịch vụ "Không thu" chuyển sang đã nhập mà không hỏi lại.
+- **Thiết kế lại giao diện kỳ thu (cùng ngày, theo file mẫu):** ba màn danh sách kỳ, không gian kỳ, danh sách hộ từng khoản; bản trình thẻ/bảng; mục loại phí tự tạo ở Đơn giá. Backend không đổi. `npm test` 343/343, `npm run build` đạt; 10 đột biến (phạm vi thao tác hàng loạt, lý do, số tiền, quyền sửa, chặn rời trang, khóa phiên bản khi trình và phát hành, đọc đủ trang) đều làm test đỏ. Review Opus chỉ đọc: một lỗi chặn (rời màn khi đang lưu) đã sửa kèm test.
+- Kiểm hiển thị: Chrome headless chạy app thật với **API giả** ở 1440, 1024, 768, 390, 360, cả sáng và tối, vai kế toán và ban quản trị: không tràn ngang, không lỗi console; cư dân vào đường dẫn kỳ thu bị route guard phía client chặn (chưa kiểm 403 của server cho các màn này).
+- Khác file mẫu do API không trả dữ liệu: không có tên chủ hộ; tải CSV và "Không thu" ghi ngay (không chờ "Lưu danh sách"); tổng tiền kỳ nháp ở danh sách kỳ để "—"; nút Back của trình duyệt và đăng xuất không hỏi khi còn thay đổi chưa lưu.
+- Verifier trên `main` đã merge (`e209046`): unit 534/0, integration 367/0 lỗi, 4 bỏ qua; 4 ca này chạy riêng với user có quyền tạo schema: 4/4. `npm test` 343/343, build đạt.
+- Sơn báo đã thử tay trên bản công khai với backend thật (`e209046`) và đạt (coordinator không quan sát).
+- Chưa kiểm: điện thoại thật. PR #89 đã merge trước khi báo Quân.
+
+### V2-32 — phản ánh kèm ảnh (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D47: gửi, liệt kê, tải ảnh, dọn theo hạn; migration `V19`; không UI (V2-60), không trạng thái hoặc người phụ trách (V2-33).
+- Lệnh và kết quả: worker và verifier cùng SHA `661f6d1`: 534 unit; `FeedbackIT` 26/26; cả bộ integration 393 test, 0 lỗi ở lượt chạy thứ hai, 5 bỏ qua (cần quyền tạo schema) chạy riêng 5/5. Lượt cả bộ đầu tiên đỏ 1 test `IdentityCookieIT` (deadlock khi đăng nhập), không quy được nguyên nhân; xanh khi chạy lại cùng cây.
+- Lỗi đã bắt và sửa: cư dân đọc được phản ánh và ảnh của hộ khác bằng đường dẫn mã hóa `%72esident` (checklist QA xanh hết, verifier tìm ra ngoài checklist; test HTTP thật mới đỏ trên mã cũ); kiểm hộ INACTIVE không khóa. Bảy test yếu hơn hợp đồng đã siết.
+- Backup: bảng mới đi theo `mysqldump --hex-blob` sẵn có; M-01 (dump và nạp lại 5 MiB, SHA khớp) đạt. Restore thật chưa kiểm (V2-R3).
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (Vercel/Funnel, bộ nhớ ảnh 20 megapixel, chuỗi hoàn thành rồi dọn ở V2-33, hạn chế ảnh nằm ngang, khóa giải mã toàn cục).
+
+
+### V2-33 — tiến độ và người phụ trách phản ánh (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D48: `POST /api/v1/feedback/{id}/start` (kèm người phụ trách) và `/complete`, thông báo cho người gửi cùng transaction, migration `V20`; không UI (V2-60).
+- Lệnh và kết quả: `FeedbackProgressIT` 15/15; verifier chạy cả bộ trên cây `1f61953b`: 534 unit, 408 integration, 0 lỗi, 6 bỏ qua (cần quyền tạo schema) chạy riêng 6/6. Hai assert phiên bản `"19"→"20"` ở `DebtReminderIT`, `PaymentConfirmationIT` được thực thi.
+- Lỗi đã bắt và sửa: body sai Content-Type trả 500 (prepass Codex tìm ra), nay 400 `VALIDATION`. Tám ca test yếu hơn hợp đồng đã siết sau lượt QA 1.
+- `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản (đã đo), xanh trong `qa-full.sh`; không do V20.
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (deadlock complete với purge, V20 không nguyên tử, đổi 500→400 ở mọi endpoint cho Content-Type sai, restore thật, UI).
+
+### V2-23 — UI QR mô phỏng, ví, biên lai, màn kế toán xác nhận (frontend) — 12/12/2026 (đã tick theo PR #91)
+
+- Phạm vi: PR #91 (merge commit `94de3f1`), chỉ frontend; màn thanh toán QR, ví mô phỏng, hàng đợi yêu cầu (kế toán xác nhận/từ chối, ADMIN chỉ xem), trang in biên lai; thêm thư viện `qrcode`.
+- Lệnh và kết quả theo PR (coordinator chưa chạy lại): `npm test` 53 file, 368 test; `npm run build` đạt; chạy với backend thật: tạo yêu cầu → xác nhận → 1 phiếu thu `QR_SIM` → biên lai; Chrome headless 360px và máy tính; review Opus: đạt kèm lưu ý. CI PR: `build`, `verify` pass.
+- Chưa kiểm: quét QR bằng điện thoại thật; hộp thoại in và lưu PDF của trình duyệt (mới PDF headless); kích thước bundle; hai tài khoản trong cùng tab; không có lượt verifier độc lập; kiểm 403 của server cho các màn mới.
+- Điểm còn mở: `sessionStorage` giữ lệnh chờ đối soát kèm nguyên văn lý do từ chối; số tiền hộp "Tạo yêu cầu" có thể lệch số server; thanh điều hướng dưới trên điện thoại ẩn ở màn QR, ví, biên lai; phụ thuộc `qrcode` chờ chốt.
+
+### V2-40 — đăng ký khách thăm (backend) — 12/12/2026 (đã tick)
+
+- Phạm vi theo D50: `POST /api/v1/resident/visitors`, `GET /api/v1/resident/visitors`, `GET /api/v1/visitors` (ADMIN), `POST /api/v1/visitors/purge` (ADMIN); migration `V21`; không UI (V2-60).
+- Lệnh và kết quả: worker và verifier cùng SHA `2eb5640`: 534 unit; `VisitorIT` 23/23; `qa-full.sh` 431 IT, 0 lỗi, 7 bỏ qua (cần quyền tạo schema) chạy riêng 7/7. Chín đột biến (đọc status trước khóa, bỏ `FOR UPDATE`, bỏ lọc 30 ngày, `<=`/`<` ở purge, trần `>10`, bỏ trần body, offset sai, ngưỡng body lệch một, bỏ lọc cutoff ở ADMIN) đều làm đúng ca tương ứng đỏ.
+- Lỗi đã bắt và sửa: body JSON không giới hạn kích thước (review Opus) nay bị chặn ở 16 KB; verifier tìm ra qa22 phân trang yếu (không phân biệt offset sai) và thiếu ca biên 16.384/16.385 byte, đã siết ở vòng sửa 2; prepass Codex tìm ra rủi ro làm tròn microsecond đẩy đăng ký qua ngày khác, worker đã sửa.
+- `DebtReminderIT.qa11/qa12/qa27` đỏ trên DB của `qa-db.sh` y hệt trên `origin/main` nguyên bản, xanh trong `qa-full.sh`; không do V21.
+- Chưa kiểm: xem khối bằng chứng cuối `docs/sprint-2/TASKS.md` (restore và bản sao lưu còn tên khách và biển, UI, vai Bảo vệ, deadlock cùng user với Feedback, ký tự điều khiển trong tên, số migration V21 trùng V2-R6).
+
+## V2-41 — mượn dụng cụ dùng chung, 12/12/2026
+
+- Cây `backend/` `ceadc12fb1af`, nền `63f9445`. `qa-full.sh`: 534 unit, 453 integration, 0 lỗi, 8 bỏ qua; `-Pintegration verify -Dit.test=EquipmentIT` trên DB `qa-db.sh`: 22/22.
+- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-41 trong `docs/sprint-2/TASKS.md`. CI đạt trên `main` sau PR #109 (merge `f919012`).
+
+## V2-52 — sổ thu chi quỹ, 13/12/2026
+
+- SHA `ad7431c`, nền `28f53f6`. `qa-full.sh`: 534 unit, 475 integration, 0 lỗi, 9 bỏ qua; `-Pintegration verify` `FundIT` trên DB `qa-db.sh`: 22/22.
+- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-52 trong `docs/sprint-2/TASKS.md`. CI chưa chạy (chưa push).
+
+### V2-60 — giao diện phản ánh — 13/12/2026 (chưa tick)
+
+- Phạm vi: V2-32 + V2-33 phía giao diện, chỉ `frontend/`; cư dân `/resident/feedback`, `/resident/feedback/new`; ADMIN `/admin/feedback` (danh sách–chi tiết, bắt đầu xử lý kèm người phụ trách, hoàn thành, dọn dữ liệu cũ). Không sửa backend.
+- Lệnh và kết quả: `npm test` 57/58 file, 439/440 test (chỉ `s12-ui-qa-round2` quá 5 giây, cũng đỏ 3/3 trên `main` `f919012` nguyên bản, không do thay đổi này); `npx tsc -b` sạch; `npm run build` đạt.
+- Backend thật (MySQL 8.4 + Flyway, cổng 18080, dữ liệu thử tổng hợp trong DB tách riêng): kịch bản 22 bước và ca bổ sung qua API, 40/40 đạt (ảnh bị bỏ EXIF, cư dân cùng hộ không thấy phản ánh của người khác, 409 khi chuyển trạng thái lặp, đúng một thông báo mỗi lần, ACCOUNTANT bị 403, ảnh sai/rỗng/quá 5 MB/quá 3 ảnh, 2000 emoji, giới hạn 10 lần/ngày). Qua giao diện trong Chrome: gửi phản ánh 2 ảnh, xem chi tiết, xem ảnh và xoay, ADMIN bắt đầu xử lý; không tràn ngang ở 390 px và 320 px (iframe).
 - Bổ sung sau lượt kiểm 2: qua giao diện thật, ADMIN hoàn thành #19 và dọn dữ liệu cũ (bản #3 đã lùi 13 tháng được xóa mô tả, 0 ảnh; các bản khác nguyên vẹn); mobile 390 px: chạm hàng → chi tiết, nút quay lại 44 px, focus chuyển đúng, không tràn ngang, không vùng chạm dưới 44 px (đo trong iframe, chỉ màn ADMIN).
 - Review độc lập 4 hướng (API/nghiệp vụ, tải lên/phiên, riêng tư/phân quyền, thị giác/truy cập; chỉ đọc code): đã sửa tiêu điểm bàn phím khi đổi danh sách/chi tiết, vùng chạm nút "Đóng ảnh" và nút phụ trên điện thoại, cờ "chưa xác định" ghi muộn sau khi đăng xuất. Chưa sửa (mức thấp): tiêu điểm khi nút Trước/Sau bị vô hiệu trong trình xem ảnh; nhãn trình xem không đọc lại khi đổi ảnh.
 - Lượt kiểm 3 (13/12/2026): `FeedbackIT` 26/26 và `FeedbackProgressIT` 15/15 (tổng 41, 0 lỗi) bằng `mvn -Pintegration verify -Dit.test="FeedbackIT,FeedbackProgressIT"` trong `maven:3.9.11-eclipse-temurin-21` với MySQL 8.4 tạm riêng (không dùng DB của dự án). Giao diện: theme sáng và tối khớp bản HTML thiết kế (đã đổi nhãn "Mã hộ khi gửi" và thêm tiêu đề "Chi tiết phản ánh" theo HTML; brief chỉ nói "hiển thị householdCode", không quy định nhãn); đo tương phản chữ của cả hai theme bằng script (ước lượng WCAG AA 4,5:1) không có cặp nào dưới ngưỡng; không tràn ngang ở cư dân 320/390/768 px và admin 320/390/1280 px; vùng chạm: không nút nào dưới 44 px ở ≤680 px (cư dân 320/390 px, admin 390 px; trên desktop nút giữ 36 px theo token chung); trang soạn trống ở 320/390 px nút Gửi cách `.mobile-bottom-nav` 179 px/159 px (chưa đo khi đã có 3 ảnh xem trước). Lượt này tự phát hiện và sửa một lỗi do chính bản sửa focus gây ra (bấm "Trang sau" trên desktop sau khi đã chọn hàng bị cướp focus; có test đỏ khi bỏ guard). Đã sửa nốt focus của trình xem ảnh (nút Trước/Sau bị vô hiệu) và nhãn đọc lại khi đổi ảnh, kèm test; `npm test` 441/442 (chỉ s12 như trên), `tsc -b` sạch, build đạt.
 - Lượt kiểm 4: đối chiếu trực tiếp với bản HTML (vai Cư dân và Ban quản trị, dark) bằng quan sát hình ảnh; đã chỉnh cho khớp: nút "Gửi phản ánh" đứng trước "Tải lại", dòng "a–b / tổng" ở chân danh sách (số liệu từ server), nút quay lại "Phản ánh của tôi" và placeholder (câu mô tả trường nội dung giữ theo brief, không theo HTML). Đã chụp/đo thêm: 1920 px không tràn ngang; soạn có 3 ảnh xem trước ở 390 px nút Gửi cách `.mobile-bottom-nav` 160 px; trình xem ảnh theme sáng và tối. Khác thiết kế có chủ ý: trạng thái "hộ ngừng hoạt động" chỉ hiện sau khi server trả `HOUSEHOLD_INACTIVE` (không có nguồn trạng thái hộ cho cư dân; brief cấm tạo endpoint mới), và không có chuông/màn Thông báo vì ngoài phạm vi.
 - Lượt 5: so chữ từng trạng thái giả lập của HTML (rỗng, lỗi tải, chưa gắn hộ, giới hạn gửi, ảnh không hợp lệ, quá lớn, vượt giới hạn, validation, mất phản hồi) với bản dựng: khớp, trừ các chỗ HTML lệch brief và đã theo brief (VALIDATION, ảnh quá lớn, câu mô tả trường) và panel lỗi tải dùng `ErrorRetryPanel` dùng chung (tiêu đề "Không thể tải dữ liệu"). Sửa được một lỗi thật: thông báo "Chưa gắn hộ" bị hiện hai lần khi đã có dữ liệu. Chưa so bằng mắt ảnh chụp từng trạng thái, chỉ so chữ.
 - Chưa kiểm: thông báo chỉ kiểm qua API (không có màn Thông báo, không dựng màn giả); điện thoại thật và giới hạn body của Vercel/Funnel (FBK-M-02) chưa kiểm — checklist ở `tests/cases/v2-60-feedback-phone-checklist.md`.
+- Trước merge (13/12/2026): sửa gửi phản ánh khi ảnh còn đang kiểm tra (`83efad2`); QA Codex trên bản ghép ba nhánh với backend thật 12/12 ca đạt, `npm test` 465/465; review Opus phần code đạt. Sơn thử tay đạt trước bản sửa này.
+
+### V2-60 — đăng ký phương tiện và thông báo (frontend) — 13/12/2026 (chưa tick)
+
+- Xe (PR #122): QA Codex với backend thật phát hiện ô biển số cắt ở 40 ký tự, thiếu token CSS; sửa ở `026f19a`; review Opus đạt; ba ca chạy lại trên bản ghép đạt.
+- Thông báo (PR #123): QA Codex phát hiện tải danh sách hộ lặp, tab lưu trữ hiện tin cũ; sửa ở `5ca4b3c`; ghép `main` và bỏ khóa lỗi trùng ở `19912b4`; review Opus đạt; bốn ca chạy lại đạt. Thẻ nhắc nợ thử bằng dữ liệu chèn tay.
+- Còn mở: `sessionStorage` của V2-23 không xóa khi đăng xuất và các tab không đồng bộ tài khoản (cả hai có sẵn trên `main`); ADMIN ở màn Thu phí thấy "Chỉ xem"; chưa thử điện thoại thật.

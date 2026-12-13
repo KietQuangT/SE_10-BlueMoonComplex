@@ -54,6 +54,11 @@ import { ResidentMockWalletPage } from './screens/paymentRequests/ResidentMockWa
 import { PaymentRequestsWorkspacePage } from './screens/paymentRequests/PaymentRequestsWorkspacePage';
 import { PrintableReceiptPage } from './screens/paymentRequests/PrintableReceiptPage';
 
+// V2-30 / V2-31 Community Desk Notification Screens
+import { AdminNotificationsPage } from './screens/notifications/AdminNotificationsPage';
+import { NotificationComposerPage } from './screens/notifications/NotificationComposerPage';
+import { ResidentNotificationsPage } from './screens/notifications/ResidentNotificationsPage';
+
 // Authority Screen
 
 function AuthLoading({ message }: { message: string }): React.ReactElement {
@@ -190,6 +195,40 @@ export function App(): React.ReactElement {
               element={mode === 'api' ? <Navigate to="/reports" replace /> : <ResidencyReportPage />}
             />
             <Route path="/admin/reports/packages" element={<ReportPackagesPage />} />
+            <Route
+              path="/admin/notifications"
+              element={
+                mode === 'api' ? (
+                  <AdminNotificationsPage key={user?.username} />
+                ) : (
+                  <div className="wayfinding-page">
+                    <div className="surface-box surface-box-pad">
+                      <h1 className="screen-title mb-2">Thông báo</h1>
+                      <p className="text-secondary">
+                        Quản lý thông báo chỉ khả dụng trong chế độ kết nối máy chủ (API).
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
+            />
+            <Route
+              path="/admin/notifications/new"
+              element={
+                mode === 'api' ? (
+                  <NotificationComposerPage key={user?.username} />
+                ) : (
+                  <div className="wayfinding-page">
+                    <div className="surface-box surface-box-pad">
+                      <h1 className="screen-title mb-2">Soạn thông báo</h1>
+                      <p className="text-secondary">
+                        Soạn thông báo chỉ khả dụng trong chế độ kết nối máy chủ (API).
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
+            />
             <Route
               path="/admin/feedback"
               element={mode === 'api' ? <AdminFeedbackWorkspace key={residentRouteKey} /> : <FeedbackApiOnly />}
@@ -348,6 +387,23 @@ export function App(): React.ReactElement {
             <Route path="/resident/household" element={<MyHouseholdPage />} />
             <Route path="/resident/absence" element={<AbsencePage />} />
             <Route path="/resident/voluntary" element={mode === 'api' ? <ApiVoluntaryPage /> : <ResidentVoluntaryPage />} />
+            <Route
+              path="/resident/notifications"
+              element={
+                mode === 'api' ? (
+                  <ResidentNotificationsPage key={residentRouteKey} />
+                ) : (
+                  <div className="wayfinding-page">
+                    <div className="surface-box surface-box-pad">
+                      <h1 className="screen-title mb-2">Thông báo</h1>
+                      <p className="text-secondary">
+                        Thông báo cư dân chỉ khả dụng trong chế độ kết nối máy chủ (API).
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
+            />
           </Route>
 
         </Route>
