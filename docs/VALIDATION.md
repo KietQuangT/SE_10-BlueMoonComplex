@@ -530,3 +530,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - SHA `94b1cb4`, MySQL 8.4 dùng một lần, verifier chạy: `qa-full.sh` 534 unit, 503 integration, 0 lỗi, 11 bỏ qua (cần quyền tạo schema); 11 ca đó chạy riêng trên DB `qa-db.sh`: 11/11; `PasswordChangeIT` 13/13.
 - Đột biến: bỏ vế so phiên bản ở filter làm `qa01`, `qa03`, `qa03b` đỏ; bỏ lệnh tăng phiên bản làm `qa01`, `qa04` đỏ.
 - Giới hạn: xem mục V2-R6 trong `sprint-2/TASKS.md` (chưa chạy CI, chưa deploy với session đang sống).
+
+### V2-41 — giao diện mượn dụng cụ (frontend) — 13/12/2026
+
+- Commit `0badcc5` (đã gộp `main` `b0c70d0`): `npm ci && npx tsc -b && npm test && npm run build` đạt, 71 file, 674/674 test.
+- QA: checklist 15 ca do Codex viết, Codex chạy trên trình duyệt; lỗi tìm được đã sửa qua 2 vòng. Lượt chạy xác nhận cuối của Codex dừng giữa chừng (hết hạn mức); phần focus và luồng thật được coordinator chạy lại.
+- Trình duyệt Chromium + backend thật + MySQL 8.4 dùng một lần, ở `0badcc5`, 360×800 và 1440×900: tạo, đặt, hủy, ghi trả, ngừng đạt; focus về thông báo kết quả; mỗi action audit đúng 2 cho 2 lượt.
+- Giới hạn: chưa thử trên điện thoại thật (`EQP-06.1`); ma trận hiển thị/bàn phím đầy đủ chạy ở bản trước khi sửa và gộp `main` (`15bb03c`); phía ADMIN trên desktop dùng nút 36px theo quy ước chung; chưa chạy CI. `npm audit` báo 4 lỗ hổng có sẵn từ `main` (`package*.json` không đổi).
