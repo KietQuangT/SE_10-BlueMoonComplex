@@ -11,10 +11,13 @@ import type { ReactNode } from 'react';
 
 // C0, DEL, C1; dấu định hướng LRM/RLM/ALM; LRE/RLE/PDF/LRO/RLO; isolate LRI/RLI/FSI/PDI;
 // dấu phân dòng/đoạn; khoảng rộng bằng 0 (ZWSP, word joiner và họ, BOM).
+// Thêm các ký tự định dạng/ô trống dễ dùng để giả tên: soft hyphen, CGJ, chỗ giữ Hangul, U+180E, U+2065,
+// braille trống, Hangul filler, chú thích xen dòng, và khối ký tự thẻ (U+E0000–E007F).
 const HIDDEN_RE = new RegExp(
-  '[\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200b\\u200e\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060-\\u2064\\u2066-\\u2069\\ufeff]',
+  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u180e\\u200b\\u200e\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2060-\\u2069\\u2800\\u3164\\ufeff\\ufff9-\\ufffb\\u{e0000}-\\u{e007f}]',
+  'u',
 );
-const HIDDEN_G = new RegExp(HIDDEN_RE.source, 'g');
+const HIDDEN_G = new RegExp(HIDDEN_RE.source, 'gu');
 
 export type NameSegment = { kind: 'text'; text: string } | { kind: 'hidden'; label: string };
 

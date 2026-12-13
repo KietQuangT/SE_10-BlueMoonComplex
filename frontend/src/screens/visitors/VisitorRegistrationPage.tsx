@@ -25,6 +25,9 @@ const PLATE_HINT = 'Chữ A–Z, Đ và số; 4–15 ký tự sau chuẩn hóa.'
 const INACTIVE_NOTICE =
   'Hộ của bạn đã ngừng hoạt động. Bạn vẫn có thể xem danh sách khách thăm cũ nhưng không thể đăng ký mới.';
 
+/** Chủ sở hữu có lượt gửi đang chờ kết quả; tồn tại cả khi màn hình bị gỡ rồi dựng lại giữa chừng. */
+const inflightOwners = new Set<string>();
+
 /** Mốc thời gian được làm mới mỗi phút để giới hạn ngày của ô chọn đúng khi màn hình mở qua nửa đêm giờ Việt Nam. */
 function useNowMs(): number {
   const [now, setNow] = useState(() => Date.now());
@@ -59,6 +62,13 @@ export function VisitorRegistrationPage() {
     plate: useRef<HTMLInputElement>(null),
   };
 
+  // Sau khi gửi xong mà còn ở lại màn hình (lỗi hoặc chưa xác định), fieldset vừa được mở lại: đưa tiêu điểm về ô tên.
+  const wasSending = useRef(false);
+  useEffect(() => {
+    if (wasSending.current && !sending) refs.name.current?.focus();
+    wasSending.current = sending;
+  }, [sending]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -92,8 +102,13 @@ export function VisitorRegistrationPage() {
 
   const clearError = (key: FieldKey) => setErrors((e) => (e[key] ? { ...e, [key]: undefined } : e));
 
-  const doSubmit = async () => {
-    if (sendingRef.current || !actor || !owner) return;
+  const doSubmit = async (resend = false) => {
+    if (!actor || !owner) return;
+    if (sendingRef.current || inflightOwners.has(owner)) {
+      // Lượt gửi trước (có thể từ lần hiển thị màn hình trước đó) chưa có kết quả: không gửi chồng.
+      setSubmitError('Lượt đăng ký trước vẫn đang được gửi. Vui lòng chờ kết quả rồi kiểm tra danh sách.');
+      return;
+    }
     // Kiểm tra lại với đồng hồ tại lúc gửi (có thể đã qua nửa đêm giờ VN kể từ lúc mở màn hình).
     const name = checkVisitorName(visitorDraft.name);
     const plate = checkVisitorPlate(visitorDraft.plate);
@@ -111,11 +126,14 @@ export function VisitorRegistrationPage() {
     // Đóng băng đúng nội dung tại thời điểm gửi.
     const body = buildRegisterBody(name.name, visit.iso, plate.empty ? null : plate.normalized);
     sendingRef.current = true;
+    inflightOwners.add(owner);
     setSending(true);
     setSubmitError(null);
+    // Chỉ bỏ cờ "chưa xác định" khi yêu cầu thật sự được gửi đi.
+    if (resend) setVisitorDraft((d) => (d.owner === owner ? { ...d, uncertain: false } : d));
     try {
       const created = await registerVisitor(body, actor);
-      setVisitorDraft(EMPTY_VISITOR_DRAFT);
+      setVisitorDraft((d) => (d.owner === owner ? EMPTY_VISITOR_DRAFT : d));
       if (mountedRef.current) navigate('/resident/visitors', { replace: true, state: { createdId: created.id } });
     } catch (err) {
       if (err instanceof ApiHttpError && err.problem.status === 401) {
@@ -129,6 +147,7 @@ export function VisitorRegistrationPage() {
       }
     } finally {
       sendingRef.current = false;
+      inflightOwners.delete(owner);
       if (mountedRef.current) setSending(false);
     }
   };
@@ -208,7 +227,7 @@ export function VisitorRegistrationPage() {
                 placeholder="Ví dụ: Nguyễn Văn An"
                 value={visitorDraft.name}
                 aria-invalid={errors.name ? true : undefined}
-                aria-describedby={describe('name', 'vis-name-count')}
+                aria-describedby={describe('name', `vis-name-count${hasHiddenChars(nameCheck.name) ? ' vis-name-hidden' : ''}`)}
                 onChange={(e) => {
                   clearError('name');
                   patch({ name: e.target.value });
@@ -216,7 +235,7 @@ export function VisitorRegistrationPage() {
               />
               {hasHiddenChars(nameCheck.name) ? (
                 <p className="vis-hint" id="vis-name-hidden">
-                  Tên có ký tự điều khiển hoặc ký tự ẩn; sẽ hiển thị là: {visitorNameAsText(nameCheck.name)}
+                  Tên có ký tự điều khiển hoặc ký tự ẩn; sẽ hiển thị là: <bdi>{visitorNameAsText(nameCheck.name)}</bdi>
                 </p>
               ) : null}
               {errors.name ? <p id="vis-name-error" className="vis-error" role="alert">{errors.name}</p> : null}
@@ -319,8 +338,7 @@ export function VisitorRegistrationPage() {
         onCancel={() => setResendOpen(false)}
         onConfirm={() => {
           setResendOpen(false);
-          setVisitorDraft((d) => ({ ...d, uncertain: false }));
-          void doSubmit();
+          void doSubmit(true);
         }}
       />
     </div>
