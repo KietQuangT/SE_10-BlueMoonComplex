@@ -234,7 +234,7 @@ export function FeedbackComposerPage() {
           <div className="fb-field">
             <label htmlFor="fb-description">Nội dung phản ánh *</label>
             <p id="fb-description-hint" className="fb-hint">
-              Mô tả vấn đề bạn gặp phải. Bạn có thể ghi thêm vị trí trong nội dung nếu cần.
+              Mô tả vấn đề bạn gặp phải để Ban quản trị có thể kiểm tra và xử lý.
             </p>
             <textarea
               id="fb-description"
