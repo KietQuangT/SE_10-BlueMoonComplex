@@ -41,6 +41,7 @@ export function AdminEquipmentBookings(): React.ReactElement {
   const returnGuardRef = useRef(false);
   const fetchGenRef = useRef(0);
   const mountedRef = useRef(true);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   const actor: EquipmentActor = useMemo(
     () => ({
@@ -58,6 +59,10 @@ export function AdminEquipmentBookings(): React.ReactElement {
       fetchGenRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    noticeRef.current?.focus();
+  }, [notice]);
 
   useEffect(() => {
     const onFocusOrVisible = () => {
@@ -202,6 +207,8 @@ export function AdminEquipmentBookings(): React.ReactElement {
 
       {notice ? (
         <div
+          ref={noticeRef}
+          tabIndex={-1}
           className={`eqp-notice is-${notice.kind === 'success' ? 'success' : notice.kind === 'error' ? 'error' : 'info'}`}
           role={notice.kind === 'success' ? 'status' : 'alert'}
         >

@@ -51,6 +51,7 @@ export function ResidentEquipmentBookings(): React.ReactElement {
   const cancelGuardRef = useRef(false);
   const fetchGenRef = useRef(0);
   const mountedRef = useRef(true);
+  const noticeRef = useRef<HTMLDivElement>(null);
 
   const actor: EquipmentActor = useMemo(
     () => ({
@@ -68,6 +69,11 @@ export function ResidentEquipmentBookings(): React.ReactElement {
       fetchGenRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    // AppShell focuses the main region on navigation. Focus the notice after that effect.
+    queueMicrotask(() => noticeRef.current?.focus());
+  }, [notice]);
 
   useEffect(() => {
     const onFocusOrVisible = () => {
@@ -242,6 +248,8 @@ export function ResidentEquipmentBookings(): React.ReactElement {
 
       {notice ? (
         <div
+          ref={noticeRef}
+          tabIndex={-1}
           className={`eqp-notice is-${notice.kind === 'success' ? 'success' : notice.kind === 'error' ? 'error' : 'info'}`}
           role={notice.kind === 'success' ? 'status' : 'alert'}
         >
