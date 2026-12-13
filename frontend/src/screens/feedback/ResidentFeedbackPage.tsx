@@ -106,7 +106,7 @@ export function ResidentFeedbackPage() {
         <ErrorRetryPanel message={error.message} requestId={error.requestId} onRetry={() => void reload()} />
       ) : null}
 
-      {error && data ? (
+      {error && data && error.code !== 'HOUSEHOLD_REQUIRED' ? (
         <p className="fb-notice fb-notice-error" role="alert">{error.message}</p>
       ) : null}
 
