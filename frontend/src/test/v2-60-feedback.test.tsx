@@ -340,7 +340,7 @@ describe('Feedback composer', () => {
     renderResident('/resident/feedback/new');
     type('Nội dung hợp lệ');
     fireEvent.click(submitBtn());
-    expect(await screen.findByText(/Hộ của bạn đã ngừng hoạt động/)).toBeInTheDocument();
+    expect(await screen.findByText('Hộ đã ngừng hoạt động nên không thể thực hiện thao tác này.')).toBeInTheDocument();
     expect(submitBtn()).toBeDisabled();
     expect(store.state.snap.draft.description).toBe('Nội dung hợp lệ');
   });

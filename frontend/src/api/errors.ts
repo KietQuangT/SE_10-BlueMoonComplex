@@ -30,6 +30,7 @@ const BY_CODE: Record<string, string> = {
   FEE_TYPE_NOT_FOUND: 'Không tìm thấy loại phí.',
   HOUSEHOLD_CONFLICT: 'Mã hộ hoặc mã căn hộ đã tồn tại. Kiểm tra lại rồi thử lần nữa.',
   HOUSEHOLD_NOT_FOUND: 'Không tìm thấy hộ này.',
+  HOUSEHOLD_INACTIVE: 'Hộ đã ngừng hoạt động nên không thể thực hiện thao tác này.',
   HOUSEHOLD_INVALID: 'Hộ không tồn tại hoặc không còn hoạt động.',
   RESIDENT_NOT_FOUND: 'Không tìm thấy nhân khẩu này.',
   RESIDENT_ALREADY_MOVED_OUT: 'Nhân khẩu này đã chuyển đi trước đó.',
@@ -46,6 +47,10 @@ const BY_CODE: Record<string, string> = {
   RESIDENT_NOT_ABSENT: 'Nhân khẩu không còn tạm vắng. Tải lại chi tiết hộ để kiểm tra.',
   EMPTY_UPDATE: 'Chưa có thay đổi nào để lưu.',
   ACCOUNT_NOT_FOUND: 'Không tìm thấy tài khoản này.',
+  ACCOUNT_NOT_ELIGIBLE:
+    'Tài khoản người nhận không còn hoạt động hoặc không thuộc vai trò cư dân.',
+  NOTIFICATION_NOT_FOUND: 'Không tìm thấy thông báo này. Hãy tải lại danh sách.',
+  NOTIFICATION_ALREADY_REVOKED: 'Thông báo đã được thu hồi trước đó.',
   ACCOUNT_DISABLE_CONFLICT:
     'Không thể vô hiệu hóa: đây là chính bạn, là Ban quản trị cuối cùng, hoặc tài khoản đã bị vô hiệu.',
   ACCOUNT_ALREADY_ACTIVE: 'Tài khoản này đang hoạt động.',
@@ -66,15 +71,19 @@ const BY_CODE: Record<string, string> = {
   INVALID_IDEMPOTENCY_KEY: 'Mã định danh giao dịch không hợp lệ. Vui lòng tải lại trang rồi thử lại.',
   RECEIPT_NOT_FOUND: 'Không tìm thấy phiếu thu hoặc bạn không có quyền xem.',
   RECEIPT_VOIDED: 'Phiếu thu đã bị hủy nên không thể in biên lai.',
+  HOUSEHOLD_REQUIRED: 'Tài khoản chưa được gắn với hộ gia đình hợp lệ.',
+  VEHICLE_LIMIT_EXCEEDED: 'Hộ đã đạt giới hạn số phương tiện đang hoạt động cho loại xe này.',
+  // Never reveal which household owns the duplicate plate or echo raw plate in error messages.
+  VEHICLE_PLATE_EXISTS: 'Biển số này đang được đăng ký hoạt động trong hệ thống.',
+  VEHICLE_NOT_FOUND: 'Không tìm thấy phương tiện này. Tải lại danh sách để kiểm tra.',
+  VEHICLE_ALREADY_STOPPED: 'Phương tiện này đã ngừng hoạt động trước đó.',
   FEEDBACK_TOO_MANY_IMAGES: 'Chỉ được đính kèm tối đa 3 ảnh.',
   FEEDBACK_IMAGE_INVALID: 'Ảnh không hợp lệ. Hãy chọn ảnh JPEG hoặc PNG.',
   FEEDBACK_IMAGE_TOO_LARGE: 'Ảnh vượt giới hạn kích thước cho phép. Hãy chọn ảnh nhỏ hơn.',
   UPLOAD_TOO_LARGE: 'Tệp tải lên vượt giới hạn. Mỗi ảnh tối đa 5 MB.',
-  HOUSEHOLD_INACTIVE: 'Hộ của bạn đã ngừng hoạt động. Bạn vẫn có thể xem phản ánh cũ nhưng không thể gửi mới.',
   FEEDBACK_INVALID_TRANSITION: 'Trạng thái phản ánh đã thay đổi. Hãy tải lại danh sách trước khi tiếp tục.',
   FEEDBACK_RATE_LIMITED: 'Bạn đã đạt giới hạn 10 phản ánh trong 24 giờ. Vui lòng thử lại sau.',
   FEEDBACK_NOT_FOUND: 'Không tìm thấy phản ánh hoặc ảnh không còn khả dụng.',
-  HOUSEHOLD_REQUIRED: 'Tài khoản chưa được gắn với hộ gia đình. Vui lòng liên hệ ban quản trị.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
