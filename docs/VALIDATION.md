@@ -504,3 +504,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - PR #122, #123, #124 đã vào `main` (`55127c3`). `tsc -b`, `npm test` 465/465, `npm run build` đạt; QA trên backend thật tạm 12/12 ca đạt.
 - Điện thoại thật: theo lời Sơn, đã thử và đạt; không ghi thiết bị, kết quả từng bước hay ảnh. Câu "chưa kiểm điện thoại thật" ở các mục V2-60 phía trên được thay bằng dòng này.
 - Vẫn chưa kiểm: giới hạn body của Vercel/Funnel (FBK-M-02) và ba màn mới trên backend công khai.
+
+### V2-51 — công khai quỹ theo tháng — 13/12/2026
+
+- `qa-full.sh` (MySQL 8.4 dùng một lần, TREE `9691a549ab02`): 534 unit, 495 integration, 0 lỗi, 10 bỏ qua do thiếu quyền tạo schema.
+- `FundPublicationIT` trên DB `qa-db.sh`: 20/20, 0 bỏ qua. Verifier chạy lại 10 ca bỏ qua ở TREE `5ce8afd7`: 10/10.
+- Giới hạn: xem mục V2-51 trong `sprint-2/TASKS.md` (chưa chạy CI, chưa đăng nhập thật, "không suy từ tiền phí" chỉ kiểm tĩnh).

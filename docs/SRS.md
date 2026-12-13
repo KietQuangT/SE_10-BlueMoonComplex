@@ -142,6 +142,10 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-FND-003 | ADMIN duyệt hoặc từ chối khoản chờ, gửi phiên bản đã xem (lệch thì 409); chỉ ADMIN hủy khoản đã duyệt, kèm lý do. Số dư = số dư đầu + thu − chi trên khoản đã duyệt, được phép âm và có cờ cảnh báo. Thao tác đồng thời không tính hai lần. | D52, D53, NFR-007 |
 | FR-FND-004 | ADMIN ngừng và mở lại quỹ; quỹ ngừng không nhận khoản mới, không sửa, duyệt hay hủy, vẫn xem, xóa và từ chối khoản chờ được. Tháng đã khóa và mọi tháng trước chặn tạo, sửa, duyệt, hủy (việc công bố làm khóa thuộc V2-51). | D53 |
 | FR-FND-005 | ACCOUNTANT và ADMIN xem mọi quỹ và khoản (lọc trạng thái, tháng; phân trang); RESIDENT 403. Mọi lệnh ghi có audit cùng transaction, không ghi chữ tự do (tên quỹ, loại chi phí, số chứng từ, mô tả, lý do). | D53, D12, NFR-003 |
+| FR-FND-006 | ADMIN công bố một tháng đã kết thúc của một quỹ đã duyệt, đang hoạt động, từ tháng bắt đầu quỹ; còn khoản chờ duyệt tới cuối tháng đó thì từ chối. Công bố khóa tháng đó và mọi tháng trước. | D52, D54 |
+| FR-FND-007 | ADMIN ẩn tháng đã công bố kèm lý do; tháng vẫn khóa; công bố lại cùng tháng để hiện. ACCOUNTANT và ADMIN xem danh sách tháng đã công bố hoặc ẩn. | D54 |
+| FR-FND-008 | RESIDENT xem các quỹ và tháng đang hiện: số dư đầu + tổng thu − tổng chi = số dư cuối, từng khoản chi (ngày, loại, mô tả, số tiền). Tháng chưa công bố hoặc đã ẩn trả 404. | D52, D54, US-043 |
+| FR-FND-009 | Công bố và ẩn ghi audit cùng transaction, chỉ ghi tháng, không ghi lý do hay chữ tự do. | D54, D12, NFR-003 |
 
 ## 4. Giao diện và dữ liệu
 
@@ -201,6 +205,7 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-VIS-001 đến 005 | PBI-009; US-014; NFR-003 | V2-40 |
 | FR-EQP-001 đến 005 | PBI-019; US-037; US-047 (ma trận); NFR-003 | V2-41 |
 | FR-FND-001 đến 005 | US-027, FE-027; NFR-003, 007 | V2-52 |
+| FR-FND-006 đến 009 | US-043, FE-043; NFR-003, 007 | V2-51 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 
