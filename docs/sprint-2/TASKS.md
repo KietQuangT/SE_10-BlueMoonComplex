@@ -52,7 +52,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 |---|---|---|---|---|---|---|
 | ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
 | ☑ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
-| ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
+| ☑ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☑ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
@@ -83,7 +83,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
 - [x] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
-- [ ] V2-51 — Công khai quỹ (D52; chờ V2-52)
+- [x] V2-51 — Công khai quỹ (D52, D54)
 - [x] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
 - [ ] V2-71 — E2E và nghiệm thu
@@ -341,3 +341,17 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Người làm: thành viên nhóm viết ba nhánh lượt 2; Codex QA và sửa lỗi; Claude review, ghép và viết tài liệu. Người nhận: Sơn (Kiệt giao lại UI ngày 11/12/2026).
 - Chưa kiểm, còn mở: giới hạn body của Vercel/Funnel khi gửi 3 ảnh 5 MB; backend công khai chưa được đối chiếu với ba màn mới; `sessionStorage` của V2-23 không xóa khi đăng xuất và các tab không đồng bộ tài khoản (có sẵn từ trước); ADMIN ở màn Thu phí thấy "Chỉ xem"; phần đối chiếu công nợ tải lỗi thì che cả QR hợp lệ.
 - Kết luận: tick theo bằng chứng trên và lời Sơn về điện thoại thật, kèm các điểm chưa kiểm.
+
+### V2-51 — công khai quỹ theo tháng (backend) — 13/12/2026 (đã tick)
+
+- Phạm vi theo D52, D54: `POST/GET /api/v1/funds/{id}/publications`, `POST /api/v1/funds/{id}/publications/{month}/hide`, `GET /api/v1/resident/funds`, `GET /api/v1/resident/funds/{id}/reports/{month}`; migration `V24__fund_publications.sql`; FR-FND-006 đến 009. Không UI, không thông báo.
+- Lệnh và kết quả (JDK 21, MySQL 8.4 dùng một lần, nền `06f7c06`): `qa-full.sh` trên nội dung code cuối (TREE `9691a549ab02`): 534 unit, 495 integration, 0 lỗi, 10 bỏ qua (cần quyền tạo schema). Verifier chạy độc lập `qa-full.sh` và `FundPublicationIT` 20/20 (gồm `qa18`) ở TREE `35d3717de527`; sau đó chỉ một assert của `qa09` đổi về đúng bản verifier đã đạt trước đó, verifier không chạy lại. Codex chạy `FundPublicationIT` 20/20 sau thay đổi đó.
+- AC: số dư đầu + thu − chi = cuối (`qa01`, `qa02`); ADMIN chọn quỹ, công bố theo tháng (`qa01`, `qa06`, `qa08`, `qa12`); tháng đã công bố bị khóa (`qa03`, `qa07`, `qa19`); cư dân chỉ thấy tháng đang hiện (`qa09`, `qa19`); 401/403 (`qa11`, `qa12`), chéo hộ không áp dụng (mọi cư dân cùng xem, C9); audit cùng transaction, không chữ tự do (`qa14`, `qa19`).
+- "Không suy từ tiền thu phí": **không có test**, chỉ kiểm tĩnh (SQL mới chỉ đọc `funds`, `fund_entries`, `fund_publications`; verifier và review xác nhận). Sơn chấp nhận bằng chứng này ngày 13/12/2026. Log không PII cũng chỉ kiểm tĩnh.
+- QA V-01 đến V-05 đạt. Đột biến: bỏ `FOR UPDATE` thì `qa15`, `qa16` đỏ (đỏ do mẫu câu chờ khóa không còn khớp); bỏ điều kiện `locked_through<?` thì `qa07` đỏ; trả tiền dạng số JSON hoặc sắp theo `id` thì `qa01`/`qa10` đỏ.
+- Lỗi đã bắt và sửa (chỉ test): `qa01`, `qa02`, `qa10`, `qa20` assert yếu (vòng 1); `qa09` bị nới ở vòng 1, khôi phục ở vòng 2. Hệ quả: `qa09` đòi DB test không có quỹ công bố nào khác. Review Opus (TREE `5ce8afd7`): đạt, không lỗi chặn; code sản phẩm không đổi sau review.
+- Người làm: Claude viết code và test lượt đầu (theo bảng G1); từ vòng sửa, Sơn chuyển sang Codex. Prepass `gpt-6.2-sol`: 53 CÓ, 29 YẾU, 4 THIẾU (đầu vào, không phải bằng chứng).
+- Commit/PR: 1 commit code và 1 commit tài liệu trên `feat/v2-51-cong-khai-quy`, nền `06f7c06`; PR vào `main`.
+- Người nhận: Quân (Sơn báo đã đồng ý ở G1). Quyết định: D52, D54.
+- Chưa kiểm: CI (bỏ qua các ca cần quyền tạo schema, gồm `qa18`); đăng nhập thật (test dựng principal); UI (chưa có task); restore/backup (V2-R3). D52, D54 chưa có văn bản của Quân, Tuấn, Kiệt; PO/giảng viên chưa xác nhận.
+- Lưu ý vận hành: mô tả khoản chi là chữ tự do, mọi cư dân đọc được; ADMIN phải đọc danh sách khoản trước khi công bố, ẩn sau không thu hồi được nội dung đã đọc.
