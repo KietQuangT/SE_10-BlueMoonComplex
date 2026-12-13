@@ -32,6 +32,9 @@ import { ReportDownloadsPage } from './screens/reporting/ReportDownloadsPage';
 import { AdminFeedbackWorkspace } from './screens/feedback/AdminFeedbackWorkspace';
 import { FeedbackComposerPage } from './screens/feedback/FeedbackComposerPage';
 import { ResidentFeedbackPage } from './screens/feedback/ResidentFeedbackPage';
+import { AdminVisitorsPage } from './screens/visitors/AdminVisitorsPage';
+import { ResidentVisitorsPage } from './screens/visitors/ResidentVisitorsPage';
+import { VisitorRegistrationPage } from './screens/visitors/VisitorRegistrationPage';
 
 // Accountant Screens
 import { CollectionsPage } from './screens/accountant/CollectionsPage';
@@ -80,6 +83,17 @@ function FeedbackApiOnly(): React.ReactElement {
       <div className="surface-box surface-box-pad">
         <h1 className="screen-title mb-2">Phản ánh</h1>
         <p className="text-secondary">Phản ánh chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+      </div>
+    </div>
+  );
+}
+
+function VisitorsApiOnly(): React.ReactElement {
+  return (
+    <div className="wayfinding-page">
+      <div className="surface-box surface-box-pad">
+        <h1 className="screen-title mb-2">Khách thăm</h1>
+        <p className="text-secondary">Khách thăm chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
       </div>
     </div>
   );
@@ -233,6 +247,10 @@ export function App(): React.ReactElement {
               path="/admin/feedback"
               element={mode === 'api' ? <AdminFeedbackWorkspace key={residentRouteKey} /> : <FeedbackApiOnly />}
             />
+            <Route
+              path="/admin/visitors"
+              element={mode === 'api' ? <AdminVisitorsPage key={residentRouteKey} /> : <VisitorsApiOnly />}
+            />
           </Route>
 
           <Route element={<RequireRole roles={['ACCOUNTANT', 'ADMIN']} />}><Route path="/accountant/fee-rates" element={<FeeRatesPage />} /></Route>
@@ -383,6 +401,14 @@ export function App(): React.ReactElement {
             <Route
               path="/resident/feedback/new"
               element={mode === 'api' ? <FeedbackComposerPage key={residentRouteKey} /> : <FeedbackApiOnly />}
+            />
+            <Route
+              path="/resident/visitors"
+              element={mode === 'api' ? <ResidentVisitorsPage key={residentRouteKey} /> : <VisitorsApiOnly />}
+            />
+            <Route
+              path="/resident/visitors/new"
+              element={mode === 'api' ? <VisitorRegistrationPage key={residentRouteKey} /> : <VisitorsApiOnly />}
             />
             <Route path="/resident/household" element={<MyHouseholdPage />} />
             <Route path="/resident/absence" element={<AbsencePage />} />

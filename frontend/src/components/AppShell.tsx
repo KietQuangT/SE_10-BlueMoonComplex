@@ -50,6 +50,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           items: [
             { to: '/admin/households', label: 'Hộ gia đình', icon: 'building' },
             { to: '/admin/move-outs', label: 'Chuyển đi và lưu trữ', icon: 'archive' },
+            { to: '/admin/visitors', label: 'Khách thăm', icon: 'user-plus' },
             {
               to: '/admin/absence-approvals',
               label: 'Duyệt tạm vắng',
@@ -125,6 +126,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
               count: pendingMine,
             },
             { to: '/resident/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
+            { to: '/resident/visitors', label: 'Khách thăm', icon: 'user-plus' },
           ],
         },
         {
@@ -155,6 +157,7 @@ const REPORTS: Readonly<Record<string, string>> = {
   '/resident/payment-request': 'Thanh toán QR',
   '/resident/payment-wallet': 'Ví mô phỏng',
   '/resident/feedback/new': 'Gửi phản ánh',
+  '/resident/visitors/new': 'Đăng ký khách',
 };
 
 export function AppShell(): React.ReactElement {
@@ -424,7 +427,11 @@ export function AppShell(): React.ReactElement {
             <NavLink
               key={tab.to}
               to={tab.to}
-              className={({ isActive }) => `mobile-nav-item${isActive ? ' active' : ''}`}
+              className={({ isActive }) => {
+                // Khách thăm nằm dưới "Hộ của tôi": tab này sáng khi ở màn khách thăm nhưng vẫn dẫn về trang hộ.
+                const underHousehold = tab.to === '/resident/household' && pathname.startsWith('/resident/visitors');
+                return `mobile-nav-item${isActive || underHousehold ? ' active' : ''}`;
+              }}
             >
               <Icon name={tab.icon} size={17} />
               {tab.label}
