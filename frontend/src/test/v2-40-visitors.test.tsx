@@ -1,12 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../App';
 import * as api from '../api/visitors';
 import { ApiHttpError, clearCsrfMemory } from '../api/client';
 import { AdminVisitorsPage } from '../screens/visitors/AdminVisitorsPage';
 import { ResidentVisitorsPage } from '../screens/visitors/ResidentVisitorsPage';
 import { VisitorRegistrationPage } from '../screens/visitors/VisitorRegistrationPage';
 import { vnDateString } from '../screens/visitors/visitorTime';
+import * as appState from '../state/AppStateContext';
 
 // Kho trạng thái tối thiểu thay AppStateContext: cùng hình dạng với phần mà màn khách thăm dùng.
 const store = vi.hoisted(() => {
@@ -40,10 +42,8 @@ vi.mock('../state/AppStateContext', async () => {
   const React = await import('react');
   const actual = await vi.importActual<typeof import('../state/AppStateContext')>('../state/AppStateContext');
   return {
+    ...actual,
     EMPTY_VISITOR_DRAFT: store.empty,
-    markVisitorUncertain: actual.markVisitorUncertain,
-    visitorDraftOwner: actual.visitorDraftOwner,
-    isVisitorDraftEmpty: actual.isVisitorDraftEmpty,
     useAppState: () => {
       const snap = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
       return {
@@ -74,6 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, '', '/');
   clearCsrfMemory();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -529,6 +530,54 @@ describe('trang đăng ký khách', () => {
     await waitFor(() => expect(store.state.failure).toHaveBeenCalledTimes(1));
     expect(store.state.snap.draft).toMatchObject({ name: 'Nguyễn Văn An', time: '18:30', plate: '29A12345', uncertain: false });
     expect(screen.queryByText('Chưa xác định được kết quả đăng ký.')).toBeNull();
+  });
+
+  it('UI-11: 401 muộn của POST đăng ký khách không làm tài khoản mới mất phiên', async () => {
+    const actual = await vi.importActual<typeof appState>('../state/AppStateContext');
+    vi.spyOn(appState, 'useAppState').mockImplementation(actual.useAppState);
+    const pending = deferred<Response>();
+    const visitorUrl = '/api/v1/resident/visitors';
+    const resident = { ...RESIDENT, fullName: 'Cư dân A', mustChangePassword: false };
+    let session: typeof resident | null = resident;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === visitorUrl && init?.method === 'POST') return pending.promise;
+      if (url === '/api/v1/auth/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'test' });
+      if (url === '/api/v1/auth/me') return session ? Response.json(session) : new Response(null, { status: 401 });
+      if (url === '/api/v1/auth/logout') {
+        session = null;
+        return new Response(null, { status: 204 });
+      }
+      if (url === '/api/v1/auth/login') {
+        const { username } = JSON.parse(String(init?.body)) as { username: string };
+        session = { ...resident, username, fullName: 'Cư dân B' };
+        return Response.json(session);
+      }
+      if (url.includes('/residency-declarations')) return Response.json({ content: [], totalElements: 0 });
+      return Response.json([]);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    window.history.replaceState(null, '', '/resident/visitors/new');
+    render(<appState.AppStateProvider><App /></appState.AppStateProvider>);
+    await screen.findByText('Cư dân A');
+    fill();
+    submit();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(visitorUrl, expect.objectContaining({ method: 'POST' })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+    fireEvent.change(await screen.findByLabelText('Tên đăng nhập'), { target: { value: 'cudan2' } });
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.queryByLabelText(/Tên khách/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await screen.findByText('Cư dân B');
+    const signedInPath = window.location.pathname;
+
+    await act(async () => pending.resolve(new Response(null, { status: 401 })));
+
+    expect(window.location.pathname).toBe(signedInPath);
+    expect(screen.getByText('Cư dân B')).toBeInTheDocument();
+    expect(screen.queryByText(/Phiên đăng nhập đã hết hạn/)).toBeNull();
   });
 
   describe('kết quả chưa xác định', () => {
