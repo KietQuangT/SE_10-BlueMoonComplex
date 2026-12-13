@@ -70,7 +70,7 @@
 .vis-context small { display: block; color: var(--ink-muted); }
 .vis-fieldset { border: 0; margin: 0; padding: var(--space-4); display: grid; gap: var(--space-4); min-width: 0; }
 .vis-field { display: grid; gap: 6px; min-width: 0; }
-.vis-field > label, .vis-label { font-weight: 600; }
+.vis-field label, .vis-label { font-weight: 600; }
 .vis-field-plate { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
 .vis-optional { font-weight: 400; color: var(--ink-muted); }
 .vis-fieldhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
