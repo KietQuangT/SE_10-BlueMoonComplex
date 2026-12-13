@@ -8,6 +8,7 @@ import { MotionToggle } from '../art/MotionToggle';
 import { ThemeToggle } from './ThemeToggle';
 import { ErrorPage } from '../screens/common/ErrorPage';
 import { useStackedTables } from '../lib/stackTables';
+import '../screens/notifications/notifications.css';
 
 interface NavItem {
   to: string;
@@ -68,6 +69,12 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           ],
         },
         {
+          heading: 'Cộng đồng',
+          items: [
+            { to: '/admin/notifications', label: 'Thông báo', icon: 'bell' },
+          ],
+        },
+        {
           heading: 'Báo cáo',
           items: [
             { to: '/reports', label: 'Báo cáo', icon: 'file-spreadsheet' },
@@ -117,6 +124,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
               count: pendingMine,
             },
             { to: '/resident/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
+            { to: '/resident/notifications', label: 'Thông báo', icon: 'bell' },
           ],
         },
       ];
@@ -135,6 +143,7 @@ const RESIDENT_TABS: NavItem[] = [
 const PROFILE: NavItem = { to: '/profile', label: 'Hồ sơ và đổi mật khẩu', icon: 'user-cog' };
 const REPORTS: Readonly<Record<string, string>> = {
   '/admin/reports/residency': 'Báo cáo lưu trú',
+  '/admin/notifications/new': 'Soạn thông báo',
   '/accountant/collection-rate': 'Báo cáo tỷ lệ thu',
   '/resident/payment-request': 'Thanh toán QR',
   '/resident/payment-wallet': 'Ví mô phỏng',
@@ -379,6 +388,18 @@ export function AppShell(): React.ReactElement {
           </div>
           <div className="topbar-actions">
             {mode === 'demo' && <span className="badge badge-assumed">Chế độ Demo</span>}
+            {user.role === 'RESIDENT' ? (
+              <NavLink
+                to="/resident/notifications"
+                className={({ isActive }) =>
+                  `btn btn-ghost rail-icon v260-bell-btn${isActive ? ' is-current' : ''}`
+                }
+                aria-label="Thông báo"
+                title="Thông báo"
+              >
+                <Icon name="bell" size={17} />
+              </NavLink>
+            ) : null}
             <MotionToggle />
             <ThemeToggle />
           </div>
