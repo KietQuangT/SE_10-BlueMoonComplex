@@ -53,7 +53,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
 | ☑ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
 | ☐ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
-| ☐ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
+| ☑ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
 
@@ -84,7 +84,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
 - [x] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
 - [ ] V2-51 — Công khai quỹ (D52; chờ V2-52)
-- [ ] V2-60 — UI còn lại
+- [x] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
 - [ ] V2-71 — E2E và nghiệm thu
 
@@ -329,3 +329,15 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Bàn giao cho V2-51: khóa dòng quỹ (`FundStore.lock`) rồi mới ghi `locked_through`, chỉ cho tăng; chỉ công bố quỹ đã duyệt, G1 quyết quỹ STOPPED và khoản còn chờ trong tháng công bố (sẽ treo); thêm khóa vào DTO `Fund` phải sửa assert 10 khóa; mô tả và loại chi phí là chữ tự do, có thể chứa PII, UI phải escape.
 - Chưa kiểm: CI (skip `qa18` và các ca nâng cấp vì thiếu quyền tạo schema); đăng nhập thật bằng ACCOUNTANT/ADMIN (test dựng principal); UI (chưa có task); restore/backup (V2-R3); chưa có test: `GET /funds` với tham số lạ, id sai kiểu trên URL, hai request tạo cùng tên quỹ chạy song song (chỉ có ca tuần tự qua unique của DB); đột biến bỏ guard status ở DELETE làm `qa11` đỏ chỉ vì mẫu chờ khóa chứa chính guard, nên lớp điều kiện thứ hai của DELETE chưa được chứng minh (lớp thứ nhất là khóa dòng quỹ); `DebtReminderIT` `qa11/qa12/qa27` đỏ khi worker chạy gộp sáu lớp ở `36e3d07` (không chạy lại kiểu gộp ở SHA sau), xanh trong `qa-full.sh` và khi verifier chạy riêng ba ca trên DB `qa-db.sh`; khối V2-40 đã ghi ba ca này đỏ trên DB đó với `origin/main` nguyên bản; hai khoản trùng cùng được duyệt thì tính hai lần (chọn ở G1); D52, D53 chưa có văn bản của Quân, Tuấn, Kiệt, PO; `V23` phải kiểm lại nếu V2-R6 merge trước.
 - Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
+
+### V2-60 — UI phí xe/import, thông báo, phản ánh — 13/12/2026 (đã tick)
+
+- Phạm vi: chỉ `frontend/`. Lượt 1: panel import và màn đơn giá (PR #89, merge `e209046`). Lượt 2: sổ phương tiện (PR #122), thông báo, nhắc nợ và nút QR (PR #123), phản ánh kèm ảnh (PR #124), `main` `55127c3`.
+- Lệnh và kết quả: `tsc -b`, `npm test` 465/465 (61 file), `npm run build` đạt trên cây code của `55127c3`; CI và deploy Vercel của merge #124 đạt. Không chạy lại test backend (không đổi `backend/`).
+- AC "chạy với backend thật": QA Codex trên bản ghép ba nhánh, backend dựng từ mã nguồn và MySQL dùng một lần, 360 và 1280 px: 12/12 ca đạt; lượt 1 Sơn thử trên backend dev.
+- AC "theo quyền server": ca G1 (route theo vai, URL sai vai hiện 403) và G2 (hộ ngừng hoạt động, ba lệnh ghi trả 409) đạt; review Opus phần code đạt.
+- AC "dùng được trên điện thoại" (NFR-006): theo lời Sơn ngày 13/12/2026, đã thử trên điện thoại thật và đạt. Không ghi model máy, trình duyệt, môi trường, kết quả từng bước; không lưu ảnh.
+- AC "PR frontend riêng": lượt 2 đạt (ba PR); lượt 1 đi chung PR #89 với V2-12 (lệch so với AC).
+- Người làm: thành viên nhóm viết ba nhánh lượt 2; Codex QA và sửa lỗi; Claude review, ghép và viết tài liệu. Người nhận: Sơn (Kiệt giao lại UI ngày 11/12/2026).
+- Chưa kiểm, còn mở: giới hạn body của Vercel/Funnel khi gửi 3 ảnh 5 MB; backend công khai chưa được đối chiếu với ba màn mới; `sessionStorage` của V2-23 không xóa khi đăng xuất và các tab không đồng bộ tài khoản (có sẵn từ trước); ADMIN ở màn Thu phí thấy "Chỉ xem"; phần đối chiếu công nợ tải lỗi thì che cả QR hợp lệ.
+- Kết luận: tick theo bằng chứng trên và lời Sơn về điện thoại thật, kèm các điểm chưa kiểm.

@@ -498,3 +498,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Xe (PR #122): QA Codex với backend thật phát hiện ô biển số cắt ở 40 ký tự, thiếu token CSS; sửa ở `026f19a`; review Opus đạt; ba ca chạy lại trên bản ghép đạt.
 - Thông báo (PR #123): QA Codex phát hiện tải danh sách hộ lặp, tab lưu trữ hiện tin cũ; sửa ở `5ca4b3c`; ghép `main` và bỏ khóa lỗi trùng ở `19912b4`; review Opus đạt; bốn ca chạy lại đạt. Thẻ nhắc nợ thử bằng dữ liệu chèn tay.
 - Còn mở: `sessionStorage` của V2-23 không xóa khi đăng xuất và các tab không đồng bộ tài khoản (cả hai có sẵn trên `main`); ADMIN ở màn Thu phí thấy "Chỉ xem"; chưa thử điện thoại thật.
+
+### V2-60 — tick, 13/12/2026
+
+- PR #122, #123, #124 đã vào `main` (`55127c3`). `tsc -b`, `npm test` 465/465, `npm run build` đạt; QA trên backend thật tạm 12/12 ca đạt.
+- Điện thoại thật: theo lời Sơn, đã thử và đạt; không ghi thiết bị, kết quả từng bước hay ảnh. Câu "chưa kiểm điện thoại thật" ở các mục V2-60 phía trên được thay bằng dòng này.
+- Vẫn chưa kiểm: giới hạn body của Vercel/Funnel (FBK-M-02) và ba màn mới trên backend công khai.
