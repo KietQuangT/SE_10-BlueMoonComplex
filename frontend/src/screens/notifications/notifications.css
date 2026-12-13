@@ -651,6 +651,7 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  margin: 0;
   padding: 4px 0;
   gap: 12px;
   border-radius: 0;
@@ -658,6 +659,9 @@
   font-weight: 620;
   line-height: 1.4;
   min-height: 44px;
+}
+
+button.v260-bulletin-title {
   cursor: pointer;
 }
 

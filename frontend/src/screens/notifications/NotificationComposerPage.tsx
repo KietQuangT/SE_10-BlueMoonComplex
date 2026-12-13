@@ -70,6 +70,7 @@ export function NotificationComposerPage(): React.ReactElement {
 
   // Eligible recipient sources
   const [households, setHouseholds] = useState<Household[]>(contextHouseholds);
+  const householdsAttemptedActor = useRef('');
   const [householdsLoading, setHouseholdsLoading] = useState(false);
   const [householdsError, setHouseholdsError] = useState<string | null>(null);
 
@@ -97,6 +98,7 @@ export function NotificationComposerPage(): React.ReactElement {
   const loadHouseholdsFresh = useCallback(async () => {
     const expectedActor = actorRef.current;
     if (!expectedActor) return;
+    householdsAttemptedActor.current = expectedActor;
     setHouseholdsLoading(true);
     setHouseholdsError(null);
     try {
@@ -158,10 +160,9 @@ export function NotificationComposerPage(): React.ReactElement {
   );
 
   useEffect(() => {
-    if (targetType === 'HOUSEHOLD' && households.length === 0 && !householdsLoading) {
-      void loadHouseholdsFresh();
-    }
-  }, [targetType, households.length, householdsLoading, loadHouseholdsFresh]);
+    if (targetType !== 'HOUSEHOLD' || households.length > 0 || householdsAttemptedActor.current === actor) return;
+    void loadHouseholdsFresh();
+  }, [targetType, households.length, actor, loadHouseholdsFresh]);
 
   useEffect(() => {
     if (targetType !== 'ACCOUNT' || accountsLoadedActor === actor) return;

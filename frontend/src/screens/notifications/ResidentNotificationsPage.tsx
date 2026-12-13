@@ -102,6 +102,9 @@ export function ResidentNotificationsPage(): React.ReactElement {
 
   const handleSwitchArchive = (nextArchived: boolean) => {
     if (nextArchived === archivedMode) return;
+    genRef.current += 1;
+    setData(null);
+    setLoading(true);
     setArchivedMode(nextArchived);
     setPage(0);
     setExpandedIds(new Set());
@@ -213,7 +216,6 @@ export function ResidentNotificationsPage(): React.ReactElement {
           ) : (
             <>
               {rows.map((item) => {
-                const isReminder = item.reminder !== null;
                 const isArchivedItem = archivedMode || item.archived;
                 const isExpanded = expandedIds.has(item.id);
                 const contentId = `v260-notice-body-${item.id}`;
@@ -228,11 +230,11 @@ export function ResidentNotificationsPage(): React.ReactElement {
                     <div className="v260-row v260-between">
                       {item.urgent ? (
                         <span className="v260-urgent-text">
-                          Khẩn{isReminder ? ' · Nhắc nợ phí' : ''}
+                          Khẩn{item.reminder ? ' · Nhắc nợ phí' : ''}
                         </span>
                       ) : (
                         <span className="v260-kind">
-                          {isReminder ? 'Nhắc nợ phí' : 'Thông báo'}
+                          {item.reminder ? 'Nhắc nợ phí' : 'Thông báo'}
                         </span>
                       )}
                       <small className="v223-muted tabular">
@@ -240,19 +242,25 @@ export function ResidentNotificationsPage(): React.ReactElement {
                       </small>
                     </div>
 
-                    <button
-                      type="button"
-                      className="v260-bulletin-title"
-                      aria-expanded={isExpanded}
-                      aria-controls={contentId}
-                      onClick={() => toggleExpanded(item.id)}
-                    >
-                      <span>{item.title}</span>
-                      <Icon name={isExpanded ? 'close' : 'chevron'} size={17} />
-                    </button>
+                    {item.reminder ? (
+                      <h2 className="v260-bulletin-title">
+                        <span>{item.title}</span>
+                      </h2>
+                    ) : (
+                      <button
+                        type="button"
+                        className="v260-bulletin-title"
+                        aria-expanded={isExpanded}
+                        aria-controls={contentId}
+                        onClick={() => toggleExpanded(item.id)}
+                      >
+                        <span>{item.title}</span>
+                        <Icon name={isExpanded ? 'close' : 'chevron'} size={17} />
+                      </button>
+                    )}
 
-                    {isReminder && item.reminder ? (
-                      <div className="v260-reminder-block" id={contentId}>
+                    {item.reminder ? (
+                      <div className="v260-reminder-block">
                         <div className="v223-muted">Công nợ tại thời điểm nhắc</div>
                         <div className="v260-reminder-money">
                           {formatVnd(item.reminder.debtAmount)}
