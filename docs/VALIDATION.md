@@ -510,3 +510,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `qa-full.sh` (MySQL 8.4 dùng một lần, TREE `9691a549ab02`): 534 unit, 495 integration, 0 lỗi, 10 bỏ qua do thiếu quyền tạo schema.
 - `FundPublicationIT` trên DB `qa-db.sh`: 20/20, 0 bỏ qua. Verifier chạy lại 10 ca bỏ qua ở TREE `5ce8afd7`: 10/10.
 - Giới hạn: xem mục V2-51 trong `sprint-2/TASKS.md` (chưa chạy CI, chưa đăng nhập thật, "không suy từ tiền phí" chỉ kiểm tĩnh).
+
+### V2-R6 — phiên bản mật khẩu, đóng race đổi mật khẩu và đăng nhập — 13/12/2026
+
+- SHA `94b1cb4`, MySQL 8.4 dùng một lần, verifier chạy: `qa-full.sh` 534 unit, 503 integration, 0 lỗi, 11 bỏ qua (cần quyền tạo schema); 11 ca đó chạy riêng trên DB `qa-db.sh`: 11/11; `PasswordChangeIT` 13/13.
+- Đột biến: bỏ vế so phiên bản ở filter làm `qa01`, `qa03`, `qa03b` đỏ; bỏ lệnh tăng phiên bản làm `qa01`, `qa04` đỏ.
+- Giới hạn: xem mục V2-R6 trong `sprint-2/TASKS.md` (chưa chạy CI, chưa deploy với session đang sống).
