@@ -65,6 +65,7 @@ export function FeedbackComposerPage() {
   const actor = useFeedbackActor('RESIDENT');
 
   const [sending, setSending] = useState(false);
+  const [checkingImages, setCheckingImages] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [imageErrors, setImageErrors] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -75,7 +76,7 @@ export function FeedbackComposerPage() {
 
   const sendingRef = useRef(false);
   const mountedRef = useRef(true);
-  const batchRef = useRef(0);
+  const pendingFilesRef = useRef<File[] | null>(null);
   const userKeyRef = useRef(userKey);
   userKeyRef.current = userKey;
   const imagesRef = useRef(feedbackDraft.images);
@@ -87,9 +88,13 @@ export function FeedbackComposerPage() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      batchRef.current += 1; // bỏ kết quả kiểm tra ảnh đang chạy dở
     };
   }, []);
+
+  useEffect(() => {
+    setCheckingImages(false);
+    return () => { pendingFilesRef.current = null; };
+  }, [userKey]);
 
   // Bản nháp của hộ khác (đổi hộ giữa chừng) không được dùng lại.
   useEffect(() => {
@@ -106,9 +111,10 @@ export function FeedbackComposerPage() {
   }, [feedbackDraft.images]);
 
   const description = feedbackDraft.description;
-  const count = codePointLength(description);
+  const text = description.trim();
+  const count = codePointLength(text);
   const overLimit = count > FEEDBACK_MAX_DESCRIPTION;
-  const dirty = description.trim() !== '' || feedbackDraft.images.length > 0;
+  const dirty = text !== '' || feedbackDraft.images.length > 0;
   const uncertain = feedbackDraft.uncertain;
 
   const patchDraft = (patch: Partial<typeof feedbackDraft>) =>
@@ -116,8 +122,14 @@ export function FeedbackComposerPage() {
 
   const addFiles = async (list: FileList | null) => {
     if (!list || list.length === 0 || sendingRef.current) return;
-    const batch = ++batchRef.current;
     const incoming = Array.from(list);
+    if (pendingFilesRef.current) {
+      // Nối lượt chọn mới vào hàng đợi đang kiểm tra để giữ thứ tự chọn.
+      for (const file of incoming) pendingFilesRef.current.push(file);
+      return;
+    }
+    pendingFilesRef.current = incoming;
+    setCheckingImages(true);
     const accepted: File[] = [];
     const problems = new Set<string>();
     for (const file of incoming) {
@@ -126,7 +138,7 @@ export function FeedbackComposerPage() {
         break;
       }
       const problem = await validateImage(file);
-      if (!mountedRef.current || batch !== batchRef.current || userKey !== userKeyRef.current) return;
+      if (pendingFilesRef.current !== incoming || userKey !== userKeyRef.current) return;
       if (problem) problems.add(problem);
       else accepted.push(file);
     }
@@ -134,20 +146,30 @@ export function FeedbackComposerPage() {
       setFeedbackDraft((d) => ({ ...d, householdId, images: [...d.images, ...accepted].slice(0, FEEDBACK_MAX_IMAGES) }));
     }
     setImageErrors([...problems]);
+    pendingFilesRef.current = null;
+    setCheckingImages(false);
+  };
+
+  const cancelImageChecks = () => {
+    pendingFilesRef.current = null;
+    setCheckingImages(false);
+    setImageErrors([]);
   };
 
   const removeImage = (index: number) => {
     if (sendingRef.current) return;
-    batchRef.current += 1;
-    setImageErrors([]);
+    cancelImageChecks();
     setFeedbackDraft((d) => ({ ...d, images: d.images.filter((_, i) => i !== index) }));
   };
 
+  const discardDraft = () => {
+    cancelImageChecks();
+    setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
+  };
+
   const doSubmit = async () => {
-    if (sendingRef.current || !actor) return;
-    const text = description.trim();
-    const length = codePointLength(text);
-    if (length < 1 || length > FEEDBACK_MAX_DESCRIPTION) {
+    if (sendingRef.current || pendingFilesRef.current || !actor) return;
+    if (count < 1 || overLimit) {
       setFieldError(MSG_DESCRIPTION);
       textarea.current?.focus();
       return;
@@ -205,10 +227,10 @@ export function FeedbackComposerPage() {
             <button type="button" className="btn btn-primary" onClick={() => navigate('/resident/feedback')}>
               Kiểm tra danh sách
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => setResendOpen(true)} disabled={locked}>
+            <button type="button" className="btn btn-secondary" onClick={() => setResendOpen(true)} disabled={locked || checkingImages}>
               Vẫn gửi lại…
             </button>
-            <button type="button" className="btn btn-secondary" onClick={() => setFeedbackDraft(EMPTY_FEEDBACK_DRAFT)} disabled={locked}>
+            <button type="button" className="btn btn-secondary" onClick={discardDraft} disabled={locked}>
               Bỏ bản nháp
             </button>
           </div>
@@ -308,13 +330,13 @@ export function FeedbackComposerPage() {
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={locked || uncertain || inactive || overLimit}
-            aria-busy={sending}
+            disabled={locked || checkingImages || uncertain || inactive || overLimit}
+            aria-busy={sending || checkingImages}
           >
             {sending ? 'Đang gửi phản ánh…' : 'Gửi phản ánh'}
           </button>
         </div>
-        <p className="fb-sr" role="status">{sending ? 'Đang gửi phản ánh…' : ''}</p>
+        <p className="fb-sr" role="status">{sending ? 'Đang gửi phản ánh…' : checkingImages ? 'Đang kiểm tra ảnh…' : ''}</p>
         <p className="fb-hint">Bạn chỉ xem được phản ánh do tài khoản mình gửi.</p>
       </form>
 
@@ -327,7 +349,7 @@ export function FeedbackComposerPage() {
         onCancel={() => setLeaveOpen(false)}
         onConfirm={() => {
           setLeaveOpen(false);
-          setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
+          discardDraft();
           navigate('/resident/feedback');
         }}
       />
@@ -336,8 +358,10 @@ export function FeedbackComposerPage() {
         title="Gửi lại phản ánh?"
         consequence="Nếu lần gửi trước đã thành công, gửi lại sẽ tạo thêm một phản ánh trùng. Chỉ tiếp tục khi bạn đã kiểm tra danh sách và chưa thấy phản ánh này."
         confirmLabel="Xác nhận gửi lại"
+        confirmDisabled={checkingImages}
         onCancel={() => setResendOpen(false)}
         onConfirm={() => {
+          if (pendingFilesRef.current) return;
           setResendOpen(false);
           setFeedbackDraft((d) => ({ ...d, uncertain: false }));
           void doSubmit();

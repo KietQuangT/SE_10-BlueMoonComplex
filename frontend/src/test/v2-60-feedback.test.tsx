@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../api/feedback';
-import { ApiHttpError } from '../api/client';
+import { ApiHttpError, clearCsrfMemory } from '../api/client';
 import { AdminFeedbackWorkspace } from '../screens/feedback/AdminFeedbackWorkspace';
 import { FeedbackComposerPage } from '../screens/feedback/FeedbackComposerPage';
 import { ResidentFeedbackPage } from '../screens/feedback/ResidentFeedbackPage';
@@ -72,6 +72,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearCsrfMemory();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -96,8 +98,18 @@ const page = (content: api.FeedbackDto[], over: Partial<api.FeedbackPage> = {}):
 });
 const problem = (status: number, code?: string) => new ApiHttpError({ status, code });
 
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+const PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'),
+  (byte) => byte.charCodeAt(0),
+);
 const png = (name = 'a.png') => new File([PNG], name, { type: 'image/png' });
+const bitmap = () => ({ width: 1, height: 1, close: vi.fn() });
+
+function deferDecode() {
+  let resolve!: (image: ReturnType<typeof bitmap>) => void;
+  const promise = new Promise<ReturnType<typeof bitmap>>((done) => { resolve = done; });
+  return { promise, finish: () => resolve(bitmap()) };
+}
 
 function Probe() {
   const loc = useLocation();
@@ -204,29 +216,97 @@ describe('Feedback composer', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('counts Unicode code points: 2000 emoji pass, 2001 are blocked', () => {
+  it('counts Unicode code points after trimming: 2000 emoji pass, 2001 are blocked', () => {
     renderResident('/resident/feedback/new');
-    type('😀'.repeat(2000));
+    type(`  ${'😀'.repeat(2000)} \t`);
     expect(screen.getByText('2.000/2.000 ký tự')).toBeInTheDocument();
     expect(submitBtn()).toBeEnabled();
-    type('😀'.repeat(2001));
+    type(`  ${'😀'.repeat(2001)} \t`);
     expect(screen.getByText('2.001/2.000 ký tự')).toBeInTheDocument();
     expect(submitBtn()).toBeDisabled();
   });
 
-  it('submits trimmed text with the selected files and returns to the list with the real id', async () => {
-    const send = vi.spyOn(api, 'submitFeedback').mockResolvedValue(dto({ id: 55 }));
-    vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([dto({ id: 55 })]));
+  it('blocks submission during decoding, then sends the image as multipart and returns with the real id', async () => {
+    const pending = deferDecode();
+    const decode = vi.fn(() => pending.promise);
+    vi.stubGlobal('createImageBitmap', decode);
+    const created = dto({ id: 55, description: 'Rò nước ở tầng hầm', images: [{ id: 3, contentType: 'image/png' }] });
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url === '/api/v1/auth/csrf') return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'csrf' });
+      if (url === '/api/v1/auth/me') return Response.json({ ...store.state.snap.user, fullName: 'Cư dân', mustChangePassword: false });
+      if (url === '/api/v1/resident/feedback') return Response.json(created, { status: 201 });
+      throw new Error(`Unexpected request to ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(api, 'fetchFeedbackPage').mockResolvedValue(page([created]));
     renderResident('/resident/feedback/new');
     type('  Rò nước ở tầng hầm  ');
     const file = png();
     fireEvent.change(screen.getByTestId('fb-file-input'), { target: { files: [file] } });
+    await waitFor(() => expect(decode).toHaveBeenCalledWith(file));
+    expect(submitBtn()).toBeDisabled();
+    fireEvent.click(submitBtn());
+    fireEvent.submit(screen.getByLabelText(/Nội dung phản ánh/).closest('form')!);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(store.state.snap.draft.description).toBe('  Rò nước ở tầng hầm  ');
+
+    await act(async () => pending.finish());
     await screen.findByAltText('Ảnh đã chọn 1');
     fireEvent.click(submitBtn());
     await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/resident/feedback#55'));
-    expect(send).toHaveBeenCalledWith('Rò nước ở tầng hầm', [file], { username: 'cudan1', role: 'RESIDENT', householdId: 7 });
+    const posts = fetchMock.mock.calls.filter(([url, init]) => url === '/api/v1/resident/feedback' && init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    const body = posts[0][1]?.body as FormData;
+    expect(body).toBeInstanceOf(FormData);
+    expect(body.get('description')).toBe('Rò nước ở tầng hầm');
+    expect(body.getAll('images')).toHaveLength(1);
+    expect(body.get('images')).toBe(file);
     expect(await screen.findByText(/Đã gửi phản ánh #55/)).toBeInTheDocument();
     expect(store.state.snap.draft.description).toBe('');
+  });
+
+  it('keeps overlapping selections in order and caps the draft at three images', async () => {
+    const first = deferDecode();
+    const second = deferDecode();
+    const decode = vi.fn(async (_file: File) => bitmap())
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    vi.stubGlobal('createImageBitmap', decode);
+    renderResident('/resident/feedback/new');
+    const input = screen.getByTestId('fb-file-input');
+    const files = ['1.png', '2.png', '3.png', '4.png'].map(png);
+    fireEvent.change(input, { target: { files: files.slice(0, 1) } });
+    await waitFor(() => expect(decode).toHaveBeenCalledWith(files[0]));
+    fireEvent.change(input, { target: { files: files.slice(1) } });
+
+    await act(async () => first.finish());
+    await waitFor(() => expect(decode).toHaveBeenCalledWith(files[1]));
+    expect(submitBtn()).toBeDisabled();
+    await act(async () => second.finish());
+    expect(await screen.findByText('Chỉ được đính kèm tối đa 3 ảnh.')).toBeInTheDocument();
+    expect(store.state.snap.draft.images).toEqual(files.slice(0, 3));
+    expect(submitBtn()).toBeEnabled();
+  });
+
+  it.each(['removal', 'account change'])('discards an unfinished selection after %s', async (reason) => {
+    const pending = deferDecode();
+    const decode = vi.fn(async (_file: File) => bitmap()).mockReturnValueOnce(pending.promise);
+    vi.stubGlobal('createImageBitmap', decode);
+    store.setDraft({ ...store.empty, householdId: 7, images: [png('previous.png')] });
+    renderResident('/resident/feedback/new');
+    const input = screen.getByTestId('fb-file-input');
+    const oldFile = png('old.png');
+    fireEvent.change(input, { target: { files: [oldFile] } });
+    await waitFor(() => expect(decode).toHaveBeenCalledWith(oldFile));
+    if (reason === 'removal') fireEvent.click(screen.getByRole('button', { name: 'Bỏ ảnh 1' }));
+    else act(() => store.setUser({ username: 'cudan2', role: 'RESIDENT', householdId: 8 }));
+    expect(submitBtn()).toBeEnabled();
+
+    const newFile = png('new.png');
+    fireEvent.change(input, { target: { files: [newFile] } });
+    await screen.findByAltText('Ảnh đã chọn 1');
+    await act(async () => pending.finish());
+    expect(store.state.snap.draft.images).toEqual([newFile]);
   });
 
   it('prevents duplicate submission while pending and locks the form', async () => {
@@ -303,7 +383,6 @@ describe('Feedback composer', () => {
     fireEvent.change(screen.getByTestId('fb-file-input'), { target: { files: [png()] } });
     expect(await screen.findByText(/vượt giới hạn kích thước/)).toBeInTheDocument();
     expect(store.state.snap.draft.images).toHaveLength(0);
-    vi.unstubAllGlobals();
   });
 
   it('accepts an image exactly at the pixel limit', async () => {
@@ -311,7 +390,6 @@ describe('Feedback composer', () => {
     renderResident('/resident/feedback/new');
     fireEvent.change(screen.getByTestId('fb-file-input'), { target: { files: [png()] } });
     await screen.findByAltText('Ảnh đã chọn 1');
-    vi.unstubAllGlobals();
   });
 
   it('treats a 5xx as uncertain too', async () => {
