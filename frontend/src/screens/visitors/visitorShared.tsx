@@ -155,7 +155,7 @@ export function VisitorList({ items, showHousehold }: { items: readonly VisitorD
               <td role="cell" className="vis-cell-plate tabular" data-label="Biển số">
                 {v.plate ? v.plate : <span className="vis-none">Không có</span>}
               </td>
-              <td role="cell" className="vis-cell-created tabular" data-label={showHousehold ? 'Đăng ký lúc' : 'Ngày đăng ký'}>
+              <td role="cell" className="vis-cell-created tabular" data-label="Đăng ký lúc">
                 <time dateTime={v.createdAt}>{formatInstantVn(v.createdAt)}</time>
               </td>
             </tr>

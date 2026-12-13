@@ -93,6 +93,8 @@
 
 /* Điện thoại: mỗi lượt khách là một dòng xếp chồng có nhãn, không cuộn ngang */
 @media (max-width: 680px) {
+  .vis-page .screen-actions { width: 100%; display: flex; }
+  .vis-page .screen-actions .btn-primary { flex: 1; }
   .vis-table, .vis-table tbody, .vis-table tr, .vis-table td { display: block; width: 100%; }
   .vis-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .vis-table tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 13px var(--space-3); border-top: 1px solid var(--border-subtle); }
