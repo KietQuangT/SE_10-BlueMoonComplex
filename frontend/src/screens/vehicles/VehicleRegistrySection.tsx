@@ -541,7 +541,6 @@ export function VehicleRegistrySection({
                 type="text"
                 autoComplete="off"
                 placeholder="Ví dụ: 29A-123.45 hoặc 29MĐ1 123.45"
-                maxLength={40}
                 value={rawPlate}
                 disabled={busy}
                 onChange={(e) => {
@@ -561,7 +560,7 @@ export function VehicleRegistrySection({
                 {plateCheck.normalized ? (
                   <strong>{plateCheck.normalized}</strong>
                 ) : (
-                  <span style={{ color: 'var(--status-danger)' }}>Chưa hợp lệ</span>
+                  <span style={{ color: 'var(--status-danger-ink)' }}>Chưa hợp lệ</span>
                 )}
               </div>
             ) : null}

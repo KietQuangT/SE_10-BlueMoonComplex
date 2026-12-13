@@ -40,6 +40,7 @@ export function ApiCollectionsPage() {
   const [showVehicles, setShowVehicles] = useState(false);
   const failureRef = useRef(handleCallFailure); failureRef.current = handleCallFailure;
   const detailHeading = useRef<HTMLHeadingElement>(null);
+  const vehicleToggle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (previousActor.current === actor) return;
@@ -172,6 +173,7 @@ export function ApiCollectionsPage() {
         <div className="v260-s09-head finance-panel-heading">
           <h2 id="s09-detail" className="box-title" ref={detailHeading} tabIndex={-1} style={{ margin: 0 }}>Căn {selected.apartmentCode} · {selected.householdCode} · Kỳ {formatPeriod(selected.period)}</h2>
           <button
+            ref={vehicleToggle}
             type="button"
             className="btn btn-secondary btn-sm"
             aria-expanded={showVehicles}
@@ -212,7 +214,10 @@ export function ApiCollectionsPage() {
                 type="button"
                 className="btn btn-secondary btn-sm"
                 style={{ minWidth: '44px', minHeight: '44px' }}
-                onClick={() => setShowVehicles(false)}
+                onClick={() => {
+                  setShowVehicles(false);
+                  vehicleToggle.current?.focus();
+                }}
               >
                 Đóng
               </button>

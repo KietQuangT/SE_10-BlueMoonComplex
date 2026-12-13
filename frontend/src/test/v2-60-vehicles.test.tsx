@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearCsrfMemory } from '../api/client';
 import { normalizeVehiclePlate, type VehicleDto } from '../api/vehicles';
 import { HouseholdDetailPage } from '../screens/admin/HouseholdDetailPage';
 import { MyHouseholdPage } from '../screens/resident/MyHouseholdPage';
@@ -47,6 +48,8 @@ const ACCOUNTANT_USER = {
   householdId: null,
   mustChangePassword: false,
 };
+
+const CSRF = { headerName: 'X-CSRF-TOKEN', token: 'csrf-tok' };
 
 const HOUSEHOLDS = [
   {
@@ -102,6 +105,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    clearCsrfMemory();
     if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
       localStorage.clear();
     }
@@ -149,7 +153,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
 
     let serverVehicles: VehicleDto[] = [...INITIAL_VEHICLES];
     let vehicleGets = 0;
-    const postCalls: Array<{ url: string; headers: Headers; body: string | null }> = [];
+    const postCalls: Array<{ url: string; headers: Headers; body: RequestInit['body'] }> = [];
     let duplicateNext = true;
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -157,9 +161,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
       const method = (init?.method ?? 'GET').toUpperCase();
 
       if (url === '/api/v1/auth/me') return jsonResponse(ADMIN_USER);
-      if (url === '/api/v1/auth/csrf') {
-        return jsonResponse({ headerName: 'X-XSRF-TOKEN', token: 'csrf-tok' });
-      }
+      if (url === '/api/v1/auth/csrf') return jsonResponse(CSRF);
       if (url.startsWith('/api/v1/households?')) {
         return jsonResponse({ content: HOUSEHOLDS, page: 0, size: 100, totalElements: 2, totalPages: 1 });
       }
@@ -183,7 +185,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
         postCalls.push({
           url,
           headers: new Headers(init?.headers),
-          body: typeof init?.body === 'string' ? init.body : null,
+          body: init?.body,
         });
         if (duplicateNext) {
           duplicateNext = false;
@@ -208,7 +210,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
         postCalls.push({
           url,
           headers: new Headers(init?.headers),
-          body: typeof init?.body === 'string' ? init.body : null,
+          body: init?.body,
         });
         serverVehicles = serverVehicles.map((v) =>
           v.id === 101 ? { ...v, status: 'INACTIVE', stoppedAt: '2026-12-12T11:00:00Z' } : v,
@@ -244,7 +246,9 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
     await user.click(screen.getByRole('button', { name: /Thêm ô tô/ }));
     const regDialog = activeDialog();
     const plateInput = within(regDialog).getByLabelText(/Biển số xe/);
-    await user.type(plateInput, '30-k.88888');
+    const rawPlate = `30${'.'.repeat(34)}k88888`;
+    await user.type(plateInput, rawPlate);
+    expect(plateInput).toHaveValue(rawPlate);
     expect(within(regDialog).getByText('30K88888')).toBeInTheDocument();
     await user.click(regDialog.querySelector('.dialog-footer .btn-primary') as HTMLElement);
     await within(regDialog).findByText(/Biển số này đang được đăng ký hoạt động/);
@@ -272,9 +276,16 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
     expect(screen.getByText('29A12345')).toBeInTheDocument();
     expect(screen.getByText('29B99999')).toBeInTheDocument();
 
-    // Verify NO Idempotency-Key header was invented on any vehicle write
-    expect(postCalls.length).toBe(3);
+    expect(postCalls.map(({ url, body }) => ({
+      url,
+      body: typeof body === 'string' ? JSON.parse(body) : body,
+    }))).toStrictEqual([
+      { url: '/api/v1/households/12/vehicles', body: { vehicleType: 'CAR', plate: rawPlate } },
+      { url: '/api/v1/households/12/vehicles', body: { vehicleType: 'CAR', plate: rawPlate } },
+      { url: '/api/v1/vehicles/101/stop', body: undefined },
+    ]);
     for (const call of postCalls) {
+      expect(call.headers.get(CSRF.headerName)).toBe(CSRF.token);
       expect(call.headers.has('Idempotency-Key')).toBe(false);
     }
 
@@ -309,7 +320,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
       const url = typeof input === 'string' ? input : input.toString();
       const method = (init?.method ?? 'GET').toUpperCase();
       if (url === '/api/v1/auth/me') return jsonResponse(ADMIN_USER);
-      if (url === '/api/v1/auth/csrf') return jsonResponse({ headerName: 'X-XSRF-TOKEN', token: 'csrf' });
+      if (url === '/api/v1/auth/csrf') return jsonResponse(CSRF);
       if (url.startsWith('/api/v1/households?')) {
         return jsonResponse({ content: HOUSEHOLDS, page: 0, size: 100, totalElements: 2, totalPages: 1 });
       }
@@ -413,6 +424,7 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
 
     const invoiceRow = {
       invoiceId: 999,
+      periodId: 4,
       householdId: 12,
       householdCode: 'HK-A1203',
       apartmentCode: 'A-1203',
@@ -432,18 +444,35 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
       }
       if (url === '/api/v1/invoices/999') {
         return jsonResponse({
-          invoiceId: 999,
-          householdId: 12,
-          period: '2026-11',
+          id: invoiceRow.invoiceId,
+          billingPeriodId: invoiceRow.periodId,
+          householdId: invoiceRow.householdId,
+          householdCode: invoiceRow.householdCode,
+          apartmentCode: invoiceRow.apartmentCode,
+          period: invoiceRow.period,
+          dueDate: invoiceRow.dueDate,
+          status: 'ISSUED',
           issuedAt: '2026-11-01T00:00:00Z',
-          lines: [{ feeTypeCode: 'SERVICE', feeTypeName: 'Phí dịch vụ', amount: '1850000' }],
+          cancelledAt: null,
+          lines: [{
+            feeTypeCode: 'SERVICE', feeTypeName: 'Phí dịch vụ', calculationMethod: 'PER_HOUSEHOLD',
+            quantity: '1', unit: 'HOUSEHOLD', areaM2: null, unitPrice: '1850000', feeRateId: 5,
+            amount: '1850000',
+          }],
+          total: invoiceRow.total,
         });
       }
       if (url === '/api/v1/invoices/999/payment-summary') {
-        return jsonResponse({ total: '1850000', settled: '0', remaining: '1850000', status: 'UNPAID' });
+        return jsonResponse({
+          invoiceId: invoiceRow.invoiceId,
+          total: invoiceRow.total,
+          settled: invoiceRow.settled,
+          remaining: invoiceRow.remaining,
+          status: invoiceRow.paymentStatus,
+        });
       }
       if (url === '/api/v1/households/12/credit-balance') {
-        return jsonResponse({ balance: '0' });
+        return jsonResponse({ householdId: invoiceRow.householdId, balance: '0' });
       }
       if (url.startsWith('/api/v1/invoices/999/receipts')) {
         return jsonResponse({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
@@ -476,7 +505,8 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
     await screen.findByRole('button', { name: 'Ghi nhận tiền' });
 
     // Open read-only vehicle panel using selected.householdId (12), NEVER invoiceId (999)
-    await user.click(screen.getByRole('button', { name: 'Xem phương tiện' }));
+    const vehicleToggle = screen.getByRole('button', { name: 'Xem phương tiện' });
+    await user.click(vehicleToggle);
     await screen.findByText('29A12345');
     expect(vehicleUrls).toEqual(['/api/v1/households/12/vehicles']);
     expect(screen.queryByRole('button', { name: /Thêm/ })).toBeNull();
@@ -489,8 +519,11 @@ describe('V2-60 Phase B — V2-10 Vehicle Registry', () => {
     await screen.findByText(/Có lỗi xảy ra/);
     expect(screen.getByRole('button', { name: 'Ghi nhận tiền' })).toBeEnabled();
 
-    // Closing vehicle panel preserves selected invoice
-    await user.click(screen.getByRole('button', { name: 'Đóng' }));
+    // Closing with the keyboard preserves the selected invoice and restores focus.
+    screen.getByRole('button', { name: 'Đóng' }).focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('region', { name: 'Phương tiện hộ HK-A1203' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xem phương tiện' })).toHaveFocus();
     expect(screen.getByRole('button', { name: 'Ghi nhận tiền' })).toBeInTheDocument();
   });
 });
