@@ -473,5 +473,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 ## V2-41 — mượn dụng cụ dùng chung, 12/12/2026
 
 - Cây `backend/` `ceadc12fb1af`, nền `63f9445`. `qa-full.sh`: 534 unit, 453 integration, 0 lỗi, 8 bỏ qua; `-Pintegration verify -Dit.test=EquipmentIT` trên DB `qa-db.sh`: 22/22.
-- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-41 trong `docs/sprint-2/TASKS.md`. CI chưa chạy (chưa push).
+- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-41 trong `docs/sprint-2/TASKS.md`. CI đạt trên `main` sau PR #109 (merge `f919012`).
 
+## V2-52 — sổ thu chi quỹ, 13/12/2026
+
+- SHA `ad7431c`, nền `28f53f6`. `qa-full.sh`: 534 unit, 475 integration, 0 lỗi, 9 bỏ qua; `-Pintegration verify` `FundIT` trên DB `qa-db.sh`: 22/22.
+- Giới hạn và điều chưa kiểm: xem khối bằng chứng V2-52 trong `docs/sprint-2/TASKS.md`. CI chưa chạy (chưa push).

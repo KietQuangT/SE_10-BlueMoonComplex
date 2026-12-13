@@ -137,6 +137,11 @@ Quy trình duyệt, từ chối, tải, bàn giao, thu hồi và cleanup gói c�
 | FR-EQP-003 | Cư dân cùng hộ hủy đơn `BOOKED` trước giờ bắt đầu (ADMIN không hủy). ADMIN ghi trả từ giờ bắt đầu trở đi, không hạn cuối. Không trả hoặc không đến: không có trạng thái riêng, không phạt, không chặn ca sau. | D51 |
 | FR-EQP-004 | Cư dân xem đơn của hộ mình (phân trang) và, theo ngày, giờ đã bị chiếm của từng món chưa ngừng mà không lộ hộ đặt; ADMIN xem mọi đơn kèm mã hộ; ACCOUNTANT 403. Đơn của hộ khác trả 404 như đơn không tồn tại. | D51, NFR-003 |
 | FR-EQP-005 | Tạo, ngừng, đặt, hủy, trả đều ghi audit cùng transaction; audit đơn chỉ ghi mã hộ và mã món. | D51, D12 |
+| FR-FND-001 | ACCOUNTANT tạo quỹ gồm tên (1–100 code point, duy nhất giữa quỹ chưa bị từ chối, không phân biệt hoa thường, phân biệt dấu), số dư đầu (đồng nguyên, không âm, tối đa 18 chữ số) và ngày bắt đầu không ở tương lai. ADMIN duyệt hoặc từ chối kèm lý do, một lần. Không đổi tên, không sửa số dư đầu. | D52, D53 |
+| FR-FND-002 | ACCOUNTANT ghi khoản thu hoặc chi (số tiền > 0, ngày, số chứng từ, mô tả; khoản chi thêm loại chi phí) vào quỹ đã duyệt; sửa hoặc xóa được khi còn chờ duyệt. Ngày khoản từ ngày bắt đầu quỹ tới hôm nay (giờ Asia/Ho_Chi_Minh); ngày trước ngày ghi bắt buộc lý do nhập lùi. Số chứng từ được trùng. | D52, D53, US-027 |
+| FR-FND-003 | ADMIN duyệt hoặc từ chối khoản chờ, gửi phiên bản đã xem (lệch thì 409); chỉ ADMIN hủy khoản đã duyệt, kèm lý do. Số dư = số dư đầu + thu − chi trên khoản đã duyệt, được phép âm và có cờ cảnh báo. Thao tác đồng thời không tính hai lần. | D52, D53, NFR-007 |
+| FR-FND-004 | ADMIN ngừng và mở lại quỹ; quỹ ngừng không nhận khoản mới, không sửa, duyệt hay hủy, vẫn xem, xóa và từ chối khoản chờ được. Tháng đã khóa và mọi tháng trước chặn tạo, sửa, duyệt, hủy (việc công bố làm khóa thuộc V2-51). | D53 |
+| FR-FND-005 | ACCOUNTANT và ADMIN xem mọi quỹ và khoản (lọc trạng thái, tháng; phân trang); RESIDENT 403. Mọi lệnh ghi có audit cùng transaction, không ghi chữ tự do (tên quỹ, loại chi phí, số chứng từ, mô tả, lý do). | D53, D12, NFR-003 |
 
 ## 4. Giao diện và dữ liệu
 
@@ -195,6 +200,7 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 | FR-FBK-006 đến 008 | PBI-018; US-033; NFR-001, 003 | V2-33 |
 | FR-VIS-001 đến 005 | PBI-009; US-014; NFR-003 | V2-40 |
 | FR-EQP-001 đến 005 | PBI-019; US-037; US-047 (ma trận); NFR-003 | V2-41 |
+| FR-FND-001 đến 005 | US-027, FE-027; NFR-003, 007 | V2-52 |
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 
