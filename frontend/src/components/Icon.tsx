@@ -46,7 +46,8 @@ export type IconName =
   | 'message'
   | 'image'
   | 'rotate'
-  | 'box';
+  | 'box'
+  | 'user-plus';
 
 interface IconProps {
   name: IconName;
@@ -92,6 +93,15 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
           {title ? <title>{title}</title> : null}
           <circle cx="12" cy="8" r="3.8" />
           <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
+        </svg>
+      );
+    case 'user-plus':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <circle cx="9" cy="8" r="3.5" />
+          <path d="M3 19.5a6 6 0 0 1 12 0" />
+          <path d="M19 8v6M16 11h6" />
         </svg>
       );
     case 'users':

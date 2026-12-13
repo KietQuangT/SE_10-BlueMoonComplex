@@ -5,6 +5,8 @@ interface ConfirmDialogProps {
   title: string;
   consequence: string;
   confirmLabel: string;
+  /** Mặc định là "Hủy". */
+  cancelLabel?: string;
   confirmTone?: 'primary' | 'danger';
   confirmDisabled?: boolean;
   busy?: boolean;
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   title,
   consequence,
   confirmLabel,
+  cancelLabel = 'Hủy',
   confirmTone = 'primary',
   confirmDisabled = false,
   busy = false,
@@ -81,7 +84,7 @@ export function ConfirmDialog({
           </div>
           <div className="dialog-footer">
             <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
-              Hủy
+              {cancelLabel}
             </button>
             <button
               type="button"

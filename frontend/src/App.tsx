@@ -36,6 +36,9 @@ import { AdminEquipmentBookings } from './screens/equipment/AdminEquipmentBookin
 import { AdminEquipmentPage } from './screens/equipment/AdminEquipmentPage';
 import { ResidentEquipmentBookings } from './screens/equipment/ResidentEquipmentBookings';
 import { ResidentEquipmentPage } from './screens/equipment/ResidentEquipmentPage';
+import { AdminVisitorsPage } from './screens/visitors/AdminVisitorsPage';
+import { ResidentVisitorsPage } from './screens/visitors/ResidentVisitorsPage';
+import { VisitorRegistrationPage } from './screens/visitors/VisitorRegistrationPage';
 
 // Accountant Screens
 import { CollectionsPage } from './screens/accountant/CollectionsPage';
@@ -95,6 +98,17 @@ function EquipmentApiOnly(): React.ReactElement {
       <div className="surface-box surface-box-pad">
         <h1 className="screen-title mb-2">Mượn dụng cụ</h1>
         <p className="text-secondary">Tính năng mượn dụng cụ chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+      </div>
+    </div>
+  );
+}
+
+function VisitorsApiOnly(): React.ReactElement {
+  return (
+    <div className="wayfinding-page">
+      <div className="surface-box surface-box-pad">
+        <h1 className="screen-title mb-2">Khách thăm</h1>
+        <p className="text-secondary">Khách thăm chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
       </div>
     </div>
   );
@@ -256,6 +270,10 @@ export function App(): React.ReactElement {
               path="/admin/equipment/bookings"
               element={mode === 'api' ? <AdminEquipmentBookings key={user?.username} /> : <EquipmentApiOnly />}
             />
+            <Route
+              path="/admin/visitors"
+              element={mode === 'api' ? <AdminVisitorsPage key={residentRouteKey} /> : <VisitorsApiOnly />}
+            />
           </Route>
 
           <Route element={<RequireRole roles={['ACCOUNTANT', 'ADMIN']} />}><Route path="/accountant/fee-rates" element={<FeeRatesPage />} /></Route>
@@ -414,6 +432,14 @@ export function App(): React.ReactElement {
             <Route
               path="/resident/equipment/bookings"
               element={mode === 'api' ? <ResidentEquipmentBookings key={residentRouteKey} /> : <EquipmentApiOnly />}
+            />
+            <Route
+              path="/resident/visitors"
+              element={mode === 'api' ? <ResidentVisitorsPage key={residentRouteKey} /> : <VisitorsApiOnly />}
+            />
+            <Route
+              path="/resident/visitors/new"
+              element={mode === 'api' ? <VisitorRegistrationPage key={residentRouteKey} /> : <VisitorsApiOnly />}
             />
             <Route path="/resident/household" element={<MyHouseholdPage />} />
             <Route path="/resident/absence" element={<AbsencePage />} />
