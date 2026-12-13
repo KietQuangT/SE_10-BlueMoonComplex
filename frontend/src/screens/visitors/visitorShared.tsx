@@ -127,7 +127,7 @@ export function VisitorList({ items, showHousehold }: { items: readonly VisitorD
           {showHousehold ? <th scope="col" role="columnheader">Mã hộ</th> : null}
           <th scope="col" role="columnheader">Giờ đến</th>
           <th scope="col" role="columnheader">Biển số</th>
-          <th scope="col" role="columnheader">Đăng ký lúc</th>
+          <th scope="col" role="columnheader">{showHousehold ? 'Đăng ký lúc' : 'Ngày đăng ký'}</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
@@ -155,7 +155,7 @@ export function VisitorList({ items, showHousehold }: { items: readonly VisitorD
               <td role="cell" className="vis-cell-plate tabular" data-label="Biển số">
                 {v.plate ? v.plate : <span className="vis-none">Không có</span>}
               </td>
-              <td role="cell" className="vis-cell-created tabular" data-label="Đăng ký lúc">
+              <td role="cell" className="vis-cell-created tabular" data-label={showHousehold ? 'Đăng ký lúc' : 'Ngày đăng ký'}>
                 <time dateTime={v.createdAt}>{formatInstantVn(v.createdAt)}</time>
               </td>
             </tr>

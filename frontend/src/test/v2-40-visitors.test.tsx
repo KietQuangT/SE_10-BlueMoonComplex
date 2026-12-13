@@ -154,7 +154,7 @@ describe('danh sách khách thăm của hộ', () => {
     expect(rows[2].textContent).toContain('29MĐ112345');
     expect(screen.getByText('Danh sách đăng ký của hộ HD-007.')).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Mã hộ' })).toBeNull();
-    for (const h of ['Tên khách', 'Giờ đến', 'Biển số', 'Đăng ký lúc']) expect(screen.getByRole('columnheader', { name: h })).toBeTruthy();
+    for (const h of ['Tên khách', 'Giờ đến', 'Biển số', 'Ngày đăng ký']) expect(screen.getByRole('columnheader', { name: h })).toBeTruthy();
     expect(screen.getByText(/Danh sách không hiển thị các lượt khách đã qua giờ đến từ đủ 30 ngày\./)).toBeTruthy();
   });
 
@@ -613,6 +613,19 @@ describe('trang đăng ký khách', () => {
       expect(store.state.snap.draft.uncertain).toBe(true);
     });
 
+    it('phản hồi thành công đến muộn không xóa bản nháp của tài khoản khác', async () => {
+      const d = deferred<api.VisitorDto>();
+      vi.spyOn(api, 'registerVisitor').mockReturnValue(d.promise);
+      const view = renderAt('/resident/visitors/new');
+      fill();
+      submit();
+      view.unmount(); // đăng xuất gỡ màn hình trước khi người khác đăng nhập
+      const other = { ...store.empty, name: 'Người khác', owner: 'khac|RESIDENT|9' };
+      await act(async () => store.setDraft(other));
+      await act(async () => d.resolve(dto({ id: 5 })));
+      expect(store.state.snap.draft).toMatchObject({ name: 'Người khác', owner: 'khac|RESIDENT|9' });
+    });
+
     it('màn hình dựng lại khi lượt gửi trước còn chờ: không gửi chồng', async () => {
       const d = deferred<api.VisitorDto>();
       const spy = vi.spyOn(api, 'registerVisitor').mockReturnValue(d.promise);
@@ -727,6 +740,7 @@ describe('sổ đăng ký của Ban quản trị', () => {
     await screen.findByText('Khách hộ hai');
     expect(spy).toHaveBeenCalledWith('ADMIN', 0, 20);
     expect(screen.getByRole('columnheader', { name: 'Mã hộ' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Đăng ký lúc' })).toBeTruthy();
     expect(screen.getByText('HD-002')).toBeTruthy();
     expect(screen.getByText('HD-001')).toBeTruthy();
     const rows = screen.getAllByRole('row').slice(1);
