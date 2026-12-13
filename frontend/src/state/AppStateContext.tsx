@@ -61,6 +61,26 @@ export interface AbsenceFormDraft {
   reason: string;
 }
 
+/**
+ * Bản nháp phản ánh (V2-32): chỉ giữ trong bộ nhớ của phiên làm việc, không ghi localStorage/URL.
+ * `householdId` là hộ của tài khoản lúc soạn; đổi hộ thì màn soạn bỏ bản nháp.
+ */
+export interface FeedbackFormDraft {
+  description: string;
+  images: File[];
+  householdId: number | null;
+  /** Lần gửi trước mất phản hồi: chưa biết đã tạo bản ghi hay chưa nên không được tự gửi lại. */
+  uncertain: boolean;
+}
+
+export const EMPTY_FEEDBACK_DRAFT: FeedbackFormDraft = { description: '', images: [], householdId: null, uncertain: false };
+
+/** Đánh dấu "chưa biết đã gửi hay chưa" — bỏ qua khi bản nháp đã bị xóa (đăng xuất/đổi tài khoản) trong lúc chờ phản hồi. */
+export function markFeedbackUncertain(draft: FeedbackFormDraft, householdId: number | null): FeedbackFormDraft {
+  if (draft.description === '' && draft.images.length === 0) return draft;
+  return { ...draft, householdId, uncertain: true };
+}
+
 interface AppStateValue {
   mode: DataSourceMode;
   setMode: (next: DataSourceMode) => void;
@@ -78,6 +98,8 @@ interface AppStateValue {
   // Draft preserved across 401 session expiration (M-04 rule)
   absenceDraft: AbsenceFormDraft;
   setAbsenceDraft: React.Dispatch<React.SetStateAction<AbsenceFormDraft>>;
+  feedbackDraft: FeedbackFormDraft;
+  setFeedbackDraft: React.Dispatch<React.SetStateAction<FeedbackFormDraft>>;
 
   // Auth Actions
   login: (username: string, password: string) => Promise<SessionUser>;
@@ -178,11 +200,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const emptyDraft = (): AbsenceFormDraft => ({ residentId: '', effectiveDate: '', endDateAssumed: '', reason: '' });
   const demoDraft = (): AbsenceFormDraft => ({ residentId: '1', effectiveDate: '2026-11-12', endDateAssumed: '2026-11-18', reason: '' });
   const [absenceDraft, setAbsenceDraft] = useState<AbsenceFormDraft>(emptyDraft);
+  const [feedbackDraft, setFeedbackDraft] = useState<FeedbackFormDraft>(EMPTY_FEEDBACK_DRAFT);
   const draftOwner = useRef<string | null>(null);
   const draftMode = useRef<DataSourceMode>('api');
   const selectDraftOwner = (nextMode: DataSourceMode, username?: string) => {
     if (draftMode.current !== nextMode || (username != null && draftOwner.current !== username)) {
       setAbsenceDraft(nextMode === 'api' ? emptyDraft() : demoDraft());
+      setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
     }
     draftMode.current = nextMode;
     if (username != null) draftOwner.current = username;
@@ -309,6 +333,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     setReturnToPath(null);
+    setFeedbackDraft(EMPTY_FEEDBACK_DRAFT);
     setForcedUiState('normal');
   };
 
@@ -821,6 +846,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setQaDrawerOpen,
       absenceDraft,
       setAbsenceDraft,
+      feedbackDraft,
+      setFeedbackDraft,
       login,
       loginDemoAs,
       logout,
@@ -867,6 +894,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       forcedUiState,
       qaDrawerOpen,
       absenceDraft,
+      feedbackDraft,
       households,
       residents,
       accounts,

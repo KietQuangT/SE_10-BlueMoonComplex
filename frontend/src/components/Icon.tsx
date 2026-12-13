@@ -42,7 +42,10 @@ export type IconName =
   | 'print'
   | 'refresh'
   | 'bell'
-  | 'send';
+  | 'send'
+  | 'message'
+  | 'image'
+  | 'rotate';
 
 interface IconProps {
   name: IconName;
@@ -384,6 +387,30 @@ export function Icon({ name, size = 18, title }: IconProps): React.ReactElement 
         <svg {...common}>
           {title ? <title>{title}</title> : null}
           <path d="M22 2 9 15m13-13-7 20-6-7-7-6Z" />
+        </svg>
+      );
+    case 'message':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M4 5h16v11H9l-5 4V5Z" />
+          <path d="M8 9.5h8M8 12.5h5" />
+        </svg>
+      );
+    case 'image':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <circle cx="9" cy="10" r="1.6" />
+          <path d="m4 18 5-5 4 4 3-3 4 4" />
+        </svg>
+      );
+    case 'rotate':
+      return (
+        <svg {...common}>
+          {title ? <title>{title}</title> : null}
+          <path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5" />
         </svg>
       );
   }
