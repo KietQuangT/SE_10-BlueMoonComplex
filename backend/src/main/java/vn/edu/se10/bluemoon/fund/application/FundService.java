@@ -28,6 +28,7 @@ public class FundService {
     public FundService(FundStore store, AuditService audit, Clock clock) { this.store=store; this.audit=audit; this.clock=clock; }
     public void accountant(AuthenticatedUser u) { if (!"ACCOUNTANT".equals(u.role())) throw new ForbiddenException("FORBIDDEN"); }
     public void admin(AuthenticatedUser u) { if (!"ADMIN".equals(u.role())) throw new ForbiddenException("FORBIDDEN"); }
+    public void resident(AuthenticatedUser u) { if (!"RESIDENT".equals(u.role())) throw new ForbiddenException("FORBIDDEN"); }
     public void reader(AuthenticatedUser u) { if (!Set.of("ADMIN","ACCOUNTANT").contains(u.role())) throw new ForbiddenException("FORBIDDEN"); }
     private Instant now() { return clock.instant().truncatedTo(ChronoUnit.MICROS); }
     private Timestamp timestamp() { return Timestamp.from(now()); }
@@ -54,6 +55,10 @@ public class FundService {
         if(!s.matches("2[0-9]{3}-[0-9]{2}-[0-9]{2}")) throw new BadRequestException("VALIDATION");
         try { LocalDate d=LocalDate.parse(s); if(d.isAfter(today())) throw new BadRequestException("VALIDATION"); return d; }
         catch(DateTimeParseException e) { throw new BadRequestException("VALIDATION"); }
+    }
+    private static YearMonth month(String s,String code) {
+        if(!s.matches("2[0-9]{3}-[0-9]{2}")) throw new BadRequestException(code);
+        try { return YearMonth.parse(s); } catch(DateTimeParseException e) { throw new BadRequestException(code); }
     }
     private static int version(JsonNode b) {
         JsonNode n=b.get("version");
@@ -131,8 +136,7 @@ public class FundService {
     public PageResponse<Entry> entries(AuthenticatedUser u,long fundId,int page,int size,String status,String month) {
         reader(u); if(page<0 || size<1 || size>100 || (status!=null && !Set.of("PENDING","APPROVED","REJECTED","CANCELLED").contains(status))) throw new BadRequestException("INVALID_FILTER");
         LocalDate start=null,end=null;
-        if(month!=null) { if(!month.matches("2[0-9]{3}-[0-9]{2}")) throw new BadRequestException("INVALID_FILTER");
-            try { YearMonth m=YearMonth.parse(month); start=m.atDay(1); end=m.plusMonths(1).atDay(1); } catch(DateTimeParseException e) { throw new BadRequestException("INVALID_FILTER"); } }
+        if(month!=null) { YearMonth m=month(month,"INVALID_FILTER"); start=m.atDay(1); end=m.plusMonths(1).atDay(1); }
         fund(fundId); long count=store.count(fundId,status,start,end);
         return new PageResponse<>(store.entries(fundId,status,start,end,page,size),page,size,count,(int)((count+size-1)/size));
     }
@@ -165,5 +169,49 @@ public class FundService {
             : store.update("UPDATE fund_entries SET status=?,reason=?,decided_by=?,decided_at=? WHERE id=? AND status=? AND version=?",action,reason,u.userId(),timestamp(),id,"PENDING",ver);
         if(n==0) { Entry current=entry(id); if(cancel) throw new ConflictException("FUND_ENTRY_NOT_APPROVED"); pending(current); changed(current,ver); throw new ConflictException("FUND_ENTRY_CHANGED"); }
         Entry e=entry(id); entryAudit(u,"FUND_ENTRY_"+action,e); return e;
+    }
+
+    private Report report(long fundId,YearMonth month,Instant publishedAt) {
+        LocalDate start=month.atDay(1),end=month.plusMonths(1).atDay(1);
+        var t=store.totals(fundId,start,end); BigDecimal closing=t.opening().add(t.income()).subtract(t.expense());
+        return new Report(fundId,fund(fundId).name(),month.toString(),t.opening().toPlainString(),t.income().toPlainString(),t.expense().toPlainString(),closing.toPlainString(),closing.signum()<0,publishedAt,store.expenses(fundId,start,end));
+    }
+    private void publicationAudit(AuthenticatedUser u,String action,long fundId,YearMonth month) {
+        audit.record(u.userId(),action,"Fund",Long.toString(fundId),Map.of("month",month.toString()));
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Report publish(AuthenticatedUser u,long fundId,JsonNode b) {
+        admin(u); fields(b,Set.of("month")); YearMonth month=month(string(b,"month",7,true),"VALIDATION");
+        LockedFund f=lock(fundId); active(f);
+        if(month.isBefore(YearMonth.from(f.startDate()))) throw new ConflictException("FUND_MONTH_BEFORE_START");
+        if(!month.isBefore(YearMonth.from(today()))) throw new ConflictException("FUND_MONTH_NOT_ENDED");
+        LocalDate start=month.atDay(1),last=month.atEndOfMonth(); var existing=store.publication(fundId,start);
+        if(existing.isPresent() && !existing.get().hidden()) throw new ConflictException("FUND_MONTH_PUBLISHED");
+        if(store.count(fundId,"PENDING",null,last.plusDays(1))>0) throw new ConflictException("FUND_HAS_PENDING_ENTRIES");
+        Instant at=now();
+        if(existing.isPresent()) store.update("UPDATE fund_publications SET hidden=FALSE,published_by=?,published_at=? WHERE fund_id=? AND month_start=?",u.userId(),Timestamp.from(at),fundId,start);
+        else store.update("INSERT INTO fund_publications(fund_id,month_start,published_by,published_at) VALUES(?,?,?,?)",fundId,start,u.userId(),Timestamp.from(at));
+        store.update("UPDATE funds SET locked_through=? WHERE id=? AND (locked_through IS NULL OR locked_through<?)",last,fundId,last);
+        publicationAudit(u,"FUND_MONTH_PUBLISHED",fundId,month); return report(fundId,month,at);
+    }
+    @Transactional(isolation=Isolation.READ_COMMITTED)
+    public Publication hide(AuthenticatedUser u,long fundId,String rawMonth,JsonNode b) {
+        admin(u); YearMonth month=month(rawMonth,"INVALID_FILTER"); fields(b,Set.of("reason")); String reason=string(b,"reason",255,true);
+        lock(fundId); LocalDate start=month.atDay(1);
+        var state=store.publication(fundId,start).orElseThrow(() -> new NotFoundException("FUND_REPORT_NOT_FOUND"));
+        if(state.hidden()) throw new ConflictException("FUND_MONTH_HIDDEN");
+        Instant at=now();
+        store.update("UPDATE fund_publications SET hidden=TRUE,hidden_by=?,hidden_at=?,hidden_reason=? WHERE fund_id=? AND month_start=?",u.userId(),Timestamp.from(at),reason,fundId,start);
+        publicationAudit(u,"FUND_MONTH_HIDDEN",fundId,month); return new Publication(month.toString(),state.publishedAt(),at,reason);
+    }
+    @Transactional(readOnly=true)
+    public List<Publication> publications(AuthenticatedUser u,long fundId) { reader(u); fund(fundId); return store.publications(fundId); }
+    @Transactional(readOnly=true)
+    public List<ResidentFund> residentFunds(AuthenticatedUser u) { resident(u); return store.visibleFunds(); }
+    @Transactional(readOnly=true)
+    public Report residentReport(AuthenticatedUser u,long fundId,String rawMonth) {
+        resident(u); YearMonth month=month(rawMonth,"INVALID_FILTER");
+        var state=store.publication(fundId,month.atDay(1)).filter(p -> !p.hidden()).orElseThrow(() -> new NotFoundException("FUND_REPORT_NOT_FOUND"));
+        return report(fundId,month,state.publishedAt());
     }
 }

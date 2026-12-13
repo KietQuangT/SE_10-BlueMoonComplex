@@ -124,6 +124,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PUT, "/api/v1/fund-entries/*").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/fund-entries/*").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/funds/*/approve", "/api/v1/funds/*/reject", "/api/v1/funds/*/stop", "/api/v1/funds/*/reopen", "/api/v1/fund-entries/*/approve", "/api/v1/fund-entries/*/reject", "/api/v1/fund-entries/*/cancel").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/funds/*/publications").hasAnyRole("ACCOUNTANT", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/funds/*/publications", "/api/v1/funds/*/publications/*/hide").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/resident/funds", "/api/v1/resident/funds/*/reports/*").hasRole("RESIDENT")
                 .anyRequest().denyAll())
             .securityContext(context -> context.securityContextRepository(contextRepository))
             .exceptionHandling(errors -> errors
