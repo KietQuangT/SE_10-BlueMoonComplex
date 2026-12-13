@@ -198,7 +198,7 @@ class VisitorIT {
         assertNotNull(failure); var sql=(java.sql.SQLException)failure; assertEquals(error,sql.getErrorCode()); assertTrue(sql.getMessage().contains(name),sql.getMessage());
     }
     @Test void qa16_schema() {
-        assertEquals("23",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
+        assertEquals("24",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class));
         var columns=jdbc.queryForList("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='visitors' ORDER BY ORDINAL_POSITION");
         assertEquals(List.of("id","household_id","created_by","visitor_name","visit_at","plate","created_at"),columns.stream().map(c->c.get("COLUMN_NAME")).toList());
         assertEquals(List.of("bigint","bigint","bigint","varchar(100)","datetime(6)","varchar(20)","datetime(6)"),columns.stream().map(c->c.get("COLUMN_TYPE")).toList()); assertEquals(List.of("NO","NO","NO","NO","NO","YES","NO"),columns.stream().map(c->c.get("IS_NULLABLE")).toList()); assertEquals("utf8mb4_0900_as_cs",columns.get(5).get("COLLATION_NAME"));
@@ -246,7 +246,7 @@ class VisitorIT {
                 old.update("INSERT INTO notifications(title,body,urgent,target_type,idempotency_key,request_fingerprint,created_by,created_at) VALUES('t','b',0,'ALL',?,?,(SELECT id FROM users LIMIT 1),NOW(6))",UUID.randomUUID().toString(),"f".repeat(64));
                 var feedback=old.queryForList("SELECT * FROM feedback"); var notifications=old.queryForList("SELECT * FROM notifications");
                 org.flywaydb.core.Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-                assertEquals("23",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class)); assertEquals(feedback,old.queryForList("SELECT * FROM feedback")); assertEquals(notifications,old.queryForList("SELECT * FROM notifications")); assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM visitors",Integer.class));
+                assertEquals("24",old.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class)); assertEquals(feedback,old.queryForList("SELECT * FROM feedback")); assertEquals(notifications,old.queryForList("SELECT * FROM notifications")); assertEquals(0,old.queryForObject("SELECT COUNT(*) FROM visitors",Integer.class));
                 old.update("INSERT INTO visitors(household_id,created_by,visitor_name,visit_at,created_at) VALUES((SELECT id FROM households LIMIT 1),(SELECT id FROM users LIMIT 1),'x',NOW(6),NOW(6))"); assertEquals(1,old.queryForObject("SELECT COUNT(*) FROM visitors",Integer.class));
             } finally { c.setCatalog(original); } }
         } catch (Exception failure) {
@@ -254,7 +254,7 @@ class VisitorIT {
             throw failure;
         }
     }
-    @Test void qa19_schemaVersion() { assertEquals("23",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class)); }
+    @Test void qa19_schemaVersion() { assertEquals("24",jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success=1 ORDER BY installed_rank DESC LIMIT 1",String.class)); }
     @Test void qa20_residentWithoutHouseholdCannotList() throws Exception {
         insert(houseA,a1,base,"secret-"+marker,"51A12345");
         long orphan=user("orphan","RESIDENT",null); var response=getAs(auth(orphan,"RESIDENT",null),"/api/v1/resident/visitors");
