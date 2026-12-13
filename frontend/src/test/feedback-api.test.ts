@@ -3,6 +3,7 @@ import { ApiHttpError, clearCsrfMemory, getAuthenticatedBlob, sendAuthenticatedW
 import {
   FeedbackActorChangedError,
   type FeedbackActor,
+  type FeedbackDto,
   codePointLength,
   completeFeedback,
   feedbackErrorMessage,
@@ -21,6 +22,16 @@ const me = (username = 'cudan1', role = 'RESIDENT', householdId: number | null =
   json({ username, fullName: 'X', role, householdId, mustChangePassword: false });
 const resident: FeedbackActor = { username: 'cudan1', role: 'RESIDENT', householdId: 7 };
 const admin: FeedbackActor = { username: 'admin', role: 'ADMIN', householdId: null };
+const feedback: FeedbackDto = {
+  id: 5,
+  householdCode: 'HD-007',
+  description: 'Đèn hành lang hỏng',
+  status: 'NEW',
+  createdAt: '2026-12-10T03:00:00Z',
+  completedAt: null,
+  images: [],
+  assignee: null,
+};
 
 /** fetch giả theo URL: csrf, /auth/me (có thể đổi tài khoản) và hàng đợi phản hồi cho lệnh ghi. */
 function server(opts: { writes: Array<() => Response>; meSequence?: Array<() => Response> }) {
@@ -88,10 +99,14 @@ describe('feedback API', () => {
   });
 
   it('submits description and repeated "images" parts only', async () => {
-    const fetchMock = server({ writes: [() => json({ id: 7 }, 201)] });
+    const created: FeedbackDto = {
+      ...feedback,
+      images: [{ id: 1, contentType: 'image/png' }, { id: 2, contentType: 'image/jpeg' }],
+    };
+    const fetchMock = server({ writes: [() => json(created, 201)] });
     const a = new File(['a'], 'a.png', { type: 'image/png' });
     const b = new File(['b'], 'b.jpg', { type: 'image/jpeg' });
-    await submitFeedback('Đèn hành lang hỏng', [a, b], resident);
+    await expect(submitFeedback('Đèn hành lang hỏng', [a, b], resident)).resolves.toEqual(created);
     const [url, init] = posts(fetchMock)[0] as [string, RequestInit];
     expect(url).toBe('/api/v1/resident/feedback');
     const body = init.body as FormData;
@@ -101,12 +116,14 @@ describe('feedback API', () => {
   });
 
   it('start sends exactly {assignee}; complete and purge send no body', async () => {
+    const started: FeedbackDto = { ...feedback, status: 'IN_PROGRESS', assignee: 'Tổ kỹ thuật' };
+    const completed: FeedbackDto = { ...started, status: 'COMPLETED', completedAt: '2026-12-11T03:00:00Z' };
     const fetchMock = server({
-      writes: [() => json({ id: 5 }), () => json({ id: 5 }), () => json({ imagesDeleted: 1, descriptionsCleared: 2 })],
+      writes: [() => json(started), () => json(completed), () => json({ imagesDeleted: 1, descriptionsCleared: 2 })],
       meSequence: [() => me('admin', 'ADMIN', null), () => me('admin', 'ADMIN', null), () => me('admin', 'ADMIN', null)],
     });
-    await startFeedback(5, 'Tổ kỹ thuật', admin);
-    await completeFeedback(5, admin);
+    await expect(startFeedback(5, 'Tổ kỹ thuật', admin)).resolves.toEqual(started);
+    await expect(completeFeedback(5, admin)).resolves.toEqual(completed);
     const purged = await purgeFeedback(admin);
     const sent = posts(fetchMock) as Array<[string, RequestInit]>;
     expect(sent[0][0]).toBe('/api/v1/feedback/5/start');
@@ -150,7 +167,7 @@ describe('actor verification before every write', () => {
   it('does not resend a CSRF-rejected multipart POST under a different account', async () => {
     // 1st POST -> 403, then the account changed in another tab: the retry must be blocked.
     const mock = server({
-      writes: [() => json({}, 403), () => json({ id: 1 }, 201)],
+      writes: [() => json({}, 403), () => json(feedback, 201)],
       meSequence: [() => me('cudan1'), () => me('cudan1'), () => me('cudan2')],
     });
     const err = await submitFeedback('x', [new File(['a'], 'a.png', { type: 'image/png' })], resident).catch((e) => e);
