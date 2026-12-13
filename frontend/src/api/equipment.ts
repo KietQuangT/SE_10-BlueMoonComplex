@@ -189,7 +189,7 @@ export function equipmentErrorMessage(
         return 'Ngày hoặc thông số danh sách không hợp lệ. Hãy tải lại.';
       }
       if (code === 'HOUSEHOLD_INACTIVE') {
-        return 'Hộ đã ngừng hoạt động. Bạn không thể đặt ca mới.';
+        return 'Hộ đã ngừng hoạt động. Bạn không thể đặt ca mới. Bạn vẫn có thể xem và hủy đơn ở Đơn của hộ.';
       }
       if (code === 'HOUSEHOLD_REQUIRED') {
         return 'Tài khoản chưa được gắn hộ. Vui lòng liên hệ Ban quản trị.';

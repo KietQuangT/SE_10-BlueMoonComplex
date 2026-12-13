@@ -115,7 +115,9 @@ async function openWrite(action: keyof typeof paths) {
     return: ['Ghi trả', 'Xác nhận ghi trả'],
   };
   const [open, confirm] = buttons[action];
-  fireEvent.click(await screen.findByRole('button', { name: open }));
+  const opener = await screen.findByRole('button', { name: open });
+  opener.focus();
+  fireEvent.click(opener);
   const dialog = within(screen.getByRole('dialog'));
   if (action === 'create') {
     fireEvent.change(dialog.getByLabelText('Tên dụng cụ *'), { target: { value: '  Xe đẩy QA  ' } });
@@ -184,15 +186,20 @@ describe.each(['network', 'HTTP 503'] as const)('uncertain write from %s', (fail
     expect(request?.credentials).toBe('include');
 
     await act(async () => { finish(); });
-    expect(await screen.findByText(warning)).toBeVisible();
+    const result = await screen.findByText(warning);
+    expect(result).toBeVisible();
     expect(posts()).toHaveLength(1);
     if (action === 'book') {
       expect(screen.getByRole('button', { name: /11:00–12:00, chờ kiểm tra/ })).toBeDisabled();
+      expect(screen.getByRole('link', { name: 'Kiểm tra đơn của hộ' })).toHaveAttribute('href', '/resident/equipment/bookings');
+      expect(screen.getByRole('alert')).toHaveFocus();
     } else {
       const readPath = action === 'create' || action === 'stop' ? paths.create : paths[action].replace(/\/41\/[^/]+$/, '');
-      const reads = fetchMock.mock.calls.filter(([url, init]) =>
-        String(url).split('?')[0] === readPath && init?.method === 'GET');
-      expect(reads).toHaveLength(2);
+      const reads = fetchMock.mock.calls
+        .filter(([url, init]) => String(url).split('?')[0] === readPath && init?.method === 'GET')
+        .map(([url]) => url);
+      const expectedRead = action === 'cancel' || action === 'return' ? `${readPath}?page=0&size=20` : readPath;
+      expect(reads).toEqual([expectedRead, expectedRead]);
     }
   });
 });
@@ -216,6 +223,42 @@ it('UIQ-09 keeps account identifiers and tokens out of browser storage after an 
     app.user.username, app.user.fullName, String(app.user.householdId), booking.householdCode, csrf.token,
   ];
   expect(storedEntries.filter((entry) => identifiers.some((value) => entry?.includes(value)))).toEqual([]);
+  expect(Object.keys(sessionStorage)).toEqual([expect.stringMatching(/^eqp:unknown-book:[a-z]+$/)]);
+});
+
+it('isolates uncertain booking flags by account and household in the same tab', async () => {
+  const originalUser = { ...app.user };
+  const warning = /Chưa xác định được kết quả đặt ca/;
+  mockFetch(async () => { throw new TypeError('network disconnected'); });
+
+  fireEvent.click(await openWrite('book'));
+  expect(await screen.findByText(warning)).toBeVisible();
+  cleanup();
+
+  try {
+    app.user.username = 'qa.other-resident@example.invalid';
+    const confirm = await openWrite('book');
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    fireEvent.click(confirm);
+    expect(await screen.findByText(warning)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Đã kiểm tra, tiếp tục đặt' }));
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    cleanup();
+
+    app.user.username = originalUser.username;
+    app.user.householdId = 732;
+    render(<MemoryRouter><ResidentEquipmentPage /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: /11:00–12:00, còn trống/ })).toBeEnabled();
+    expect(screen.queryByText(warning)).not.toBeInTheDocument();
+    cleanup();
+
+    app.user.householdId = originalUser.householdId;
+    render(<MemoryRouter><ResidentEquipmentPage /></MemoryRouter>);
+    expect(await screen.findByText(warning)).toBeVisible();
+    expect(await screen.findByRole('button', { name: /11:00–12:00, chờ kiểm tra/ })).toBeDisabled();
+  } finally {
+    app.user = originalUser;
+  }
 });
 
 it.each([
@@ -223,6 +266,7 @@ it.each([
   [403, 'FORBIDDEN', 'catalogue', /không có quyền/i, /liên hệ|quay lại/i],
   [409, 'EQUIPMENT_NAME_EXISTS', 'catalogue', /tên.*tồn tại/i, /tên khác|đổi tên/i],
   [409, 'EQUIPMENT_STOPPED', 'catalogue', /đã ngừng/i, /tải lại|danh mục/i],
+  [409, 'HOUSEHOLD_INACTIVE', 'booking', /hộ đã ngừng/i, /Bạn vẫn có thể xem và hủy đơn ở Đơn của hộ\./],
   [409, 'EQUIPMENT_SLOT_STARTED', 'booking', /không thể hủy/i, /kiểm tra|danh sách|liên hệ/i],
   [409, 'EQUIPMENT_SLOT_NOT_STARTED', 'booking', /chưa tới giờ/i, /đợi|chờ|quay lại|thử lại/i],
   [404, 'EQUIPMENT_BOOKING_NOT_FOUND', 'booking', /không tìm thấy/i, /tải lại|kiểm tra|danh sách/i],

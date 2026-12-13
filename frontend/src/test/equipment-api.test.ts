@@ -172,7 +172,7 @@ describe('equipment API contracts', () => {
       'Đơn đã hủy hoặc đã trả. Hãy tải lại danh sách.',
     );
     expect(equipmentErrorMessage(err(409, 'HOUSEHOLD_INACTIVE'), 'booking')).toBe(
-      'Hộ đã ngừng hoạt động. Bạn không thể đặt ca mới.',
+      'Hộ đã ngừng hoạt động. Bạn không thể đặt ca mới. Bạn vẫn có thể xem và hủy đơn ở Đơn của hộ.',
     );
     expect(equipmentErrorMessage(err(404, 'EQUIPMENT_NOT_FOUND'), 'catalogue')).toBe(
       'Không tìm thấy dụng cụ. Hãy tải lại danh mục.',

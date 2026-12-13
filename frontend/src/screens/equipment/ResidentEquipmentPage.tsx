@@ -39,7 +39,14 @@ interface BookingConfirmSnapshot {
   slotStart: string;
 }
 
-const UNKNOWN_BOOKING_KEY = 'eqp:unknown-book';
+function unknownBookingStorageKey(username: string, householdId: number | null): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(`${username}|${householdId}`)) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  }
+  const suffix = hash.toString(16).replace(/./g, (digit) => 'abcdefghijklmnop'[parseInt(digit, 16)]);
+  return `eqp:unknown-book:${suffix}`;
+}
 
 export function ResidentEquipmentPage(): React.ReactElement {
   const navigate = useNavigate();
@@ -47,6 +54,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
   const handleEquipmentFailure = useEquipmentCallFailure();
   const household = households.find((h) => h.id === user?.householdId);
   const householdInactiveFromContext = household?.status === 'INACTIVE';
+  const unknownBookingKey = unknownBookingStorageKey(user?.username ?? '', user?.householdId ?? null);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const dateOptions = useMemo(() => buildBookingDateOptions(nowMs), [nowMs]);
@@ -67,7 +75,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
   const [householdInactive, setHouseholdInactive] = useState(false);
   const [unknownOutcome, setUnknownOutcome] = useState<boolean>(() => {
     try {
-      return sessionStorage.getItem(UNKNOWN_BOOKING_KEY) === '1';
+      return sessionStorage.getItem(unknownBookingKey) === '1';
     } catch {
       return false;
     }
@@ -80,6 +88,9 @@ export function ResidentEquipmentPage(): React.ReactElement {
   const fetchGenRef = useRef(0);
   const mountedRef = useRef(true);
   const summaryRef = useRef<HTMLDivElement | null>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  const unknownNoticeRef = useRef<HTMLDivElement>(null);
+  const focusBookingNoticeRef = useRef(false);
 
   const isInactive = householdInactiveFromContext || householdInactive;
   const actor: EquipmentActor = useMemo(
@@ -98,6 +109,13 @@ export function ResidentEquipmentPage(): React.ReactElement {
       fetchGenRef.current += 1;
     };
   }, []);
+
+  useEffect(() => {
+    const result = unknownNoticeRef.current ?? noticeRef.current;
+    if (confirmTarget || !focusBookingNoticeRef.current || !result) return;
+    focusBookingNoticeRef.current = false;
+    result.focus();
+  }, [confirmTarget, notice, unknownOutcome]);
 
   // Re-evaluate time boundaries on hour rollover and window focus.
   useEffect(() => {
@@ -253,6 +271,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
 
   const handleConfirmSubmit = async () => {
     if (!confirmTarget || submitGuardRef.current) return;
+    focusBookingNoticeRef.current = true;
     const freshNow = Date.now();
     setNowMs(freshNow);
 
@@ -293,7 +312,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
         setSelectedHour(null);
         setUnknownOutcome(true);
         try {
-          sessionStorage.setItem(UNKNOWN_BOOKING_KEY, '1');
+          sessionStorage.setItem(unknownBookingKey, '1');
         } catch {
           // Ignore storage quota errors
         }
@@ -306,7 +325,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
         setSelectedHour(null);
         setNotice({
           kind: 'error',
-          text: 'Hộ đã ngừng hoạt động. Bạn không thể đặt ca mới.',
+          text: equipmentErrorMessage(err, 'booking'),
         });
         return;
       }
@@ -433,7 +452,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
       ) : null}
 
       {unknownOutcome ? (
-        <div className="eqp-notice" role="alert">
+        <div ref={unknownNoticeRef} tabIndex={-1} className="eqp-notice" role="alert">
           <strong>Chưa xác định được kết quả đặt ca.</strong>
           <p>Đơn có thể đã được tạo thành công. Hãy kiểm tra đơn của hộ trước khi quyết định đặt lại.</p>
           <div className="eqp-notice-actions">
@@ -446,7 +465,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
               onClick={() => {
                 setUnknownOutcome(false);
                 try {
-                  sessionStorage.removeItem(UNKNOWN_BOOKING_KEY);
+                  sessionStorage.removeItem(unknownBookingKey);
                 } catch {
                   // Ignore storage errors
                 }
@@ -459,7 +478,7 @@ export function ResidentEquipmentPage(): React.ReactElement {
       ) : null}
 
       {notice ? (
-        <div className={`eqp-notice is-${notice.kind}`} role="alert">
+        <div ref={noticeRef} tabIndex={-1} className={`eqp-notice is-${notice.kind}`} role="alert">
           <strong>{notice.kind === 'error' ? 'Không thể thực hiện' : 'Lưu ý'}</strong>
           <p>{notice.text}</p>
           {notice.showOrdersLink ? (
