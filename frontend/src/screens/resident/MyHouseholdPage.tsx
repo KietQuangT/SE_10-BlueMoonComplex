@@ -35,6 +35,9 @@ export function MyHouseholdPage(): React.ReactElement {
       actions={
         mode === 'api' ? (
           <>
+            <Link className="btn btn-secondary" to="/resident/equipment">
+              Mượn dụng cụ
+            </Link>
             <Link className="btn btn-secondary" to="/resident/visitors">
               Khách thăm
             </Link>

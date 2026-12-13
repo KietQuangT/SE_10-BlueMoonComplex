@@ -5,6 +5,7 @@ interface PaginationBarProps {
   page: number;
   pageSize: number;
   totalItems: number;
+  pageSizeOptions?: readonly number[];
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextSize: number) => void;
 }
@@ -14,6 +15,7 @@ export function PaginationBar({
   page,
   pageSize,
   totalItems,
+  pageSizeOptions = [10, 25, 50],
   onPageChange,
   onPageSizeChange,
 }: PaginationBarProps): React.ReactElement {
@@ -37,9 +39,9 @@ export function PaginationBar({
               onPageChange(1);
             }}
           >
-            <option value={10}>10 / trang</option>
-            <option value={25}>25 / trang</option>
-            <option value={50}>50 / trang</option>
+            {pageSizeOptions.map((opt) => (
+              <option key={opt} value={opt}>{opt} / trang</option>
+            ))}
           </select>
         </label>
         <button
