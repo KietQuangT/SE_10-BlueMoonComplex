@@ -128,3 +128,39 @@ export function checkEntryForm(form: EntryForm, rules: EntryRules): Checked<Fund
     },
   };
 }
+
+/** Các tháng "YYYY-MM" từ tháng bắt đầu quỹ tới tháng của `today`, mới nhất trước. */
+export function monthsSince(startDate: string, today: string): string[] {
+  const start = startDate.slice(0, 7);
+  let [year, month] = today.slice(0, 7).split('-').map(Number);
+  const months: string[] = [];
+  for (;;) {
+    const value = `${year}-${String(month).padStart(2, '0')}`;
+    if (value < start) return months;
+    months.push(value);
+    month -= 1;
+    if (month === 0) {
+      month = 12;
+      year -= 1;
+    }
+  }
+}
+
+export type PublishTag = 'Đã ẩn' | 'Chưa công bố' | 'Đã khóa, chưa công bố';
+
+/** Tháng đã kết thúc (giờ VN) và chưa đang hiện; máy chủ vẫn là nơi quyết định. */
+export function publishCandidates(
+  startDate: string,
+  today: string,
+  publications: FundPublication[],
+): { month: string; tag: PublishTag }[] {
+  const lock = lockedThroughOf(publications);
+  return monthsSince(startDate, today)
+    .filter((month) => month < today.slice(0, 7))
+    .flatMap((month) => {
+      const known = publications.find((item) => item.month === month);
+      if (known && !known.hiddenAt) return [];
+      const tag: PublishTag = known ? 'Đã ẩn' : lock === null || month > lock ? 'Chưa công bố' : 'Đã khóa, chưa công bố';
+      return [{ month, tag }];
+    });
+}

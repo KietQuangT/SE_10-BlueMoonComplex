@@ -46,6 +46,27 @@ export interface FundPublication {
   hiddenReason: string | null;
 }
 
+/** Báo cáo tháng đã công bố: chỉ tổng thu và từng khoản chi, không có số chứng từ. */
+export interface FundReport {
+  fundId: number;
+  fundName: string;
+  month: string;
+  openingBalance: string;
+  totalIncome: string;
+  totalExpense: string;
+  closingBalance: string;
+  negative: boolean;
+  publishedAt: string;
+  expenses: { entryDate: string; category: string; description: string; amount: string }[];
+}
+
+export interface ResidentFund {
+  id: number;
+  name: string;
+  /** Các tháng đang hiện, mới nhất trước. */
+  months: string[];
+}
+
 export interface FundInput {
   name: string;
   openingBalance: string;
@@ -176,4 +197,25 @@ export function rejectFundEntry(
 
 export function cancelFundEntry(entryId: number, reason: string, actor: FundActor): Promise<FundEntry> {
   return write<FundEntry>(actor, `/api/v1/fund-entries/${entryId}/cancel`, 'POST', { reason });
+}
+
+export function publishFundMonth(fundId: number, month: string, actor: FundActor): Promise<FundReport> {
+  return write<FundReport>(actor, `/api/v1/funds/${fundId}/publications`, 'POST', { month });
+}
+
+export function hideFundMonth(
+  fundId: number,
+  month: string,
+  reason: string,
+  actor: FundActor,
+): Promise<FundPublication> {
+  return write<FundPublication>(actor, `/api/v1/funds/${fundId}/publications/${month}/hide`, 'POST', { reason });
+}
+
+export function fetchResidentFunds(): Promise<ResidentFund[]> {
+  return getAuthenticated<ResidentFund[]>('/api/v1/resident/funds');
+}
+
+export function fetchResidentFundReport(fundId: number, month: string): Promise<FundReport> {
+  return getAuthenticated<FundReport>(`/api/v1/resident/funds/${fundId}/reports/${month}`);
 }

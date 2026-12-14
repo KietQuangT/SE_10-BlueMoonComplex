@@ -462,3 +462,251 @@
 dialog .input:is([id^='entry-'], [id^='fund-']) {
   min-height: 44px;
 }
+
+/* Công bố theo tháng và báo cáo cư dân (V2-51). */
+.fund-publications {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fund-publications th,
+.fund-publications td,
+.fund-expenses th,
+.fund-expenses td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.fund-publications th,
+.fund-expenses th {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.fund-lock-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent-primary);
+}
+
+.fund-lock-compare dt {
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.fund-lock-compare dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.fund-resident {
+  max-width: 850px;
+  margin-inline: auto;
+}
+
+.fund-report-select {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.fund-report-select .select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.fund-statement {
+  padding: 24px 26px;
+}
+
+.fund-statement-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  padding-bottom: 16px;
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.fund-statement-head h2 {
+  margin: 6px 0 0;
+  font-size: 25px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.fund-statement-head small {
+  color: var(--ink-muted);
+}
+
+.fund-statement-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.fund-report-rows {
+  margin: 0;
+}
+
+.fund-report-rows > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fund-report-rows dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 650;
+}
+
+.fund-report-rows > div:last-child {
+  border-top: 2px solid var(--border-strong);
+  font-weight: 650;
+}
+
+.fund-report-rows > div:last-child dd {
+  font-size: 20px;
+}
+
+.fund-negative {
+  margin: 10px 0 0;
+  color: var(--color-danger-ink);
+}
+
+.fund-expenses-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin: 22px 0 6px;
+}
+
+.fund-expenses-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.fund-expenses-head small {
+  color: var(--ink-muted);
+}
+
+.fund-hint {
+  margin: 4px 0 0;
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.fund-publications-note {
+  margin: 0;
+  padding: 10px 14px;
+}
+
+.fund-publications .btn {
+  min-width: 44px;
+}
+
+.fund-expenses {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.fund-expenses .fund-money {
+  text-align: right;
+}
+
+.fund-expenses th:first-child,
+.fund-expenses td:first-child {
+  padding-left: 0;
+}
+
+.fund-expenses th:last-child,
+.fund-expenses td:last-child {
+  padding-right: 0;
+}
+
+@media (max-width: 680px) {
+  .fund-report-select {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .fund-statement {
+    padding: 15px 14px;
+  }
+
+  .fund-statement-head {
+    display: block;
+  }
+
+  .fund-statement-head h2 {
+    font-size: 21px;
+  }
+
+  .fund-publications thead,
+  .fund-expenses thead {
+    display: none;
+  }
+
+  .fund-publications tr {
+    display: block;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .fund-publications td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .fund-publications td::before {
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    text-align: left;
+  }
+
+  /* Ngày ở trên, nội dung bên trái, số tiền bên phải như mẫu. */
+  .fund-expenses tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .fund-expenses td {
+    padding: 0;
+    border: 0;
+  }
+
+  .fund-expenses td:first-child {
+    grid-column: 1 / -1;
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+
+  .fund-expenses td:last-child {
+    max-width: 140px;
+    overflow-wrap: anywhere;
+    font-weight: 650;
+  }
+}
+
