@@ -6,6 +6,7 @@ Ngày lập: 07/12/2026. Đối chiếu trên `main` `154799e`. Trạng thái: *
 
 1. **v2 đã mở (D30, 07/12/2026, theo Sơn).** Code task phụ thuộc v1 chờ S15 đóng. Q2-02 đến Q2-17 đã chốt (mục 6, D31–D34; [CONFIRM.md](CONFIRM.md)). SRS chưa có yêu cầu nào cho v2.
 2. **v1 chưa đóng.** S15 chưa tick. `docs/sprint-1/PLAN.md` ưu tiên v1 trước v2 khi tranh người.
+   Cập nhật 15/12/2026: Sơn chấp nhận lỗi còn lại và yêu cầu tick S15 ngày 08/12/2026 (`docs/sprint-1/TASKS.md`); câu trên là tình trạng lúc lập kế hoạch.
 3. **Phần tiền của v2 đụng thiết kế v1** ở ba chỗ (mục 3). Phải quyết trước khi code, không để worker tự chọn.
 
 ---
@@ -101,10 +102,10 @@ Migration hiện có V1–V11. v2 bắt đầu từ V12.
 
 | Việc | Hiện trạng đã kiểm | Task |
 |---|---|---|
-| S15 đóng gói | Nhánh `s15` đã merge (PR #47). VALIDATION: chưa chạy `-Pintegration`, chưa cài từ máy sạch | V2-R1 |
+| S15 đóng gói | Nhánh `s15` đã merge (PR #47). VALIDATION: chưa chạy `-Pintegration`, chưa cài từ máy sạch. Cập nhật 15/12/2026: tick 08/12 theo Sơn; khối V2-R1 cùng ngày ghi `-Pintegration` đạt trên CI `fa17d47` và, theo lời Sơn, cài từ máy sạch đạt trên máy người khác (không lưu tên, máy, SHA) | V2-R1 |
 | Đo 10.000 hồ sơ | Chưa đo, chưa EXPLAIN | V2-R2 |
 | Restore MySQL thật, timer Linux | Chưa có kết quả; S13–S14 được Sơn chấp nhận 11/11 không kèm hai bằng chứng này | V2-R3 |
-| Hồ sơ trạng thái lệch | Đã xử lý 07/12: S04 và S11-UI được tick theo xác nhận của Sơn, giới hạn ghi trong `sprint-1/TASKS.md` | V2-R4 |
+| Hồ sơ trạng thái lệch | Đã xử lý 07/12: S04 và S11-UI được tick theo xác nhận của Sơn, giới hạn ghi trong `sprint-1/TASKS.md`. Cập nhật 15/12/2026: đã rà các dòng trạng thái v1 còn lại | V2-R4 |
 | Lỗi mở, UI chưa kiểm | BUG-001 đến 003 (Minor, trên `59dfdc9`, chưa chạy lại); S06 UI, S09 UI→API, S10 UI 360px | V2-R5 |
 | Race đổi mật khẩu | Ghi ở S03 "Lỗi còn lại" | V2-R6 |
 | Diagram v1 trái code | Xem mục 5.1 | V2-R7 |
