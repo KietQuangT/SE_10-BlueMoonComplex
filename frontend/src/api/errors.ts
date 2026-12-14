@@ -93,6 +93,19 @@ const BY_CODE: Record<string, string> = {
   EQUIPMENT_BOOKING_NOT_ACTIVE: 'Đơn đã hủy hoặc đã trả. Hãy tải lại danh sách.',
   EQUIPMENT_NOT_FOUND: 'Không tìm thấy dụng cụ. Hãy tải lại danh mục.',
   EQUIPMENT_BOOKING_NOT_FOUND: 'Không tìm thấy đơn mượn hoặc bạn không có quyền xem. Hãy kiểm tra lại danh sách.',
+  FUND_NAME_EXISTS: 'Tên quỹ đã tồn tại.',
+  LATE_REASON_REQUIRED: 'Nhập lý do ghi muộn.',
+  FUND_ENTRY_BEFORE_START: 'Ngày khoản trước ngày bắt đầu quỹ.',
+  FUND_MONTH_LOCKED: 'Tháng đã khóa, không thể thực hiện thao tác này.',
+  FUND_ENTRY_CHANGED: 'Khoản đã được sửa sau khi bạn xem. Mở lại khoản, kiểm tra bản mới rồi xác nhận lại.',
+  FUND_NOT_PENDING: 'Quỹ không còn chờ duyệt.',
+  FUND_NOT_APPROVED: 'Quỹ chưa được duyệt.',
+  FUND_STOPPED: 'Quỹ đã ngừng hoạt động.',
+  FUND_NOT_STOPPED: 'Quỹ không ở trạng thái ngừng.',
+  FUND_ENTRY_NOT_PENDING: 'Khoản không còn chờ duyệt.',
+  FUND_ENTRY_NOT_APPROVED: 'Khoản không còn ở trạng thái đã duyệt.',
+  FUND_NOT_FOUND: 'Không tìm thấy quỹ.',
+  FUND_ENTRY_NOT_FOUND: 'Không tìm thấy khoản.',
 };
 
 /** One Vietnamese sentence for any failed call: what happened and what to do next. */
