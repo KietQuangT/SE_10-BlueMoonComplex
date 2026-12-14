@@ -330,6 +330,14 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Chưa kiểm: CI (skip `qa18` và các ca nâng cấp vì thiếu quyền tạo schema); đăng nhập thật bằng ACCOUNTANT/ADMIN (test dựng principal); UI (chưa có task); restore/backup (V2-R3); chưa có test: `GET /funds` với tham số lạ, id sai kiểu trên URL, hai request tạo cùng tên quỹ chạy song song (chỉ có ca tuần tự qua unique của DB); đột biến bỏ guard status ở DELETE làm `qa11` đỏ chỉ vì mẫu chờ khóa chứa chính guard, nên lớp điều kiện thứ hai của DELETE chưa được chứng minh (lớp thứ nhất là khóa dòng quỹ); `DebtReminderIT` `qa11/qa12/qa27` đỏ khi worker chạy gộp sáu lớp ở `36e3d07` (không chạy lại kiểu gộp ở SHA sau), xanh trong `qa-full.sh` và khi verifier chạy riêng ba ca trên DB `qa-db.sh`; khối V2-40 đã ghi ba ca này đỏ trên DB đó với `origin/main` nguyên bản; hai khoản trùng cùng được duyệt thì tính hai lần (chọn ở G1); D52, D53 chưa có văn bản của Quân, Tuấn, Kiệt, PO; `V23` phải kiểm lại nếu V2-R6 merge trước.
 - Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
 
+### V2-52 — giao diện sổ thu chi quỹ (frontend) — 14/12/2026
+
+- Phạm vi: `/admin/funds`, `/accountant/funds` theo `bluemoon-fund-ledger-refined.html`, chỉ frontend; không đổi API, schema, quyền. Chưa có công bố theo tháng và báo cáo cư dân (PR riêng, V2-51).
+- TREE mã `2faffbaf3735`, nền `7dc271d`: người viết chạy `npm test` 74 file, 778/778 (nền 674), `npm run build` đạt. Verifier: `qa01`–`qa30` đạt sau 2 vòng sửa, xác nhận cuối ở TREE `4821599f` (sau đó chỉ đổi một ký tự ẩn trong test thành `\u202E`); `FundIT` 22/22 và `FundPublicationIT` 20/20 trên MySQL dùng một lần (backend không đổi).
+- Lỗi đã bắt và sửa: verifier thấy 11 ca assert yếu (vòng 1) và `qa07` thiếu cắt chữ ô lý do (vòng 2); review Opus (ở TREE `7a3e368e`, không xem hai sửa sau đó): không lỗi chặn, đã sửa tên quỹ chưa lọc ký tự đảo chiều trong ô chọn và nút form bật khi chưa tải được mốc khóa.
+- E2E, giới hạn: `tests/report/v2-52-fund-ledger.md` mục 4. Chưa chạy CI, chưa deploy.
+- Người làm: Claude viết code (Sơn chốt không dùng Codex, không prepass). Người nhận: Sơn.
+
 ### V2-60 — UI phí xe/import, thông báo, phản ánh — 13/12/2026 (đã tick)
 
 - Phạm vi: chỉ `frontend/`. Lượt 1: panel import và màn đơn giá (PR #89, merge `e209046`). Lượt 2: sổ phương tiện (PR #122), thông báo, nhắc nợ và nút QR (PR #123), phản ánh kèm ảnh (PR #124), `main` `55127c3`.

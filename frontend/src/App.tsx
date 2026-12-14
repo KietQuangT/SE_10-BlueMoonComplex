@@ -36,6 +36,7 @@ import { AdminEquipmentBookings } from './screens/equipment/AdminEquipmentBookin
 import { AdminEquipmentPage } from './screens/equipment/AdminEquipmentPage';
 import { ResidentEquipmentBookings } from './screens/equipment/ResidentEquipmentBookings';
 import { ResidentEquipmentPage } from './screens/equipment/ResidentEquipmentPage';
+import { FundWorkspace } from './screens/funds/FundWorkspace';
 import { AdminVisitorsPage } from './screens/visitors/AdminVisitorsPage';
 import { ResidentVisitorsPage } from './screens/visitors/ResidentVisitorsPage';
 import { VisitorRegistrationPage } from './screens/visitors/VisitorRegistrationPage';
@@ -98,6 +99,17 @@ function EquipmentApiOnly(): React.ReactElement {
       <div className="surface-box surface-box-pad">
         <h1 className="screen-title mb-2">Mượn dụng cụ</h1>
         <p className="text-secondary">Tính năng mượn dụng cụ chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+      </div>
+    </div>
+  );
+}
+
+function FundsApiOnly(): React.ReactElement {
+  return (
+    <div className="wayfinding-page">
+      <div className="surface-box surface-box-pad">
+        <h1 className="screen-title mb-2">Sổ thu chi quỹ</h1>
+        <p className="text-secondary">Sổ quỹ chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
       </div>
     </div>
   );
@@ -188,6 +200,7 @@ export function App(): React.ReactElement {
 
           {/* ADMIN Routes */}
           <Route element={<RequireRole roles={['ADMIN']} />}>
+            <Route path="/admin/funds" element={mode === 'api' ? <FundWorkspace /> : <FundsApiOnly />} />
             <Route path="/admin/accounts" element={<AccountsPage />} />
             <Route path="/admin/accounts/new" element={<CreateAccountPage />} />
             <Route path="/admin/households/new" element={<HouseholdFormPage mode="household" />} />
@@ -285,6 +298,7 @@ export function App(): React.ReactElement {
 
           {/* ACCOUNTANT Routes */}
           <Route element={<RequireRole roles={['ACCOUNTANT']} />}>
+            <Route path="/accountant/funds" element={mode === 'api' ? <FundWorkspace /> : <FundsApiOnly />} />
             <Route
               path="/accountant/billing-periods"
               element={

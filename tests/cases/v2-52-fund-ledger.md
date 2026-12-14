@@ -64,4 +64,4 @@
 
 | Mã | Ca kiểm thử | Vai trò | Kỳ vọng |
 | --- | --- | --- | --- |
-| `FND-05.1` | Giao diện sổ thu chi quỹ cho `ACCOUNTANT` & `ADMIN` (chưa có task UI, phải escape chữ tự do có PII) | ACCOUNTANT, ADMIN | Chưa có task frontend được duyệt cho `V2-52` (chuyển sang giai đoạn UI sau khi mở scope) |
+| `FND-05.1` | Giao diện sổ thu chi quỹ cho `ACCOUNTANT` & `ADMIN` (`v2-52-fund-*.test.tsx`, E2E) | ACCOUNTANT, ADMIN | Nút theo vai và trạng thái; cư dân không vào được; chữ tự do (có thể chứa PII) hiển thị dạng chữ, lộ ký tự đảo chiều, có cảnh báo có thể công khai; tiền giữ nguyên chuỗi; số dư chưa có không hiện `0 đ`; lỗi ghi không rõ kết quả thì không tự gửi lại |
