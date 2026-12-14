@@ -105,6 +105,14 @@ const BY_CODE: Record<string, string> = {
   FUND_ENTRY_NOT_PENDING: 'Khoản không còn chờ duyệt.',
   FUND_ENTRY_NOT_APPROVED: 'Khoản không còn ở trạng thái đã duyệt.',
   FUND_NOT_FOUND: 'Không tìm thấy quỹ.',
+  FUND_MONTH_BEFORE_START: 'Tháng trước ngày bắt đầu quỹ.',
+  FUND_MONTH_NOT_ENDED: 'Tháng chưa kết thúc.',
+  FUND_MONTH_PUBLISHED: 'Tháng đã được công bố.',
+  FUND_MONTH_HIDDEN: 'Tháng đã được ẩn.',
+  FUND_HAS_PENDING_ENTRIES: 'Còn khoản chờ duyệt đến hết tháng này. Hãy xử lý các khoản chờ trước khi công bố.',
+  /** Mã phía giao diện: INVALID_FILTER khi đọc báo cáo quỹ. */
+  FUND_REPORT_MONTH_INVALID: 'Tháng báo cáo không hợp lệ. Hãy tải lại.',
+  FUND_REPORT_NOT_FOUND: 'Không tìm thấy báo cáo hoặc báo cáo đã ẩn.',
   FUND_ENTRY_NOT_FOUND: 'Không tìm thấy khoản.',
 };
 

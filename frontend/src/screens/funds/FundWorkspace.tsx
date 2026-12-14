@@ -20,68 +20,20 @@ import { vnTodayDateString } from '../equipment/equipmentTime';
 import { sanitizeDisplayText } from '../equipment/safeText';
 import { useEquipmentCallFailure } from '../equipment/useEquipmentCallFailure';
 import { FundDialog, type FundDialogState, type Send } from './FundDialogs';
-import { balanceText, Free, Grouped, Status, STATUS_LABELS } from './fundShared';
-import { isLocked, lockedThroughOf } from './fundValidation';
+import { FundPublications } from './FundPublications';
+import { balanceText, Free, Grouped, Status, STATUS_LABELS, useLoad } from './fundShared';
+import { isLocked, lockedThroughOf, monthsSince } from './fundValidation';
 import './funds.css';
 
 const UNKNOWN_MESSAGE =
   'Chưa xác định được kết quả. Khoản có thể đã được lưu. Hãy kiểm tra sổ quỹ trước khi thực hiện lại.';
+/** Công bố và ẩn không phải "khoản", nên dùng câu chung. */
+const UNKNOWN_PUBLICATION_MESSAGE =
+  'Chưa xác định được kết quả thao tác. Yêu cầu có thể đã được lưu. Kiểm tra dữ liệu trước khi quyết định thực hiện lại; không gửi tự động.';
 const ACTOR_CHANGED_MESSAGE =
   'Tài khoản đang đăng nhập đã thay đổi nên chưa gửi gì. Hãy tải lại trang rồi thử lại.';
 const PAGE_SIZES = [10, 20, 50, 100] as const;
 const ENTRY_STATUSES: FundEntryStatus[] = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'];
-
-/** Tải theo `key`; phản hồi của key hoặc lần gọi cũ bị bỏ. `reload` trả true khi tải thành công. */
-function useLoad<T>(key: string | null, load: () => Promise<T>) {
-  const onFailure = useEquipmentCallFailure();
-  const [state, setState] = useState<{ key: string | null; data?: T; error?: string }>({ key: null });
-  const sequence = useRef(0);
-  const latest = useRef({ key, load });
-  latest.current = { key, load };
-
-  async function reload(): Promise<boolean> {
-    const current = ++sequence.current;
-    const { key: requested, load: run } = latest.current;
-    if (requested === null) return true;
-    try {
-      const data = await run();
-      if (current !== sequence.current) return false;
-      setState({ key: requested, data });
-      return true;
-    } catch (err) {
-      if (current !== sequence.current) return false;
-      onFailure(err);
-      setState({ key: requested, error: messageForError(err) });
-      return false;
-    }
-  }
-
-  useEffect(() => {
-    void reload();
-    return () => {
-      sequence.current += 1;
-    };
-  }, [key]);
-
-  const fresh = state.key === key;
-  return { data: fresh ? state.data : undefined, error: fresh ? state.error : undefined, reload };
-}
-
-function monthsSince(startDate: string): string[] {
-  const start = startDate.slice(0, 7);
-  let [year, month] = vnTodayDateString().slice(0, 7).split('-').map(Number);
-  const months: string[] = [];
-  for (;;) {
-    const value = `${year}-${String(month).padStart(2, '0')}`;
-    if (value < start) return months;
-    months.push(value);
-    month -= 1;
-    if (month === 0) {
-      month = 12;
-      year -= 1;
-    }
-  }
-}
 
 export function FundWorkspace(): React.ReactElement | null {
   const { user } = useAppState();
@@ -100,8 +52,10 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
   const [dialog, setDialog] = useState<FundDialogState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ message: string; code?: string } | null>(null);
-  const [banner, setBanner] = useState<{ danger: boolean; text: string } | null>(null);
-  const [unknown, setUnknown] = useState(false);
+  const [banner, setBanner] = useState<{ danger: boolean; text: string; pending?: boolean } | null>(null);
+  /** Thao tác nào chưa rõ kết quả; khác null thì khóa mọi nút ghi. */
+  const [unknown, setUnknown] = useState<'entry' | 'publication' | null>(null);
+  const [tab, setTab] = useState<'ledger' | 'publications'>('ledger');
   const inFlight = useRef(false);
 
   const funds = useLoad('funds', fetchFunds);
@@ -135,6 +89,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
   const send: Send = async (run, success, done) => {
     // Chặn bấm đúp: ref đặt đồng bộ trước mọi await.
     if (inFlight.current || unknown) return;
+    const publishing = dialog?.kind === 'publish' || dialog?.kind === 'hide';
     inFlight.current = true;
     setBusy(true);
     setFailure(null);
@@ -148,24 +103,27 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
     } catch (err) {
       if (err instanceof FundUnknownOutcomeError) {
         openDialog(null);
-        setUnknown(true);
+        setUnknown(publishing ? 'publication' : 'entry');
       } else if (err instanceof FundActorChangedError) {
         setFailure({ message: ACTOR_CHANGED_MESSAGE });
       } else {
         onFailure(err);
-        const message = messageForError(err);
         const problem = err instanceof ApiHttpError ? err.problem : undefined;
+        const message =
+          publishing && problem?.code === 'INVALID_FILTER'
+            ? 'Tháng báo cáo không hợp lệ. Hãy tải lại.'
+            : messageForError(err);
         const inForm = dialog?.kind === 'entryForm' || dialog?.kind === 'newFund';
         const stale =
           problem !== undefined &&
-          (problem.status === 404 || problem.status === 409) &&
+          (problem.status === 404 || problem.status === 409 || (publishing && problem.code === 'INVALID_FILTER')) &&
           problem.code !== 'FUND_NAME_EXISTS' &&
           problem.code !== 'FUND_ENTRY_BEFORE_START' &&
           !(inForm && problem.code === 'FUND_MONTH_LOCKED');
         if (stale) {
           // Trạng thái đã đổi: bỏ bản chụp cũ, không tự gửi lại.
           openDialog(null);
-          setBanner({ danger: true, text: message });
+          setBanner({ danger: true, text: message, pending: problem.code === 'FUND_HAS_PENDING_ENTRIES' });
           await refresh();
         } else {
           setFailure({ message, code: problem?.code });
@@ -186,8 +144,16 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
     setBanner(null);
   }
 
+  function showPendingEntries() {
+    setTab('ledger');
+    setStatus('PENDING');
+    setMonth('');
+    setPage(1);
+    setBanner(null);
+  }
+
   const createButton = accountant ? (
-    <button type="button" className="btn btn-primary" disabled={unknown} onClick={() => openDialog({ kind: 'newFund' })}>
+    <button type="button" className="btn btn-primary" disabled={unknown !== null} onClick={() => openDialog({ kind: 'newFund' })}>
       Tạo quỹ
     </button>
   ) : null;
@@ -195,7 +161,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
   return (
     <div className="wayfinding-page fund-page">
       <ScreenHeader
-        screenCode="V2-52"
+        screenCode={tab === 'ledger' ? 'V2-52' : 'V2-51'}
         contract="api-live"
         title="Sổ thu chi quỹ"
         description={accountant ? 'Ghi nhận các khoản thu, chi và theo dõi duyệt.' : 'Duyệt quỹ và các khoản thu chi.'}
@@ -211,19 +177,24 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
 
       {unknown ? (
         <div className="fund-notice is-danger" role="alert">
-          <p>{UNKNOWN_MESSAGE}</p>
+          <p>{unknown === 'publication' ? UNKNOWN_PUBLICATION_MESSAGE : UNKNOWN_MESSAGE}</p>
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => void refresh().then((ok) => ok && setUnknown(false))}
+            onClick={() => void refresh().then((ok) => ok && setUnknown(null))}
           >
-            Kiểm tra sổ quỹ
+            {unknown === 'publication' ? 'Kiểm tra dữ liệu' : 'Kiểm tra sổ quỹ'}
           </button>
         </div>
       ) : null}
       {banner ? (
         <div className={`fund-notice${banner.danger ? ' is-danger' : ' is-success'}`} role={banner.danger ? 'alert' : 'status'}>
           <p>{banner.text}</p>
+          {banner.pending ? (
+            <button type="button" className="btn btn-secondary" onClick={showPendingEntries}>
+              Xem khoản chờ
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -269,7 +240,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
           </aside>
 
           <section className="fund-detail">
-            <FundOverview fund={fund} role={actor.role} disabled={unknown} onOpen={openDialog} />
+            <FundOverview fund={fund} role={actor.role} disabled={unknown !== null} onOpen={openDialog} />
             <div className="surface-box fund-lock">
               {publications.error ? (
                 <div className="fund-lock-error" role="alert">
@@ -287,6 +258,32 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
               )}
             </div>
 
+            <div className="tab-strip page-tabs" role="group" aria-label="Phần của sổ quỹ">
+              {([['ledger', 'Sổ khoản'], ['publications', 'Công bố theo tháng']] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`tab-btn${tab === value ? ' active' : ''}`}
+                  aria-pressed={tab === value}
+                  onClick={() => setTab(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {tab === 'publications' ? (
+              <FundPublications
+                fund={fund}
+                role={actor.role}
+                publications={publications.data}
+                error={publications.error}
+                disabled={unknown !== null}
+                onRetry={() => void publications.reload()}
+                onOpen={openDialog}
+              />
+            ) : (
+              <>
             <div className="surface-box">
               <div className="box-toolbar">
                 <h2 className="box-title">Sổ giao dịch</h2>
@@ -320,7 +317,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
                     }}
                   >
                     <option value="">Tất cả tháng</option>
-                    {monthsSince(fund.startDate).map((value) => (
+                    {monthsSince(fund.startDate, vnTodayDateString()).map((value) => (
                       <option key={value} value={value}>{formatPeriod(value)}</option>
                     ))}
                   </select>
@@ -341,7 +338,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
                   <button
                     type="button"
                     className="btn btn-primary fund-create-entry"
-                    disabled={fund.status !== 'APPROVED' || lockedThrough === undefined || unknown}
+                    disabled={fund.status !== 'APPROVED' || lockedThrough === undefined || unknown !== null}
                     onClick={() => openDialog({ kind: 'entryForm', fund })}
                   >
                     Ghi khoản
@@ -425,6 +422,8 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
             <p className="fund-footnote">
               Chỉ khoản đã duyệt tính vào số dư. Số chứng từ có thể trùng; kiểm tra trước khi ghi để tránh tính hai lần.
             </p>
+              </>
+            )}
           </section>
         </div>
       )}
@@ -436,7 +435,7 @@ function Ledger({ actor }: { actor: FundActor }): React.ReactElement {
         error={failure?.message ?? ''}
         errorCode={failure?.code}
         lockedThrough={lockedThrough}
-        writesBlocked={unknown}
+        writesBlocked={unknown !== null}
         onOpen={openDialog}
         onClose={() => openDialog(null)}
         onCreatedFund={(created: Fund) => selectFund(created.id)}

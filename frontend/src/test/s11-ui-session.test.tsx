@@ -97,8 +97,11 @@ describe('S11-UI Session Resilience and Navigation UX', () => {
       </MemoryRouter>,
     );
 
+    // Cư dân không thấy báo cáo của nhân viên; link "Báo cáo" duy nhất là báo cáo quỹ đã công bố (V2-51).
     const residentLinks = screen.queryAllByRole('link', { name: /Báo cáo/ });
-    expect(residentLinks.length).toBe(0);
+    expect(residentLinks.map((link) => link.getAttribute('href'))).toEqual(['/resident/funds']);
+    const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(hrefs.filter((href) => href.startsWith('/reports') || href.startsWith('/admin/reports'))).toEqual([]);
   });
 
   it('discards deferred download response if user switches account while waiting', async () => {

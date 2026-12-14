@@ -144,6 +144,7 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           items: [
             { to: '/resident/notifications', label: 'Thông báo', icon: 'bell' },
             { to: '/resident/feedback', label: 'Phản ánh', icon: 'message' },
+            { to: '/resident/funds', label: 'Báo cáo quỹ', icon: 'wallet' },
           ],
         },
       ];
@@ -447,7 +448,9 @@ export function AppShell(): React.ReactElement {
               className={({ isActive }) => {
                 // Tab "Hộ của tôi" sáng ở màn khách thăm và mượn dụng cụ, vẫn dẫn về trang hộ.
                 const underHousehold = tab.to === '/resident/household' &&
-                  (pathname.startsWith('/resident/visitors') || pathname.startsWith('/resident/equipment'));
+                  (pathname.startsWith('/resident/visitors') ||
+                    pathname.startsWith('/resident/equipment') ||
+                    pathname.startsWith('/resident/funds'));
                 return `mobile-nav-item${isActive || underHousehold ? ' active' : ''}`;
               }}
             >
