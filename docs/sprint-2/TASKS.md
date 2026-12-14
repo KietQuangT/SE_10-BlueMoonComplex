@@ -338,6 +338,15 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - E2E, giới hạn: `tests/report/v2-52-fund-ledger.md` mục 4. Chưa chạy CI, chưa deploy.
 - Người làm: Claude viết code (Sơn chốt không dùng Codex, không prepass). Người nhận: Sơn.
 
+### V2-51 — giao diện công bố theo tháng và báo cáo cư dân (frontend) — 15/12/2026
+
+- Phạm vi: tab "Công bố theo tháng" ở `/admin/funds`, `/accountant/funds` (kế toán chỉ đọc) và `/resident/funds`, theo `bluemoon-fund-ledger-refined.html`; chỉ frontend, không đổi API, schema, quyền.
+- TREE mã `243862c4671b`, nền `6e048c4`: `npm test` 75 file, 820/820 (nền 778), `npm run build` đạt. Coverage (v8 3.2.7, cài `--no-save`) trên `screens/funds` và `api/funds.ts`: dòng 98,56%, nhánh 96,49%, hàm 92,59%. Lượt coverage đầu có ca `equipment-qa-routes` UIQ-02 đỏ, chưa rõ nguyên nhân (diff không đụng phần mượn dụng cụ; chạy riêng 16/16, lượt coverage sau 820/820).
+- Verifier: `qa01`–`qa22` đạt sau 1 vòng sửa (vòng 1: `qa21` thiếu assert nút cấp quỹ); `FundIT` 22/22, `FundPublicationIT` 20/20, unit 534/534 (backend không đổi). Review Opus: không lỗi chặn; đã sửa 3 lưu ý (404 cũ dựng lại thông báo, câu lỗi tháng của báo cáo, tiêu đề chế độ demo).
+- Đổi một assert cũ: `s11-ui-session` từng cấm cư dân có link tên "Báo cáo"; nay chỉ cho đúng `/resident/funds`, không link nào tới `/reports` hay `/admin/reports`.
+- E2E và giới hạn: `tests/report/v2-51-fund-publications.md` mục 5. Chưa chạy CI, chưa deploy.
+- Người làm: Claude viết code (không Codex, không prepass). Người nhận: Sơn; V2-51 đồng phụ trách với Quân.
+
 ### V2-60 — UI phí xe/import, thông báo, phản ánh — 13/12/2026 (đã tick)
 
 - Phạm vi: chỉ `frontend/`. Lượt 1: panel import và màn đơn giá (PR #89, merge `e209046`). Lượt 2: sổ phương tiện (PR #122), thông báo, nhắc nợ và nút QR (PR #123), phản ánh kèm ảnh (PR #124), `main` `55127c3`.
