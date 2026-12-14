@@ -86,14 +86,17 @@ export function ConfirmDialog({
             <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
               {cancelLabel}
             </button>
-            <button
-              type="button"
-              className={`btn ${confirmTone === 'danger' ? 'btn-danger' : 'btn-primary'}`}
-              onClick={onConfirm}
-              disabled={busy || confirmDisabled}
-            >
-              {busy ? 'Đang xử lý...' : confirmLabel}
-            </button>
+            {/* Nhãn rỗng: hộp chỉ đọc, không có hành động chính. */}
+            {confirmLabel ? (
+              <button
+                type="button"
+                className={`btn ${confirmTone === 'danger' ? 'btn-danger' : 'btn-primary'}`}
+                onClick={onConfirm}
+                disabled={busy || confirmDisabled}
+              >
+                {busy ? 'Đang xử lý...' : confirmLabel}
+              </button>
+            ) : null}
           </div>
         </>
       ) : null}

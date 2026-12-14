@@ -70,6 +70,10 @@ function useNavGroups(role: RoleCode): NavGroup[] {
           ],
         },
         {
+          heading: 'Quỹ',
+          items: [{ to: '/admin/funds', label: 'Sổ thu chi quỹ', icon: 'list' }],
+        },
+        {
           heading: 'Cộng đồng',
           items: [
             { to: '/admin/notifications', label: 'Thông báo', icon: 'bell' },
@@ -96,6 +100,10 @@ function useNavGroups(role: RoleCode): NavGroup[] {
             { to: '/accountant/billing-periods', label: 'Kỳ thu bắt buộc', icon: 'receipt' },
             { to: '/accountant/voluntary', label: 'Đóng góp tự nguyện', icon: 'heart' },
           ],
+        },
+        {
+          heading: 'Quỹ',
+          items: [{ to: '/accountant/funds', label: 'Sổ thu chi quỹ', icon: 'list' }],
         },
         {
           heading: 'Báo cáo',
