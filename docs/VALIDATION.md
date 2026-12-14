@@ -547,3 +547,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 
 - TREE mã `243862c4671b`, nền `6e048c4`: `npm test` 820/820 và `npm run build` đạt; verifier chạy lại cùng TREE; `FundIT,FundPublicationIT` 42/42 trên MySQL dùng một lần.
 - E2E trên backend thật 9 bước đạt; chi tiết và giới hạn: `tests/report/v2-51-fund-publications.md`.
+
+### V2-R4 — tick, 15/12/2026
+
+- Chỉ đổi tài liệu và một dòng trong `tests/report/`; không chạy lại mã hay test nào của v1.
+- Thêm dòng "Cập nhật 15/12/2026" ở các câu trạng thái đã cũ, giữ câu cũ làm lịch sử. Không đổi ô tick nào của v1.
+- QA `bluemoon-verifier`: qa01–qa05 PASS. Chi tiết và giới hạn: khối V2-R4 trong `sprint-2/TASKS.md`.
+- Vẫn chưa có: restore MySQL thật và timer Linux (V2-R3), đo 10.000 hồ sơ (V2-R2), UI S06/S09/S10 và BUG-001 đến 003 (V2-R5).

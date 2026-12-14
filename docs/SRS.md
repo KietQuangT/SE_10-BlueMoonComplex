@@ -209,6 +209,8 @@ Một yêu cầu chỉ được nghiệm thu khi có bằng chứng phù hợp: 
 
 Tại thời điểm đối chiếu, checklist ghi S04, S15 và S11-UI chưa hoàn thành (bảng tổng quan đánh dấu S04 khác checklist; cần đối chiếu bằng chứng UI); các task khác được đánh dấu theo bằng chứng và quyết định ghi trong TASKS. S13–S14 đã được Sơn chấp nhận ngày 11/11/2026, nhưng việc chấp nhận không xác nhận các bằng chứng còn thiếu: restore MySQL thật, scheduler Linux, E2E toàn luồng và đo 10.000 hồ sơ. Các caveat UI khác xem VALIDATION. Tình trạng tick không thay cho kết quả kiểm thử cụ thể và có thể thay đổi sau ngày tài liệu này.
 
+Cập nhật 15/12/2026: cả 19 dòng checklist Sprint 1 đã tick (S15 theo Sơn chấp nhận ngày 08/12/2026), nên câu "chưa hoàn thành" ở trên là ghi nhận cũ. Các bằng chứng còn thiếu nêu ở trên không vì vậy mà có; lỗi và điểm chưa kiểm còn lại ghi ở khối S15 trong `docs/sprint-1/TASKS.md`.
+
 ## 7. Vấn đề còn mở
 
 | Mã | Vấn đề / cách xử lý |

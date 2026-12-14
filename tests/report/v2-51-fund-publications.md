@@ -76,4 +76,5 @@
 - Hộp công bố, hộp ẩn và tab của kế toán so ở 360px và 1440px (xem 360px hai hộp, 1440px hộp công bố và tab kế toán). Khác: hộp dùng khung xác nhận chung của app (không có nút ×, câu hệ quả nằm đầu hộp, không có hộp nhắc màu hổ phách, nhãn không có dấu *); tab kế toán không có cột "Thao tác", ghi "Chỉ đọc". Hộp kết quả, trạng thái rỗng và lỗi chưa so với mẫu.
 - Script E2E chỉ chạy được trong tháng 12/2026 (dữ liệu giả định 11/2026 là tháng kết thúc mới nhất).
 - Chưa kiểm: điện thoại thật, Vercel/Funnel, trình đọc màn hình, CI. E2E và so ảnh do người viết code chạy. Trạng thái "chưa xác định kết quả" mất khi rời trang hoặc tải lại.
+- Cập nhật 15/12/2026: CI đã chạy, merge qua PR #137 (`599dfcf`), `Backend`, `Frontend` và `deploy` đạt. Các mục chưa kiểm còn lại giữ nguyên.
 
