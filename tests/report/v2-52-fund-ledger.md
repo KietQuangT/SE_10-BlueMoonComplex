@@ -3,7 +3,7 @@
 - **Tệp đặc tả nguồn:** [`tests/cases/v2-52-fund-ledger.md`](../cases/v2-52-fund-ledger.md)
 - **Báo cáo tổng hợp:** [`tests/report/README.md`](README.md)
 - **Danh mục lỗi liên quan:** [`tests/report/01-bao-cao-loi.md`](01-bao-cao-loi.md)
-- **Phạm vi kiểm thử:** 18 ca từ `FND-01.1` đến `FND-05.1` của phân hệ sổ thu chi quỹ (Task `V2-52`, ngoài WBS, quyết định **D52** & **D53**, `FR-FND-001`–`FR-FND-005`, `V23__fund_ledger.sql`). Toàn bộ 17 ca backend (`FND-01.1` – `FND-04.5`) Đạt qua `FundIT` (**22/22**); ca giao diện `FND-05.1` **Bị chặn** vì chưa có task frontend được duyệt cho sổ quỹ.
+- **Phạm vi kiểm thử:** 18 ca từ `FND-01.1` đến `FND-05.1` của phân hệ sổ thu chi quỹ (Task `V2-52`, ngoài WBS, quyết định **D52** & **D53**, `FR-FND-001`–`FR-FND-005`, `V23__fund_ledger.sql`). 17 ca backend (`FND-01.1` – `FND-04.5`) Đạt qua `FundIT` (**22/22**); ca giao diện `FND-05.1` Đạt ngày 14/12/2026 (xem mục 4, điểm 3).
 
 ---
 
@@ -12,11 +12,11 @@
 | Chỉ tiêu | Giá trị |
 | --- | --- |
 | Tổng số ca kiểm thử | **18** |
-| Số ca Đạt (Pass) | **17** |
+| Số ca Đạt (Pass) | **18** |
 | Số ca Không đạt (Fail) | **0** |
-| Số ca Bị chặn (Blocked) | **1** |
+| Số ca Bị chặn (Blocked) | **0** |
 | Số ca Chưa thực thi (Not run) | **0** |
-| **Tỷ lệ Đạt** | **94.44%** |
+| **Tỷ lệ Đạt** | **100%** |
 
 ---
 
@@ -56,7 +56,7 @@
 | `FND-04.3` | Đọc danh sách quỹ/khoản (`no-store`, lọc `month`/`status`, phân trang) & mốc ngày VN `UTC+7` (`qa14`, `qa21`) | ✅ Đạt | `FundIT#qa14_reads`, `FundIT#qa21_vietnamDay` |
 | `FND-04.4` | Lỗi ghi `AuditService` rollback 100% ở cả 11 thao tác ghi quỹ và khoản (`qa16`) | ✅ Đạt | `FundIT#qa16_auditRollback` |
 | `FND-04.5` | Kiểm tra đầy đủ 14 dòng `audit_log` và không rò rỉ bất kỳ chữ tự do nào (`qa22`) | ✅ Đạt | `FundIT#qa22_allAuditFields` |
-| `FND-05.1` | Giao diện sổ thu chi quỹ cho `ACCOUNTANT` & `ADMIN` | ⛔ Bị chặn | Chưa có task UI được duyệt cho `V2-52` ([`docs/sprint-2/TASKS.md`](../../docs/sprint-2/TASKS.md)) |
+| `FND-05.1` | Giao diện sổ thu chi quỹ cho `ACCOUNTANT` & `ADMIN` | ✅ Đạt | `qa09`, `qa10`, `qa15`, `qa16`, `qa18`, `qa19`, `qa26`, `qa27`, `qa30`, `review N1` trong `v2-52-fund-*.test.tsx`; E2E (mục 4, điểm 3). Verifier phán Đạt; lý do quyết định quỹ/khoản chỉ xác minh bằng đọc mã (đều qua `Free`), "không log chữ tự do" kiểm tĩnh |
 
 ---
 
@@ -64,4 +64,7 @@
 
 1. **Kiểm tra không rò rỉ PII ra log & các biên chưa có test riêng:** Phân hệ `fund` không ghi log nên tiêu chí "không PII trong log" mới kiểm chứng tĩnh; chưa có test riêng cho `GET /funds` kèm tham số lạ, `{id}` không phải số trên URL hoặc 2 request tạo quỹ trùng tên chạy song song (mới kiểm tuần tự qua ràng buộc unique `uq_fund_active_name`).
 2. **Đột biến lớp bảo vệ `DELETE` & trùng khoản được duyệt:** Trong `qa11_conditionalUpdates`, lớp điều kiện trạng thái thứ hai của `DELETE` nằm cùng mẫu truy vấn chờ khóa nên chưa được chứng minh độc lập với lớp khóa dòng quỹ; theo quyết định **G1**, hai khoản trùng nội dung nếu cùng được duyệt sẽ được tính cả hai lần vào số dư.
-3. **Phạm vi mở (`FND-05.1`):** Chưa có task giao diện cho `V2-52`, chưa kiểm thử đăng nhập thật (dựng principal trong test) và chưa kiểm restore/backup (`V2-R3`).
+3. **Giao diện (`FND-05.1`, 14/12/2026):** `npm test` 778/778, `npm run build` đạt; Vitest coverage (v8 3.2.7, cài `--no-save`) trên `screens/funds` và `api/funds.ts`: dòng 97,92%, nhánh 94,8%, hàm 91,25% (hàm ở `FundWorkspace.tsx` 77,77%; số tham khảo, không đo độ chặt của assert). E2E Chromium headless, backend `7dc271d`, MySQL 8.4 dùng một lần, 11 bước đạt: tạo/duyệt quỹ, ghi/sửa/duyệt/hủy/từ chối khoản, xung đột phiên bản, số 18 chữ số và số dư âm, quỹ ngừng, tháng khóa (công bố qua API); không tràn ngang ở 320–1440px hai giao diện. Bàn phím và focus đạt ở 3 hộp; script không thấy chữ dưới ngưỡng tương phản ở sổ, form ghi khoản, một hộp xem khoản (chỉ vai kế toán).
+So ảnh với `bluemoon-fund-ledger-refined.html` ở 360, 768, 1024, 1440px hai giao diện, do người viết code xem, **chỉ màn sổ của ADMIN với khoản đã duyệt** (chưa so hộp thoại, vai kế toán, trạng thái rỗng/lỗi). Khung và thứ tự khối giống mẫu. Khác: chưa có tab "Công bố theo tháng" (V2-51); mốc khóa nằm ngoài thẻ quỹ; từ 1050px trở xuống ô chọn ghi "Chọn quỹ", không có tiêu đề "Danh sách quỹ · N quỹ"; thẻ 360px không canh phải trạng thái; nút "Xem" có viền thay vì chữ liên kết; câu phụ đề khác; "Tải lại"/"Xóa lọc" không biểu tượng hoặc khác kiểu; phân trang dùng `PaginationBar` chung; thêm hộp cảnh báo số dư âm.
+4. **Giới hạn giao diện:** E2E và kiểm tay do người viết code chạy; chưa kiểm trên điện thoại thật, Vercel/Funnel, trình đọc màn hình; chưa kiểm bàn phím ở hộp của ADMIN và hộp tạo quỹ. Ô chọn số dòng (`PaginationBar` dùng chung) cao 36px. Trạng thái "chưa xác định kết quả" mất khi rời trang hoặc tải lại; tạo khoản không có khóa idempotency nên phải kiểm sổ trước khi ghi lại. `formatVnd` chỉ đúng khi số tiền không có phần thập phân (`DECIMAL(18,0)`); đổi scale phải sửa hàm này.
+5. **Chưa kiểm ở mức phân hệ:** đăng nhập thật trong `FundIT` (test dựng principal; E2E giao diện đã đăng nhập thật) và restore/backup (`V2-R3`).
