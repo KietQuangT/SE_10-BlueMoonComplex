@@ -63,4 +63,4 @@
 | Mã | Ca kiểm thử | Vai trò | Kỳ vọng |
 | --- | --- | --- | --- |
 | `FNP-05.1` | Xác nhận số liệu công khai quỹ không suy từ tiền thu phí hóa đơn (chỉ lấy từ `funds`, `fund_entries`, `fund_publications`) | Kiểm tĩnh / Kỹ thuật | Truy vấn SQL của phân hệ công khai quỹ chỉ đọc 3 bảng sổ quỹ, hoàn toàn độc lập với `invoices`/`payments` |
-| `FNP-05.2` | Giao diện `ADMIN` chọn quỹ/tháng công bố/ẩn & giao diện `RESIDENT` xem báo cáo công khai hàng tháng | ADMIN, RESIDENT | Chưa có task frontend được duyệt cho `V2-51` (chuyển sang giai đoạn UI sau khi mở scope) |
+| `FNP-05.2` | Giao diện `ADMIN` chọn quỹ/tháng công bố/ẩn & giao diện `RESIDENT` xem báo cáo công khai hàng tháng | ADMIN, RESIDENT | ADMIN công bố, ẩn, công bố lại; kế toán chỉ đọc; cư dân chỉ thấy tháng đang công bố, chỉ tổng thu và khoản chi |

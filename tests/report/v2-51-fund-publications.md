@@ -3,7 +3,7 @@
 - **Tệp đặc tả nguồn:** [`tests/cases/v2-51-fund-publications.md`](../cases/v2-51-fund-publications.md)
 - **Báo cáo tổng hợp:** [`tests/report/README.md`](README.md)
 - **Danh mục lỗi liên quan:** [`tests/report/01-bao-cao-loi.md`](01-bao-cao-loi.md)
-- **Phạm vi kiểm thử:** 17 ca từ `FNP-01.1` đến `FNP-05.2` của phân hệ công khai, ẩn và tra cứu báo cáo quỹ hàng tháng cho cư dân (Task `V2-51`, WBS `3.3.1.1`, quyết định **D52** & **D54**, `FR-FND-006`–`FR-FND-009`, `V24__fund_publications.sql`). Toàn bộ 15 ca kiểm thử tự động backend (`FNP-01.1` – `FNP-04.3`) Đạt qua `FundPublicationIT` (**20/20**); `FNP-05.1` mới chỉ có kiểm tĩnh SQL (**Chưa thực thi** ca tự động); `FNP-05.2` **Bị chặn** vì chưa có task giao diện được duyệt cho `V2-51`.
+- **Phạm vi kiểm thử:** 17 ca từ `FNP-01.1` đến `FNP-05.2` của phân hệ công khai, ẩn và tra cứu báo cáo quỹ hàng tháng cho cư dân (Task `V2-51`, WBS `3.3.1.1`, quyết định **D52** & **D54**, `FR-FND-006`–`FR-FND-009`, `V24__fund_publications.sql`). Toàn bộ 15 ca kiểm thử tự động backend (`FNP-01.1` – `FNP-04.3`) Đạt qua `FundPublicationIT` (**20/20**); `FNP-05.1` mới chỉ có kiểm tĩnh SQL (**Chưa thực thi** ca tự động); `FNP-05.2` **Đạt** ngày 15/12/2026 qua giao diện trên backend thật (mục 5, một nguồn).
 
 ---
 
@@ -12,11 +12,11 @@
 | Chỉ tiêu | Giá trị |
 | --- | --- |
 | Tổng số ca kiểm thử | **17** |
-| Số ca Đạt (Pass) | **15** |
+| Số ca Đạt (Pass) | **16** |
 | Số ca Không đạt (Fail) | **0** |
-| Số ca Bị chặn (Blocked) | **1** |
+| Số ca Bị chặn (Blocked) | **0** |
 | Số ca Chưa thực thi (Not run) | **1** |
-| **Tỷ lệ Đạt** | **88.24%** |
+| **Tỷ lệ Đạt** | **94.12%** |
 
 ---
 
@@ -55,7 +55,7 @@
 | `FNP-04.2` | Công bố chờ khóa `STOP` quỹ & đua song song công bố/duyệt/tạo khoản/cùng kỳ/khác kỳ/ẩn (5 vòng) (`qa16`, `qa17`) | ✅ Đạt | `FundPublicationIT#qa16_publishWaitsForStop`, `FundPublicationIT#qa17_races` |
 | `FNP-04.3` | Lỗi ghi `AuditService` khi công bố hoặc ẩn rollback toàn bộ giao dịch & không rò rỉ `hiddenReason` (`qa14`, `qa19`) | ✅ Đạt | `FundPublicationIT#qa14_auditRollback`, `FundPublicationIT#qa19_hideAndRepublish` |
 | `FNP-05.1` | Xác nhận số liệu công khai quỹ không suy từ tiền thu phí hóa đơn (chỉ đọc `funds`, `fund_entries`, `fund_publications`) | ⬜ Chưa thực thi | Không có bài test tự động tách riêng trong `FundPublicationIT`; mới chỉ kiểm tĩnh SQL theo ghi nhận tại [`docs/sprint-2/TASKS.md`](../../docs/sprint-2/TASKS.md) |
-| `FNP-05.2` | Giao diện `ADMIN` công bố/ẩn & giao diện `RESIDENT` xem báo cáo công khai quỹ | ⛔ Bị chặn | Chưa có task UI được duyệt cho `V2-51` ([`docs/sprint-2/TASKS.md`](../../docs/sprint-2/TASKS.md)) |
+| `FNP-05.2` | Giao diện `ADMIN` công bố/ẩn & giao diện `RESIDENT` xem báo cáo công khai quỹ | ✅ Đạt | E2E Chromium trên backend thật (mục 5), một nguồn: người viết code chạy, verifier chỉ đọc log; Vitest `v2-51-funds-ui.test.tsx` |
 
 ---
 
@@ -64,3 +64,16 @@
 1. **Các tiêu chí mới chỉ kiểm tĩnh (`FNP-05.1` & PII log):** Tiêu chí "không suy từ tiền thu phí" (chỉ đọc 3 bảng `funds`, `fund_entries`, `fund_publications`) và "log không chứa PII" chưa có bài test tự động, mới được xác nhận bằng kiểm tĩnh mã nguồn (Sơn chấp nhận ngày 13/12/2026).
 2. **Lưu ý vận hành mô tả khoản chi:** Mô tả khoản chi là chữ tự do và mọi cư dân đều có thể đọc khi tháng đã được công bố; `ADMIN` cần rà soát kỹ danh sách khoản trước khi bấm công bố vì thao tác `hide` về sau không thu hồi được nội dung cư dân đã đọc.
 3. **Điều kiện chạy `qa09` & phạm vi còn mở (`FNP-05.2`):** Ca `qa09_residentSeesOnlyPublished` yêu cầu DB test không còn dữ liệu quỹ công bố từ nguồn khác; chưa có task giao diện cho `V2-51`, chưa kiểm đăng nhập phiên thật (dựng principal trong test) và chưa kiểm restore/backup (`V2-R3`).
+
+---
+
+## 5. Kiểm giao diện (`FNP-05.2`, 15/12/2026)
+
+- TREE `243862c4671b`, nền `6e048c4`, backend dựng từ `6e048c4`, MySQL 8.4 dùng một lần, Chromium headless.
+- 9 bước đạt: dựng hộ, kế toán, cư dân, hai quỹ; công bố bị chặn vì còn khoản chờ rồi "Xem khoản chờ" và duyệt; công bố 11/2026 rồi 10/2026 đã khóa; cư dân xem đúng số, không thấy chứng từ hay nội dung khoản thu, số 18 chữ số và tên dài không tràn; API cư dân 403 ở sổ của ban quản lý, kế toán 403 khi công bố; ADMIN ẩn, cư dân chọn tháng vừa ẩn được báo và danh sách tải lại; công bố lại; quỹ ngừng chỉ còn ẩn.
+- 70 ảnh ở 320, 360, 768, 1024, 1440px hai giao diện: không tràn ngang. Script không thấy chữ dưới ngưỡng tương phản ở hộp công bố, ẩn, kết quả, màn cư dân và tab công bố của ADMIN; không thấy nút dưới 44px ở 360px tại hộp công bố, hộp ẩn, màn cư dân, tab công bố; bàn phím ở hộp công bố và hộp ẩn: Tab không thoát, Escape đóng và trả focus.
+- So ảnh với mẫu ở 360, 768, 1024, 1440px: tab công bố (ADMIN) và màn cư dân, do người viết code xem (tab công bố đủ 4 bề rộng; màn cư dân ở 360, 768, 1440px). Khác: ô chọn quỹ ghi "Chọn quỹ", không có "Danh sách quỹ · N quỹ"; màn cư dân bọc hai ô chọn trong khung; hộp cảnh báo số dư âm và dải mốc khóa nằm ngoài thẻ quỹ (như PR giao diện V2-52); nút "Tải lại" và nút trong bảng không biểu tượng; cột khóa sổ không có biểu tượng khóa; hộp công bố dùng câu khóa sổ theo đề bài thay cho khối "Khóa sổ không thể hoàn tác" của mẫu.
+- Hộp công bố, hộp ẩn và tab của kế toán so ở 360px và 1440px (xem 360px hai hộp, 1440px hộp công bố và tab kế toán). Khác: hộp dùng khung xác nhận chung của app (không có nút ×, câu hệ quả nằm đầu hộp, không có hộp nhắc màu hổ phách, nhãn không có dấu *); tab kế toán không có cột "Thao tác", ghi "Chỉ đọc". Hộp kết quả, trạng thái rỗng và lỗi chưa so với mẫu.
+- Script E2E chỉ chạy được trong tháng 12/2026 (dữ liệu giả định 11/2026 là tháng kết thúc mới nhất).
+- Chưa kiểm: điện thoại thật, Vercel/Funnel, trình đọc màn hình, CI. E2E và so ảnh do người viết code chạy. Trạng thái "chưa xác định kết quả" mất khi rời trang hoặc tải lại.
+
