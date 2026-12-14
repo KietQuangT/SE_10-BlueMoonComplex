@@ -1,0 +1,464 @@
+/* Sổ thu chi quỹ (V2-52). Chỉ dùng token của app; không khai báo lại theme. */
+
+.fund-workspace {
+  display: grid;
+  grid-template-columns: minmax(195px, 230px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.fund-detail,
+.fund-index {
+  min-width: 0;
+}
+
+.fund-index {
+  background: var(--bg-rail);
+}
+
+.fund-select {
+  display: none;
+  padding: 8px 12px 12px;
+}
+
+.fund-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fund-item {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  width: 100%;
+  padding: 11px 13px;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.fund-item:hover {
+  background: var(--bg-row-hover);
+}
+
+.fund-item[aria-pressed='true'] {
+  background: var(--bg-row-selected);
+  box-shadow: inset 2px 0 var(--accent-primary);
+}
+
+.fund-item-amount {
+  font-weight: 600;
+}
+
+.fund-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px 12px;
+}
+
+.fund-title h2 {
+  margin: 0 0 3px;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+
+.fund-title > div:first-child {
+  min-width: 0;
+}
+
+.fund-title-actions,
+.fund-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fund-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 14px;
+  margin: 0;
+  padding: 5px 18px 17px;
+}
+
+.fund-balance > div {
+  min-width: 0;
+}
+
+.fund-balance > div + div {
+  padding-left: 14px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.fund-balance dt {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.fund-balance dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fund-balance dd.is-big {
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.fund-lock {
+  padding: 9px 18px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.fund-lock-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--status-danger-ink);
+}
+
+.fund-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--status-pending-ink);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  overflow-wrap: anywhere;
+}
+
+.fund-notice.is-danger {
+  border-left-color: var(--status-danger-ink);
+}
+
+.fund-notice.is-success {
+  border-left-color: var(--status-paid-ink);
+}
+
+.fund-notice p {
+  margin: 0;
+  min-width: 0;
+}
+
+.fund-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9px;
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fund-filters label {
+  flex: 0 1 170px;
+  min-width: 120px;
+}
+
+.fund-create-entry {
+  margin-left: auto;
+}
+
+.fund-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.fund-table th {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-rail);
+  color: var(--ink-muted);
+  font-size: 11px;
+  text-align: left;
+}
+
+.fund-table td {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.fund-table th:nth-child(1) { width: 19%; }
+.fund-table th:nth-child(2) { width: 27%; }
+.fund-table th:nth-child(3),
+.fund-table th:nth-child(4) { width: 15%; }
+.fund-table th:nth-child(5) { width: 13%; }
+
+.fund-table .fund-money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  text-align: right;
+}
+
+.fund-table td.is-empty {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.fund-main {
+  display: block;
+  font-weight: 550;
+}
+
+.fund-sub {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.fund-footnote {
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+/* Hộp thoại ---------------------------------------------------------------- */
+.fund-rows {
+  margin: 10px 0;
+}
+
+.fund-row {
+  display: grid;
+  grid-template-columns: 135px minmax(0, 1fr);
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fund-row dt {
+  color: var(--ink-muted);
+}
+
+.fund-row dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fund-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.fund-hero > div {
+  min-width: 0;
+}
+
+.fund-hero-amount {
+  display: block;
+  font-size: 27px;
+  overflow-wrap: anywhere;
+}
+
+.fund-description {
+  font-weight: 550;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fund-context {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fund-privacy {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent-primary);
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.fund-type {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fund-type label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.fund-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fund-dialog-error {
+  display: block;
+}
+
+@media (max-width: 1050px) {
+  .fund-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fund-list,
+  .fund-index > .box-toolbar {
+    display: none;
+  }
+
+  .fund-select {
+    display: block;
+  }
+
+  .fund-index {
+    background: var(--bg-surface);
+  }
+}
+
+@media (max-width: 680px) {
+  .fund-title-actions,
+  .fund-title-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .fund-page .btn,
+  .fund-page .select {
+    min-height: 44px;
+  }
+
+  .fund-balance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .fund-balance > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .fund-balance > div:nth-child(2) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .fund-filters label {
+    flex: 1 1 120px;
+  }
+
+  .fund-create-entry {
+    flex: 1 1 100%;
+  }
+
+  .fund-table,
+  .fund-table tbody,
+  .fund-table tr,
+  .fund-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .fund-table thead {
+    display: none;
+  }
+
+  .fund-table tr {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .fund-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+    gap: 8px;
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .fund-table td::before {
+    content: attr(data-label);
+    color: var(--ink-muted);
+    font-size: 12px;
+    text-align: left;
+  }
+
+  /* Ngày và nội dung đọc như đầu mục, không cần nhãn. */
+  .fund-table td:nth-child(1),
+  .fund-table td:nth-child(2) {
+    display: block;
+    text-align: left;
+  }
+
+  .fund-table td:nth-child(1)::before,
+  .fund-table td:nth-child(2)::before {
+    content: none;
+  }
+
+  /* Ngày bên trái, số chứng từ bên phải, cùng một dòng như mẫu. */
+  .fund-table td:nth-child(1) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .fund-table td:nth-child(1) .fund-sub {
+    margin-top: 0;
+  }
+
+  /* Nút đứng một mình, không cần nhãn "Thao tác" (giữ ô trống để nút vẫn ở cột phải). */
+  .fund-table td:nth-child(6)::before {
+    content: '';
+  }
+
+  /* Cột không dùng (Thu hoặc Chi) ẩn trên di động. */
+  .fund-table td.is-empty {
+    display: none;
+  }
+
+  .fund-table .fund-money {
+    font-size: 16px;
+  }
+
+  .fund-table td .btn {
+    justify-self: end;
+  }
+
+  .fund-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fund-row {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+}
+
+/* Vùng chạm tối thiểu 44px cho ô nhập trong hộp thoại quỹ. */
+dialog .input:is([id^='entry-'], [id^='fund-']) {
+  min-height: 44px;
+}
