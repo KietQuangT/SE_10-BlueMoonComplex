@@ -542,3 +542,8 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 
 - TREE mã `2faffbaf3735`, nền `7dc271d`: người viết chạy `npm test` 778/778 và `npm run build` đạt; verifier chạy lại ở TREE `4821599f` (khác một chuỗi trong test); `FundIT,FundPublicationIT` 42/42 trên MySQL dùng một lần.
 - E2E trên backend thật 11 bước đạt; chi tiết và giới hạn: `tests/report/v2-52-fund-ledger.md`.
+
+### V2-51 — giao diện công bố theo tháng và báo cáo cư dân (frontend) — 15/12/2026
+
+- TREE mã `243862c4671b`, nền `6e048c4`: `npm test` 820/820 và `npm run build` đạt; verifier chạy lại cùng TREE; `FundIT,FundPublicationIT` 42/42 trên MySQL dùng một lần.
+- E2E trên backend thật 9 bước đạt; chi tiết và giới hạn: `tests/report/v2-51-fund-publications.md`.

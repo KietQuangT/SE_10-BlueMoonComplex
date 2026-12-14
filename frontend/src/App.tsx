@@ -37,6 +37,7 @@ import { AdminEquipmentPage } from './screens/equipment/AdminEquipmentPage';
 import { ResidentEquipmentBookings } from './screens/equipment/ResidentEquipmentBookings';
 import { ResidentEquipmentPage } from './screens/equipment/ResidentEquipmentPage';
 import { FundWorkspace } from './screens/funds/FundWorkspace';
+import { ResidentFundReport } from './screens/funds/ResidentFundReport';
 import { AdminVisitorsPage } from './screens/visitors/AdminVisitorsPage';
 import { ResidentVisitorsPage } from './screens/visitors/ResidentVisitorsPage';
 import { VisitorRegistrationPage } from './screens/visitors/VisitorRegistrationPage';
@@ -104,12 +105,12 @@ function EquipmentApiOnly(): React.ReactElement {
   );
 }
 
-function FundsApiOnly(): React.ReactElement {
+function FundsApiOnly({ title = 'Sổ thu chi quỹ' }: { title?: string }): React.ReactElement {
   return (
     <div className="wayfinding-page">
       <div className="surface-box surface-box-pad">
-        <h1 className="screen-title mb-2">Sổ thu chi quỹ</h1>
-        <p className="text-secondary">Sổ quỹ chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
+        <h1 className="screen-title mb-2">{title}</h1>
+        <p className="text-secondary">{title} chỉ khả dụng trong chế độ kết nối máy chủ (API).</p>
       </div>
     </div>
   );
@@ -438,6 +439,10 @@ export function App(): React.ReactElement {
             <Route
               path="/resident/feedback/new"
               element={mode === 'api' ? <FeedbackComposerPage key={residentRouteKey} /> : <FeedbackApiOnly />}
+            />
+            <Route
+              path="/resident/funds"
+              element={mode === 'api' ? <ResidentFundReport key={residentRouteKey} /> : <FundsApiOnly title="Báo cáo quỹ" />}
             />
             <Route
               path="/resident/equipment"

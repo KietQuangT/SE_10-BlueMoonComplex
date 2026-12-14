@@ -41,6 +41,9 @@ export function MyHouseholdPage(): React.ReactElement {
             <Link className="btn btn-secondary" to="/resident/visitors">
               Khách thăm
             </Link>
+            <Link className="btn btn-secondary" to="/resident/funds">
+              Báo cáo quỹ
+            </Link>
             <Link className="btn btn-secondary" to="/resident/feedback">
               Phản ánh của tôi
             </Link>
