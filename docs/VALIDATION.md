@@ -537,3 +537,8 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - QA: checklist 15 ca do Codex viết, Codex chạy trên trình duyệt; lỗi tìm được đã sửa qua 2 vòng. Lượt chạy xác nhận cuối của Codex dừng giữa chừng (hết hạn mức); phần focus và luồng thật được coordinator chạy lại.
 - Trình duyệt Chromium + backend thật + MySQL 8.4 dùng một lần, ở `0badcc5`, 360×800 và 1440×900: tạo, đặt, hủy, ghi trả, ngừng đạt; focus về thông báo kết quả; mỗi action audit đúng 2 cho 2 lượt.
 - Giới hạn: chưa thử trên điện thoại thật (`EQP-06.1`); ma trận hiển thị/bàn phím đầy đủ chạy ở bản trước khi sửa và gộp `main` (`15bb03c`); phía ADMIN trên desktop dùng nút 36px theo quy ước chung; chưa chạy CI. `npm audit` báo 4 lỗ hổng có sẵn từ `main` (`package*.json` không đổi).
+
+### V2-52 — giao diện sổ thu chi quỹ (frontend) — 14/12/2026
+
+- TREE mã `2faffbaf3735`, nền `7dc271d`: người viết chạy `npm test` 778/778 và `npm run build` đạt; verifier chạy lại ở TREE `4821599f` (khác một chuỗi trong test); `FundIT,FundPublicationIT` 42/42 trên MySQL dùng một lần.
+- E2E trên backend thật 11 bước đạt; chi tiết và giới hạn: `tests/report/v2-52-fund-ledger.md`.
