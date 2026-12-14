@@ -332,6 +332,7 @@ Lệnh và kết quả:
   - Claude đối chiếu SHA, số test; không chạy lại npm được (sandbox); verifier subagent không được gọi.
   - Review rủi ro Opus 2 lần: lần 1 có 1 lỗi chặn (dữ liệu mẫu lọt vào form ghi thật của M-31 ở chế độ api); vòng sửa 1 (70c06c7) đã sửa và thêm test; lần 2 đạt, không lỗi chặn.
 AC "cuối cùng ghép UI": M-31, M-16, M-13 đã ghép API S06 ở mức mã và test đơn vị (fetch giả). CHƯA chạy trên Chrome với backend S06 thật, chưa kiểm 360px/screen reader.
+Cập nhật 15/12/2026: `3ee97ca` (nhánh S03 nêu ở trên) đã nằm trong `main`, nên chữ "chưa merge" là ghi nhận cũ. Phần chưa kiểm trên Chrome, 360px và screen reader vẫn như trên.
 Đầu ra giao cho: Kiệt (PR frontend riêng); Kiệt đồng ý chỉ theo lời Sơn.
 Lỗi còn lại: lỗi cũ không tự xóa ở M-16/M-13; hộp M-16 mở sau quyết định thất bại; thiếu test Esc, đổi tên đăng nhập, api→demo→api, tải lại sau duyệt/từ chối thất bại; npm báo 3 vulnerabilities; README/PRODUCT còn dòng lỗi thời nhỏ.
 Kết luận: tick S06 theo lời Sơn 08/11/2026 khi UI mới đủ bằng chứng ở mức mã và test đơn vị. Còn mở: kiểm Chrome với backend S06 thật (M-31 phía cư dân, M-16 gợi ý, 360px, sáng/tối) và lỗi còn lại ở trên. Nếu kiểm sau thấy lỗi, mở lại task này.
@@ -348,14 +349,24 @@ Review: Opus `bluemoon-risk-reviewer` vòng 1: không lỗi chặn sau khi sửa
 Chưa kiểm / còn mở: D25 chưa commit vào nhánh; test QA của agy chưa đối chiếu; snapshot hóa đơn và thu thiếu/thừa thuộc S08/S09; PR và CI remote chưa có.
 ```
 
-### S09 — thu tiền và gạch nợ (chưa tick; triển khai + automated QA trên `hhoangsonnw/s09-contract`)
+### S09 — thu tiền và gạch nợ (đã tick; triển khai + automated QA trên `hhoangsonnw/s09-contract`)
 ```text
 Contract: `_agents_workspace/S09/01_contract.md` và `02_ui_contract.md`; quyết định D27/D28 ở `docs/DECISIONS.md`.
 Đầu ra: migration V10; receipt thu thiếu/đủ/thừa; credit FIFO; void/reverse; idempotency gắn actor; audit; API danh sách công nợ/lịch sử; UI Kế toán API thật + Demo và màn ADMIN chỉ đọc.
 QA Orca/Agy trên đúng worktree (09/11/2026): `cd backend && ./mvnw -B -ntp verify` — 227 test pass; `-Pintegration verify` với MySQL 8.4 cô lập cổng 3308 — 146 integration pass; frontend `npm test -- --run` — 28 file/134 test pass; `npm run build` — TypeScript/Vite pass. Không reset DB/volume.
 Đối chiếu coverage: thu thiếu/thừa, FIFO + đảo, concurrency/idempotency, quyền/privacy reason (`ReceiptAmountsTest`, `CreditAllocationAmountsTest`, `PaymentFlowIT`, `PaymentConcurrencyIT`, `PaymentApiTest`, `PaymentSchemaIT`); UI preview, retry cùng UUID/payload, đổi actor, ADMIN read-only, RESIDENT denial (`s09-page.test.tsx`, `s09-payments.test.ts`, `s09-csrf-actor.test.ts`, `s09-routes.test.tsx`).
 Còn mở: chưa có browser E2E nối UI→API thật; chưa kiểm mobile/zoom/keyboard/screen reader; chưa CI remote. Chưa tick trước khi PR được review và CI đạt.
+Cập nhật 15/12/2026: bảng đầu file đánh dấu S09 hoàn thành theo yêu cầu của Sơn (ghi chú ngay dưới bảng); câu "Chưa tick trước khi PR được review và CI đạt" ở trên là ghi nhận trước đó. Browser E2E nối UI→API vẫn chưa có bằng chứng (V2-R5).
 ```
+
+### S08, S10, S11, S12 — nơi ghi bằng chứng (bổ sung 15/12/2026)
+
+Bốn task này đã tick nhưng không có khối riêng ở đây. Bằng chứng và giới hạn nằm trong `docs/VALIDATION.md`, không thêm kết quả mới:
+
+- S08: các mục "S08: sửa kiểm thử tích hợp PR #20", "S08: bằng chứng tự động cho 26 ca billing", "S08 UI review fixes", "S08 — audit và chỉnh UI/UX", "S08: bằng chứng tự động cho 15 ca đóng góp tự nguyện".
+- S10: các mục "S10 — API hóa đơn cư dân" và "S10 UI".
+- S11: mục "S11: Export thu phí và cư trú".
+- S12: các mục "S12 — Gói dữ liệu cơ quan" và "S12 UI".
 
 ### S11-UI: Giao diện tải ba báo cáo S11 (tick 07/12/2026 theo yêu cầu của Sơn)
 ```text
@@ -372,6 +383,7 @@ Cập nhật 07/12/2026: commit `19ee5f3` đã vào `main` qua PR #38, nên ph�
 Bằng chứng: backend 355 test + 174 integration MySQL 8.4 cô lập; frontend 234 test và build đạt. Chi tiết và giới hạn xem docs/VALIDATION.md.
 Browser ADMIN: danh sách tải lại thành công, lọc vai trò Kế toán đúng; đã xem desktop và giả lập iPhone 14. Chưa thực hiện thao tác ghi trên dữ liệu đang chạy.
 Còn mở: review và PR. Chưa tick thêm task.
+Cập nhật 15/12/2026: commit `63a145a` đã vào `main` qua PR #38 (merge 10/11/2026), nên câu "Còn mở: PR" không còn đúng. Chưa thấy ghi nhận review riêng; khối này vẫn là chưa nghiệm thu.
 ```
 
 ### S13 và S14 — người dùng chấp nhận ngày 11/11/2026
@@ -389,3 +401,4 @@ SHA trên `main`: `dcec71a` (PR #58, #59).
 Lỗi còn lại, Sơn chấp nhận: BUG-001 đến 003 (Minor); chưa restore trên MySQL thật và chưa chạy timer Linux; chưa đo 10.000 hồ sơ; race đổi mật khẩu và đăng nhập đồng thời; UI chưa kiểm ở S06, S09, S10 (360px), S12 (thu hồi, hạn tải, lỗi API); profile `bootstrap` trên `dcec71a` không tự thoát (đã sửa ở `e543211`, merge qua PR #60 ngày 08/12/2026, `main` `7608b7c`).
 
 CHƯA có bằng chứng: thành viên khác cài trên máy khác; PO xác nhận danh sách lỗi; CI của `dcec71a` và `7608b7c`; xem dữ liệu giả trên giao diện.
+Cập nhật 15/12/2026: khối V2-R1 cùng ngày 08/12 (`docs/sprint-2/TASKS.md`, `docs/VALIDATION.md`) có `-Pintegration` đạt trên CI `fa17d47`; theo lời Sơn, cài từ máy sạch đạt trên máy người khác và PO chấp nhận lỗi còn lại. Không lưu tên người cài, máy, SHA hay văn bản của PO.
