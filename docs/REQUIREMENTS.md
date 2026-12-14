@@ -2,7 +2,7 @@
 
 ## Phạm vi đã chọn
 
-User đã chọn WBS mới làm phạm vi v1 ngày 04/11/2026. Các AC dưới đây được tóm tắt theo Product Backlog rồi đối chiếu với yêu cầu bảo mật/dữ liệu; không khẳng định mapping US cũ đã chính xác. Skeleton chưa hoàn thành bất kỳ PBI nào.
+User đã chọn WBS mới làm phạm vi v1 ngày 04/11/2026. Các AC dưới đây được tóm tắt theo Product Backlog rồi đối chiếu với yêu cầu bảo mật/dữ liệu; không khẳng định mapping US cũ đã chính xác. Skeleton chưa hoàn thành bất kỳ PBI nào (tại ngày 04/11/2026; trạng thái hiện tại xem các file TASKS).
 
 | PBI | Đầu ra backend và acceptance criteria tối thiểu |
 |---|---|

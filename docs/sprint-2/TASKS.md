@@ -17,7 +17,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-R1 | S | Cả nhóm; Kiệt | Đóng S15 | S14 ☑ | `-Pintegration` trên MySQL 8.4 cô lập đạt; cài từ máy sạch; lỗi còn lại có PO chấp nhận |
 | ☐ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
 | ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
-| ☐ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
+| ☑ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
 | ☐ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
 | ☑ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
 | ☐ | V2-R7 | S | Sơn | Vẽ lại 8 file `.drawio` đã dán nhãn lỗi thời (bản `.md` đã sửa 07/12) | Không | 8 file ở PLAN 5.1 khớp bản `.md`; gỡ nhãn; mở được bằng draw.io; mermaid render được |
@@ -63,7 +63,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-R1 — Đóng S15
 - [ ] V2-R2 — Baseline 10.000 hồ sơ
 - [ ] V2-R3 — Restore thật và timer
-- [ ] V2-R4 — Hồ sơ trạng thái v1
+- [x] V2-R4 — Hồ sơ trạng thái v1
 - [ ] V2-R5 — Lỗi mở và UI chưa kiểm
 - [x] V2-R6 — Race đổi mật khẩu
 - [ ] V2-R7 — Vẽ lại draw.io lỗi thời
@@ -336,6 +336,7 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - TREE mã `2faffbaf3735`, nền `7dc271d`: người viết chạy `npm test` 74 file, 778/778 (nền 674), `npm run build` đạt. Verifier: `qa01`–`qa30` đạt sau 2 vòng sửa, xác nhận cuối ở TREE `4821599f` (sau đó chỉ đổi một ký tự ẩn trong test thành `\u202E`); `FundIT` 22/22 và `FundPublicationIT` 20/20 trên MySQL dùng một lần (backend không đổi).
 - Lỗi đã bắt và sửa: verifier thấy 11 ca assert yếu (vòng 1) và `qa07` thiếu cắt chữ ô lý do (vòng 2); review Opus (ở TREE `7a3e368e`, không xem hai sửa sau đó): không lỗi chặn, đã sửa tên quỹ chưa lọc ký tự đảo chiều trong ô chọn và nút form bật khi chưa tải được mốc khóa.
 - E2E, giới hạn: `tests/report/v2-52-fund-ledger.md` mục 4. Chưa chạy CI, chưa deploy.
+- Cập nhật 15/12/2026: merge qua PR #136 (`6e048c4`); CI `Backend`, `Frontend` và job `deploy` trên `main` đạt.
 - Người làm: Claude viết code (Sơn chốt không dùng Codex, không prepass). Người nhận: Sơn.
 
 ### V2-51 — giao diện công bố theo tháng và báo cáo cư dân (frontend) — 15/12/2026
@@ -345,6 +346,7 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Verifier: `qa01`–`qa22` đạt sau 1 vòng sửa (vòng 1: `qa21` thiếu assert nút cấp quỹ); `FundIT` 22/22, `FundPublicationIT` 20/20, unit 534/534 (backend không đổi). Review Opus: không lỗi chặn; đã sửa 3 lưu ý (404 cũ dựng lại thông báo, câu lỗi tháng của báo cáo, tiêu đề chế độ demo).
 - Đổi một assert cũ: `s11-ui-session` từng cấm cư dân có link tên "Báo cáo"; nay chỉ cho đúng `/resident/funds`, không link nào tới `/reports` hay `/admin/reports`.
 - E2E và giới hạn: `tests/report/v2-51-fund-publications.md` mục 5. Chưa chạy CI, chưa deploy.
+- Cập nhật 15/12/2026: merge qua PR #137 (`599dfcf`); CI `Backend`, `Frontend` và job `deploy` trên `main` đạt.
 - Người làm: Claude viết code (không Codex, không prepass). Người nhận: Sơn; V2-51 đồng phụ trách với Quân.
 
 ### V2-60 — UI phí xe/import, thông báo, phản ánh — 13/12/2026 (đã tick)
@@ -385,3 +387,17 @@ Kết luận: tick theo bằng chứng trên, kèm các điểm trên.
 - Commit/PR: 2 commit code và 1 commit tài liệu trên `feat/v2-r6-phien-ban-mat-khau`, nền `1527987`; PR vào `main`. Người nhận: Sơn; Tuấn (ghi ở PLAN mục Q2-17) chưa được báo. Quyết định: D34, Sơn duyệt G1.
 - Chưa kiểm: CI (skip các ca nâng cấp vì thiếu quyền tạo schema); deploy thật với session đang sống; vô hiệu và mở lại account không tăng phiên bản chưa có ca test; sau 401 đầu tiên chỉ kiểm bằng đăng nhập mới, chưa gửi lại cookie lệch; POST thiếu hoặc sai CSRF nhận 403 trước (suy từ thứ tự filter, chưa test); ca `tests/` và diagram chưa làm; UI. Lỗi còn lại: xem ARCHITECTURE. Nợ test: assert số migration mới nhất và so `SELECT *` trên `users` sẽ đỏ ở migration kế tiếp chạm `users`.
 - Kết luận: tick theo bằng chứng trên, kèm các điểm chưa kiểm.
+
+### V2-R4 — sửa hồ sơ trạng thái v1 (chỉ tài liệu) — 15/12/2026
+
+```
+Task: V2-R4
+Commit/PR: nhánh docs/v2-r4-ho-so-v1, nền 599dfcf; lúc ghi khối này chưa commit
+Lệnh và kết quả: git diff --name-only, git merge-base --is-ancestor, gh pr view 38/136/137, gh run list/view, grep câu trạng thái cũ trong docs/ và tests/; không chạy mvn/npm vì không đổi code
+AC: rà và cập nhật dòng trạng thái v1 đã cũ (S09, S06 UI, S15, danh sách tài khoản ADMIN, SRS, PLAN sprint 2, REQUIREMENTS, V2-51/V2-52 UI); chỉ dẫn bằng chứng S08, S10, S11, S12; không đổi ô tick nào của v1
+QA: bluemoon-verifier, qa01–qa05 PASS trên cây 2ce516e sau 1 vòng sửa (qa04: một dòng "chưa merge" còn sót; qa05 vòng 1 báo FAIL do verifier đọc sai, cây không đổi). Không review Opus (chỉ tài liệu)
+Người nhận đầu ra: Sơn
+Xác nhận quyết định: Sơn duyệt hợp đồng ngày 15/12/2026
+Chưa kiểm, lỗi còn lại: cài trên máy người khác và PO chấp nhận (V2-R1) chỉ dựa trên lời Sơn; docs/ui-wireframe-guide/ nằm ngoài git nên dòng cập nhật ở đó chỉ có trên máy Sơn; chưa rà các tiêu đề "(chưa tick)" của v2 trong VALIDATION và tests/report/v2-22-receipts.md
+Kết luận: tick
+```
