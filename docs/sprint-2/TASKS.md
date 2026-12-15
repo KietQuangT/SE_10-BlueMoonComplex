@@ -15,7 +15,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 |---|---|---|---|---|---|---|
 | ☑ | V2-00 | S | Sơn + nhóm | Xác nhận phạm vi và Q2-01 đến Q2-17 | Không | [CONFIRM.md](CONFIRM.md) có trả lời bằng văn bản của nhóm và PO/giảng viên; D31–D34 cập nhật trạng thái; `AGENTS.md:10` cập nhật |
 | ☑ | V2-R1 | S | Cả nhóm; Kiệt | Đóng S15 | S14 ☑ | `-Pintegration` trên MySQL 8.4 cô lập đạt; cài từ máy sạch; lỗi còn lại có PO chấp nhận |
-| ☐ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
+| ☑ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
 | ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
 | ☑ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
 | ☐ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
@@ -61,7 +61,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 
 - [x] V2-00 — Phạm vi và quyết định
 - [x] V2-R1 — Đóng S15
-- [ ] V2-R2 — Baseline 10.000 hồ sơ
+- [x] V2-R2 — Baseline 10.000 hồ sơ
 - [ ] V2-R3 — Restore thật và timer
 - [x] V2-R4 — Hồ sơ trạng thái v1
 - [ ] V2-R5 — Lỗi mở và UI chưa kiểm
@@ -413,5 +413,20 @@ QA: bluemoon-verifier qa01–qa06 PASS trên cây 679b563 (tự viết script đ
 Người nhận đầu ra: Sơn
 Xác nhận quyết định: Sơn giao toàn quyền ngày 15/12/2026
 Chưa kiểm, lỗi còn lại: chưa mở bằng ứng dụng draw.io desktop (hộp thoại mở app lần đầu chặn chạy không người); bố cục chỉ soát bằng mắt (advisor Opus 1 lượt, sửa theo, không soát lại toàn bộ); sơ đồ deployment/use case chưa đối chiếu code; nhãn "Chuyển đi / Cập nhật" ở ad-02 tràn mép swimlane (có từ trước)
+Kết luận: tick
+```
+
+### V2-R2 — baseline 10.000 hồ sơ — 15/12/2026
+
+```
+Task: V2-R2 (phụ trách: Tuấn; làm thay theo yêu cầu của Sơn)
+Commit/PR: nhánh test/v2-r2-baseline; mã được đo fa17d47 (main trước migration V12)
+Lệnh và kết quả: mvn package tại fa17d47: 480 test, 0 fail; tests/perf/v2-r2/run.sh trên MySQL 8.4 dùng một lần: 15 ca x 2 mức dữ liệu; p95 cao nhất 504,3 ms, max cao nhất 506,8 ms
+AC: 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; máy, cấu hình, query, EXPLAIN, p95, max. Chi tiết: tests/report/v2-r2-baseline.md
+QA: bluemoon-verifier qa01–qa06 PASS sau 2 vòng sửa báo cáo và EXPLAIN (vòng 1: thiếu EXPLAIN, 3 câu sai). Verifier tự build jar và đo lại, mọi ca dưới 3.000 ms
+Review rủi ro: không chạy riêng; diff chỉ có tests/ và tài liệu, không đổi mã sản phẩm
+Người nhận đầu ra: Tuấn (chưa báo); V2-70 dùng baseline này
+Xác nhận quyết định: Sơn giao toàn quyền ngày 15/12/2026; ngưỡng theo Q2-16/D34
+Chưa kiểm, lỗi còn lại: "máy demo" là máy của Sơn, Tuấn chưa xác nhận; DB trên tmpfs (không có I/O đĩa); chưa đo đồng thời, qua trình duyệt/TLS/Funnel, XLSX; payment_credit_allocations rỗng; một plan câu đếm C06 trong explain.txt là covering lookup còn SQL thật là lookup thường; ngoại suy khi vượt 120.000 hóa đơn chưa đo
 Kết luận: tick
 ```

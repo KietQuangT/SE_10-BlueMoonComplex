@@ -559,3 +559,9 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 
 - Chỉ đổi sơ đồ, `sequence-diagram.md` (SD-05, SD-06) và thêm `tests/diagrams/check_drawio.py`; không đổi mã sản phẩm.
 - 15 file draw.io khớp mermaid theo script; render bằng engine viewer của draw.io 32.8.8. Chưa mở bằng ứng dụng desktop.
+
+### V2-R2 — tick, 15/12/2026
+
+- Đo ở `fa17d47` (schema V1..V11), 15 tra cứu, hai mức: 10.000 và 120.000 hóa đơn. p95 cao nhất 504,3 ms, max 506,8 ms (ngưỡng 3.000 ms).
+- Không đổi mã sản phẩm, chỉ mục hay migration. Danh sách khoản thu của kế toán tăng theo tổng số hóa đơn (xem báo cáo).
+- Chưa đo sau v2 (V2-70).
