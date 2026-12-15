@@ -1,0 +1,4 @@
+muc	households	residents	invoices	invoice_lines	receipts
+A	10000	30000	10000	20000	7000
+muc	households	residents	invoices	invoice_lines	receipts
+B	10000	30000	120000	240000	84000

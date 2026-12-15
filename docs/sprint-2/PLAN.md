@@ -103,7 +103,7 @@ Migration hiện có V1–V11. v2 bắt đầu từ V12.
 | Việc | Hiện trạng đã kiểm | Task |
 |---|---|---|
 | S15 đóng gói | Nhánh `s15` đã merge (PR #47). VALIDATION: chưa chạy `-Pintegration`, chưa cài từ máy sạch. Cập nhật 15/12/2026: tick 08/12 theo Sơn; khối V2-R1 cùng ngày ghi `-Pintegration` đạt trên CI `fa17d47` và, theo lời Sơn, cài từ máy sạch đạt trên máy người khác (không lưu tên, máy, SHA) | V2-R1 |
-| Đo 10.000 hồ sơ | Chưa đo, chưa EXPLAIN | V2-R2 |
+| Đo 10.000 hồ sơ | Đã đo baseline trước v2 ngày 15/12/2026, đạt ≤3 giây (`tests/report/v2-r2-baseline.md`); chưa đo sau v2 | V2-R2 (xong), V2-70 |
 | Restore MySQL thật, timer Linux | Chưa có kết quả; S13–S14 được Sơn chấp nhận 11/11 không kèm hai bằng chứng này | V2-R3 |
 | Hồ sơ trạng thái lệch | Đã xử lý 07/12: S04 và S11-UI được tick theo xác nhận của Sơn, giới hạn ghi trong `sprint-1/TASKS.md`. Cập nhật 15/12/2026: đã rà các dòng trạng thái v1 còn lại | V2-R4 |
 | Lỗi mở, UI chưa kiểm | BUG-001 đến 003 (Minor, trên `59dfdc9`, chưa chạy lại); S06 UI, S09 UI→API, S10 UI 360px | V2-R5 |
