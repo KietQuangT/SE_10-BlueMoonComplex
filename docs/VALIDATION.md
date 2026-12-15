@@ -554,3 +554,8 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Thêm dòng "Cập nhật 15/12/2026" ở các câu trạng thái đã cũ, giữ câu cũ làm lịch sử. Không đổi ô tick nào của v1.
 - QA `bluemoon-verifier`: qa01–qa05 PASS. Chi tiết và giới hạn: khối V2-R4 trong `sprint-2/TASKS.md`.
 - Vẫn chưa có: restore MySQL thật và timer Linux (V2-R3), đo 10.000 hồ sơ (V2-R2), UI S06/S09/S10 và BUG-001 đến 003 (V2-R5).
+
+### V2-R7 — tick, 15/12/2026
+
+- Chỉ đổi sơ đồ, `sequence-diagram.md` (SD-05, SD-06) và thêm `tests/diagrams/check_drawio.py`; không đổi mã sản phẩm.
+- 15 file draw.io khớp mermaid theo script; render bằng engine viewer của draw.io 32.8.8. Chưa mở bằng ứng dụng desktop.

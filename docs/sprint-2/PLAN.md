@@ -122,6 +122,8 @@ Migration hiện có V1–V11. v2 bắt đầu từ V12.
 
 `.drawio`: đã sửa nhãn `sd-01`, `sd-03`, `sd-07`, `ad-03`. **Còn 8 file dán nhãn "LỖI THỜI", chưa vẽ lại:** `ad-02`, `ad-04`, `ad-05`, `ad-06`, `sd-04`, `sd-05`, `sd-06`, `sd-08` (V2-R7). `STRUCTURE.md` và BRD mục 6 đã sửa. Chưa đối chiếu lại sơ đồ deployment; chưa render thử mermaid và draw.io. Mọi diagram chỉ mô tả v1.
 
+Cập nhật 15/12/2026 (V2-R7): 8 file đã vẽ lại và gỡ nhãn; sửa thêm nhãn lệch ở `ad-01`, `sd-01`, `sd-02`, `sd-03`, `sd-07` và phần idempotency/chữ ký hàm trong mermaid `SD-05`, `SD-06`. Kiểm lại: `tests/diagrams/check_drawio.py`. Sơ đồ deployment và use case chưa đối chiếu; mọi diagram vẫn chỉ mô tả v1.
+
 ---
 
 ## 6. Quyết định (V2-00)
