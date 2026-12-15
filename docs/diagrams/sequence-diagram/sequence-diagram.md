@@ -233,7 +233,7 @@ sequenceDiagram
         VolCtrl-->>Accountant: 201 Created
     end
 
-    Accountant->>PayCtrl: POST /api/v1/invoices/{invoiceId}/receipts (header Idempotency-Key)
+    Accountant->>PayCtrl: POST /api/v1/invoices/{invoiceId}/receipts (body có idempotencyKey)
     PayCtrl->>PaySvc: receipt(invoiceId, amount, paidOn, lateReason, key, actor)
     PaySvc->>DB: Kiểm tra payment_commands theo key
     alt Key đã dùng với cùng nội dung
@@ -267,24 +267,24 @@ sequenceDiagram
     participant DB as MySQL (payment_* / invoices)
 
     alt Phân bổ số dư có vào hóa đơn còn nợ
-        Accountant->>PayCtrl: POST /api/v1/households/{householdId}/credit-allocations (Idempotency-Key)
-        PayCtrl->>PaySvc: allocateCredit(actor, key, request)
+        Accountant->>PayCtrl: POST /api/v1/households/{householdId}/credit-allocations (body có idempotencyKey)
+        PayCtrl->>PaySvc: allocate(householdId, invoiceId, amount, key, actor)
         PaySvc->>DB: lockHousehold() & đọc credit balance khả dụng
         PaySvc->>Access: Kiểm tra hóa đơn mở và tính phần phân bổ
         PaySvc->>DB: Lưu payment_credit_allocations & sources, giảm dư nợ invoice
         PaySvc->>Audit: record(CREDIT_ALLOCATED)
         PaySvc-->>Accountant: 201 Created
     else Hủy biên lai thu tiền mặt
-        Accountant->>PayCtrl: POST /api/v1/receipts/{receiptId}/void (Idempotency-Key)
-        PayCtrl->>PaySvc: voidReceipt(actor, receiptId, reason)
+        Accountant->>PayCtrl: POST /api/v1/receipts/{receiptId}/void (body có reason, idempotencyKey)
+        PayCtrl->>PaySvc: voidReceipt(receiptId, reason, key, actor)
         PaySvc->>DB: lockHousehold() & kiểm tra biên lai chưa bị void hoặc dùng hết
         PaySvc->>DB: Đánh dấu biên lai VOIDED, khôi phục dư nợ invoices & credit balance
         Note over PaySvc,Guard: receipt_count không giảm: kỳ đã từng thu thì không hủy được
         PaySvc->>Audit: record(RECEIPT_VOIDED)
         PaySvc-->>Accountant: 200 OK
     else Đảo giao dịch phân bổ số dư có
-        Accountant->>PayCtrl: POST /api/v1/credit-allocations/{allocationId}/reverse
-        PayCtrl->>PaySvc: reverseAllocation(actor, allocationId)
+        Accountant->>PayCtrl: POST /api/v1/credit-allocations/{allocationId}/reverse (body có reason, idempotencyKey)
+        PayCtrl->>PaySvc: reverse(allocationId, reason, key, actor)
         PaySvc->>DB: lockHousehold() & hoàn lại credit balance cho hộ khẩu
         PaySvc->>DB: Cập nhật trạng thái allocation REVERSED & dư nợ invoice
         PaySvc->>Audit: record(CREDIT_ALLOCATION_REVERSED)

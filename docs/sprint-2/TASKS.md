@@ -20,7 +20,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
 | ☐ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
 | ☑ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
-| ☐ | V2-R7 | S | Sơn | Vẽ lại 8 file `.drawio` đã dán nhãn lỗi thời (bản `.md` đã sửa 07/12) | Không | 8 file ở PLAN 5.1 khớp bản `.md`; gỡ nhãn; mở được bằng draw.io; mermaid render được |
+| ☑ | V2-R7 | S | Sơn | Vẽ lại 8 file `.drawio` đã dán nhãn lỗi thời (bản `.md` đã sửa 07/12) | Không | 8 file ở PLAN 5.1 khớp bản `.md`; gỡ nhãn; mở được bằng draw.io; mermaid render được |
 
 ## B. Phí và thanh toán (WBS 3.1)
 
@@ -66,7 +66,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-R4 — Hồ sơ trạng thái v1
 - [ ] V2-R5 — Lỗi mở và UI chưa kiểm
 - [x] V2-R6 — Race đổi mật khẩu
-- [ ] V2-R7 — Vẽ lại draw.io lỗi thời
+- [x] V2-R7 — Vẽ lại draw.io lỗi thời
 - [x] V2-09 — Hợp đồng phí mới
 - [x] V2-10 — Phương tiện và phí xe
 - [x] V2-11 — Import điện, nước, internet
@@ -399,5 +399,19 @@ QA: bluemoon-verifier, qa01–qa05 PASS trên cây 2ce516e sau 1 vòng sửa (qa
 Người nhận đầu ra: Sơn
 Xác nhận quyết định: Sơn duyệt hợp đồng ngày 15/12/2026
 Chưa kiểm, lỗi còn lại: cài trên máy người khác và PO chấp nhận (V2-R1) chỉ dựa trên lời Sơn; docs/ui-wireframe-guide/ nằm ngoài git nên dòng cập nhật ở đó chỉ có trên máy Sơn; chưa rà các tiêu đề "(chưa tick)" của v2 trong VALIDATION và tests/report/v2-22-receipts.md
+Kết luận: tick
+```
+
+### V2-R7 — vẽ lại draw.io lỗi thời — 15/12/2026
+
+```
+Task: V2-R7
+Commit/PR: nhánh docs/v2-r7-drawio, nền 74842b6; lúc ghi khối này chưa commit
+Lệnh và kết quả: tests/diagrams/check_drawio.py trên 15 file activity+sequence đạt (không kiểm bố cục, hình dạng node, chỗ fragment đóng); render cả 15 file bằng engine viewer của draw.io 32.8.8 trong Chrome headless; 17 khối mermaid render được bằng mermaid 11
+AC: 8 file khớp bản .md và đã gỡ nhãn; mở được bằng draw.io (engine viewer); mermaid render được
+QA: bluemoon-verifier qa01–qa06 PASS trên cây 679b563 (tự viết script đối chiếu 15/15; thử đột biến). Sau QA, người điều phối thêm vào check_drawio.py việc kiểm message đúng nhánh alt/else (verifier chỉ ra điểm mù), tự chạy lại 15/15 và đột biến; phần thêm này chưa qua verifier
+Người nhận đầu ra: Sơn
+Xác nhận quyết định: Sơn giao toàn quyền ngày 15/12/2026
+Chưa kiểm, lỗi còn lại: chưa mở bằng ứng dụng draw.io desktop (hộp thoại mở app lần đầu chặn chạy không người); bố cục chỉ soát bằng mắt (advisor Opus 1 lượt, sửa theo, không soát lại toàn bộ); sơ đồ deployment/use case chưa đối chiếu code; nhãn "Chuyển đi / Cập nhật" ở ad-02 tràn mép swimlane (có từ trước)
 Kết luận: tick
 ```

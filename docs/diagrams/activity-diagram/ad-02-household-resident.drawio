@@ -5,7 +5,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="lane_leader" value="Tổ trưởng / Tổ phó (LEADER)" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
+        <mxCell id="lane_leader" value="Ban quản trị (ADMIN)" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
           <mxGeometry x="20" y="20" width="340" height="1225" as="geometry" />
         </mxCell>
         <mxCell id="lane_svc" value="HouseholdService &amp; ResidentService" style="swimlane;html=1;startSize=32;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=center;container=1;collapsible=0;fontSize=13;" vertex="1" parent="1">
@@ -35,7 +35,7 @@
         <mxCell id="L4" value="Nhập thông tin nhân khẩu và quan hệ với chủ hộ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="lane_leader">
           <mxGeometry x="50.0" y="565.0" width="240" height="64" as="geometry" />
         </mxCell>
-        <mxCell id="R2" value="Hộ đã có HEAD chưa nếu thêm HEAD?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#B08900;fontSize=11;spacing=2;" vertex="1" parent="lane_svc">
+        <mxCell id="R2" value="Hộ ACTIVE và số giấy tờ không trùng?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#B08900;fontSize=11;spacing=2;" vertex="1" parent="lane_svc">
           <mxGeometry x="70.0" y="556" width="220" height="82" as="geometry" />
         </mxCell>
         <mxCell id="R4" value="Lưu nhân khẩu vào hộ khẩu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="lane_svc">
@@ -53,7 +53,7 @@
         <mxCell id="R6" value="Đánh dấu nhân khẩu đã chuyển đi và cập nhật lịch sử cư trú" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="lane_svc">
           <mxGeometry x="60.0" y="940.0" width="240" height="64" as="geometry" />
         </mxCell>
-        <mxCell id="R7" value="Tự động hủy đơn tạm vắng PENDING hoặc APPROVED của nhân khẩu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="lane_svc">
+        <mxCell id="R7" value="Tự động hủy đơn tạm vắng đang PENDING của nhân khẩu" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="lane_svc">
           <mxGeometry x="60.0" y="1065.0" width="240" height="64" as="geometry" />
         </mxCell>
         <mxCell id="DB3" value="Cập nhật residents và hủy declaration, ghi audit_log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="lane_db">
@@ -85,12 +85,12 @@
         <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="R3" target="DB1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="DB1" target="L6">
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0.25;entryY=1;" edge="1" parent="1" source="DB1" target="L6">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1045" y="482" />
               <mxPoint x="1045" y="1185" />
-              <mxPoint x="190" y="1185" />
+              <mxPoint x="132.5" y="1185" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -105,7 +105,7 @@
         <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="L4" target="R2">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="e11" value="Vi phạm duy nhất HEAD" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="R2" target="L4">
+        <mxCell id="e11" value="Không hợp lệ" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.75;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="R2" target="L4">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="540" y="540" />
@@ -163,7 +163,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-      <mxCell id="stale_banner" value="LỖI THỜI (07/12/2026): sơ đồ này trái code. Dùng bản mermaid trong file .md cùng thư mục." style="text;html=1;align=center;verticalAlign=middle;fontStyle=1;fontSize=16;fontColor=#B20000;fillColor=#FFF2CC;strokeColor=#B20000;" vertex="1" parent="1"><mxGeometry x="20" y="-70" width="820" height="40" as="geometry"/></mxCell></root>
+      </root>
     </mxGraphModel>
   </diagram>
 </mxfile>
