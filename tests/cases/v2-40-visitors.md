@@ -17,13 +17,13 @@ Kiến trúc tại [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), hướng 
 
 ---
 
-## Mục lục bộ ca kiểm thử (17 ca)
+## Mục lục bộ ca kiểm thử (22 ca)
 
 - **Nhóm 1: Schema V21, nâng cấp V20→V21+ & phân quyền/đường dẫn mã hóa** (`VIS-01.1` – `VIS-01.4`)
 - **Nhóm 2: Đăng ký hợp lệ, kiểm duyệt đầu vào, Unicode & giới hạn thời gian** (`VIS-02.1` – `VIS-02.4`)
 - **Nhóm 3: Trần 10 lượt/ngày, khóa hộ `INACTIVE` & không khóa idempotency/biển** (`VIS-03.1` – `VIS-03.4`)
 - **Nhóm 4: Danh sách, phân trang, ẩn/dọn 30 ngày, audit & bảo mật PII** (`VIS-04.1` – `VIS-04.4`)
-- **Nhóm 5: Giao diện & kiểm thử trên điện thoại (`V2-60`)** (`VIS-05.1`)
+- **Nhóm 5: Giao diện khách thăm & kiểm thử điện thoại thật (`V2-40 UI`)** (`VIS-05.1` – `VIS-05.6`, dẫn chiếu [`v2-40-visitor-phone-checklist.md`](v2-40-visitor-phone-checklist.md))
 
 ---
 
@@ -63,8 +63,13 @@ Kiến trúc tại [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), hướng 
 | `VIS-04.3` | Rollback khi lỗi ghi audit `VISITOR_REGISTERED` và `VISITOR_PURGED` (`qa14`) | Hệ thống / ADMIN | Lỗi `AuditService` trả `500` và hoàn tác nguyên trạng bảng `visitors` cho cả đăng ký lẫn `purge` |
 | `VIS-04.4` | Không rò rỉ tên khách, biển số ra log, `audit_log` hay phản hồi lỗi (`qa13`) | Hệ thống | Giá trị tên khách & biển không xuất hiện trong console log (`CapturedOutput`), bảng `audit_log` hay body `400`/`409`; audit chỉ ghi whitelist `householdId` / `deleted` |
 
-## Nhóm 5: Giao diện & kiểm thử trên điện thoại (`V2-60`)
+## Nhóm 5: Giao diện khách thăm & kiểm thử trên điện thoại (`V2-40 UI`)
 
 | Mã | Ca kiểm thử | Vai trò | Kỳ vọng |
 | --- | --- | --- | --- |
-| `VIS-05.1` | Giao diện cư dân đăng ký/xem khách thăm (escape ký tự RTL/control theo **D50**) & giao diện `ADMIN` tra cứu/dọn (`V2-60`) | RESIDENT, ADMIN | Cư dân thao tác được trên điện thoại thật; UI hiển thị tên khách an toàn khi chứa ký tự RTL/control; `ADMIN` xem & dọn khách quá 30 ngày *(chuyển UI sang `V2-60`)* |
+| `VIS-05.1` | Lớp API, chuẩn hóa/validate giờ Việt Nam & bản nháp theo tài khoản/hộ (`visitors-api.test.ts`, `visitor-validation.test.tsx`, `visitors-draft.test.tsx`) | RESIDENT, ADMIN | Gửi đúng 3 trường `POST /resident/visitors` (bỏ `plate` khi trống, không `Idempotency-Key`), `POST /visitors/purge` không body; kiểm actor/hộ trước khi ghi & khi thử lại CSRF đúng 1 lần; khớp ranh giới `00:00` hôm nay đến `+30 ngày` giờ VN; cách ly & xóa sạch bản nháp khi đăng xuất/đổi tài khoản/đổi mode |
+| `VIS-05.2` | Route guard 3 vai trò, menu điều hướng, 4 tab đáy cư dân, lối tắt `Hộ gia đình của tôi` & chế độ `demo` (`visitors-routes.test.tsx`) | RESIDENT, ADMIN, ACCOUNTANT | Chặn `ACCOUNTANT` mọi màn khách thăm, tách quyền `/resident/visitors*` và `/admin/visitors`; không thêm trang chi tiết; giữ đúng 4 tab đáy cư dân (sáng mục `Hộ của tôi`); hiện lối tắt `Khách thăm` ở mode API và báo chỉ dùng mode API ở mode `demo` |
+| `VIS-05.3` | Màn hình danh sách & form `RESIDENT`: phân trang, hộ `INACTIVE`/chưa gắn hộ, trần 10 lượt, chống gửi đôi & escape HTML/ký tự ẩn (**D50**) (`v2-40-visitors.test.tsx`) | RESIDENT | Tải trang 0 (20 dòng, hiển thị `a–b / tổng`), tự lùi trang cuối hợp lệ, bỏ response trễ/sau unmount; khóa đăng ký khi thiếu hộ hoặc `INACTIVE`; hiển thị an toàn HTML/chữ dài 100 ký tự, cảnh báo `[U+202E]` và ký tự ẩn (soft hyphen, Hangul filler, tag chars); nhấn liên tiếp chỉ gửi 1 request |
+| `VIS-05.4` | Xử lý hết phiên `401` (gồm `UI-11` bỏ qua 401 muộn) & kết quả bất định không tự gửi lại (`v2-40-visitors.test.tsx`) | RESIDENT | `401` giữ bản nháp về luồng đăng nhập lại cùng tài khoản; `401` muộn sau khi rời màn hình/đổi tài khoản không làm rớt phiên mới (`UI-11`); mất phản hồi hoặc 5xx giữ nguyên bản nháp, khóa gửi trùng, `Kiểm tra danh sách` không tự gửi, `Vẫn đăng ký lại` hỏi xác nhận rõ ràng |
+| `VIS-05.5` | Sổ đăng ký `ADMIN` & xác nhận dọn dữ liệu quá 30 ngày (`v2-40-visitors.test.tsx`) | ADMIN | Tra cứu mọi hộ kèm mã hộ, giữ thứ tự & phân trang máy chủ; bấm `Dọn dữ liệu cũ` mở hộp thoại xác nhận (focus ở `Quay lại`), hiển thị đúng số lượt xóa do máy chủ trả và tải lại danh sách; lỗi mạng/sai định dạng giữ bất định không tự dọn lại hay bịa số |
+| `VIS-05.6` | Kiểm thử 18 bước giao diện & thao tác thực tế trên điện thoại thật theo [`v2-40-visitor-phone-checklist.md`](v2-40-visitor-phone-checklist.md) | RESIDENT, ADMIN | Hoàn tất 18 bước trên thiết bị thật (cùng model/OS/trình duyệt/mạng/giới hạn proxy) xác nhận bộ chọn ngày/giờ gốc, nút nổi không bị tab đáy che, hiển thị tên `[U+202E]` & `Dọn dữ liệu cũ` |
