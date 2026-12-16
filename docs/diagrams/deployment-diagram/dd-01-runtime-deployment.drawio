@@ -176,7 +176,7 @@
         <mxCell id="funnel" value="hhoangsonw.tail4a2284.ts.net&#10;HTTPS -> localhost:8080 (máy self-host)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="node_funnel">
           <mxGeometry x="30" y="46" width="300" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="autodeploy" value="scripts/auto-deploy.sh (launchd, mỗi 180s)&#10;PR merge của hhoangsonnw + CI verify -> build, health /actuator/health, rollback image :previous" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#FFF2CC;strokeColor=#B08900;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=6;fontSize=10;" vertex="1" parent="node_ops">
+        <mxCell id="autodeploy" value="scripts/auto-deploy.sh (launchd macOS self-host, mỗi 180s)&#10;PR merge của hhoangsonnw + CI verify -> build, health /actuator/health, rollback image :previous" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#FFF2CC;strokeColor=#B08900;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=6;fontSize=10;" vertex="1" parent="node_ops">
           <mxGeometry x="25" y="190" width="620" height="46" as="geometry" />
         </mxCell>
         <mxCell id="e21" value="HTTPS rewrite /api/*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="vite" target="funnel">
@@ -185,13 +185,13 @@
         <mxCell id="e22" value="Funnel -> backend :8080" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" edge="1" parent="1" source="funnel" target="sec">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1240" y="165" />
-              <mxPoint x="395" y="165" />
+              <mxPoint x="1240" y="172" />
+              <mxPoint x="395" y="172" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e23" value="docker compose build/up backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="autodeploy" target="node_docker">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e23" value="docker compose build/up backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0;exitY=0.5;entryX=0;entryY=0.85;" edge="1" parent="1" source="autodeploy" target="node_docker">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="8" y="833" /><mxPoint x="8" y="511" /></Array></mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
