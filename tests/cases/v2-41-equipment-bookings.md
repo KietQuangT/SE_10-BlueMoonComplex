@@ -17,14 +17,14 @@ Kiến trúc tại [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), hướng 
 
 ---
 
-## Mục lục bộ ca kiểm thử (16 ca)
+## Mục lục bộ ca kiểm thử (21 ca)
 
 - **Nhóm 1: Schema V22, nâng cấp V21→V22 & phân quyền/đường dẫn mã hóa** (`EQP-01.1` – `EQP-01.3`)
 - **Nhóm 2: Quản lý danh mục dụng cụ (`ADMIN`) & đồng thời khi ngừng món** (`EQP-02.1` – `EQP-02.3`)
 - **Nhóm 3: Đặt ca 1 giờ, validate, trùng slot & trần 2 đơn/hộ** (`EQP-03.1` – `EQP-03.4`)
 - **Nhóm 4: Hủy đơn, ghi nhận trả, hộ `INACTIVE` & danh sách lịch bận** (`EQP-04.1` – `EQP-04.4`)
-- **Nhóm 5: Audit nguyên tử, rollback & ẩn thông tin hộ khác** (`EQP-05.1` – `EQP-05.1`)
-- **Nhóm 6: Giao diện mượn dụng cụ dùng chung (`V2-60`)** (`EQP-06.1`)
+- **Nhóm 5: Audit nguyên tử, rollback & ẩn thông tin hộ khác** (`EQP-05.1`)
+- **Nhóm 6: Giao diện mượn dụng cụ dùng chung (`V2-41 UI`)** (`EQP-06.1` – `EQP-06.6`)
 
 ---
 
@@ -68,8 +68,13 @@ Kiến trúc tại [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md), hướng 
 | --- | --- | --- | --- |
 | `EQP-05.1` | Lỗi ghi audit ở cả 5 thao tác (`CREATE`, `BOOK`, `CANCEL`, `RETURN`, `STOP`) đều rollback hoàn toàn (`qa20`) | Hệ thống / ADMIN / RESIDENT | Cả 5 trường hợp khi `AuditService.record` ném lỗi đều trả `500`, dữ liệu DB quay về y nguyên snapshot trước giao dịch, thực hiện lại khi hết lỗi đạt `200`/`201` |
 
-## Nhóm 6: Giao diện mượn dụng cụ dùng chung (`V2-60`)
+## Nhóm 6: Giao diện mượn dụng cụ dùng chung (`V2-41 UI`)
 
 | Mã | Ca kiểm thử | Vai trò | Kỳ vọng |
 | --- | --- | --- | --- |
-| `EQP-06.1` | Giao diện `ADMIN` quản lý/ghi nhận trả dụng cụ & `RESIDENT` xem lịch ca trống/đặt/hủy (`V2-60`) | ADMIN, RESIDENT | Giao diện hiển thị đúng quyền, ca 1 giờ tròn, thông báo lỗi rõ ràng và dùng được trên điện thoại thật *(chuyển UI sang `V2-60` theo **D51**)* |
+| `EQP-06.1` | Hợp đồng API mượn dụng cụ, chuẩn hóa giờ Việt Nam & hỗ trợ `safeText` (`equipment-api.test.ts`, `equipment-time.test.ts`) | RESIDENT, ADMIN | Gọi đủ 4 endpoint GET phân trang `0-based`, `POST` tạo món/đặt ca đúng JSON (không khóa lạ), `cancel`/`stop`/`return` không body; kiểm actor trước `POST`; ánh xạ đủ mã lỗi V2-41 tiếng Việt; tính cửa sổ 8 ngày `+07:00`, ranh giới `> now` và `<= now + 168h`, đủ `strip` và escape ký tự bidi/control |
+| `EQP-06.2` | Màn hình cư dân: lưới 24 ca theo 4 khung giờ, `EQUIPMENT_SLOT_TAKEN`, hộ thiếu/`INACTIVE` & hủy đơn (`equipment-booking.test.tsx`, `equipment-qa-routes.test.tsx`) | RESIDENT | Hiển thị đủ 24 ca chia 4 nhóm, tự khóa slot quá `+168h` (`UIQ-02`); làm mới slot khi trùng ca (`EQUIPMENT_SLOT_TAKEN`); khóa đặt khi `HOUSEHOLD_REQUIRED` hoặc `INACTIVE` nhưng vẫn cho xem lịch/hủy đơn trước `slotStart`; phân trang `1-based → 0-based` `[10,20,50,100]` |
+| `EQP-06.3` | Màn hình `ADMIN`: tạo/ngừng dụng cụ (100 Unicode code points) & danh sách đơn chỉ cho `Ghi trả` từ `slotStart` (`equipment-booking.test.tsx`, `equipment-qa-writes.test.tsx`) | ADMIN | Kiểm 0/101 code point và cắt trắng `1` code point khi tạo món (`UIQ-04`); cho phép ngừng dụng cụ đang hoạt động; bảng đơn `ADMIN` chỉ hiện nút `Ghi trả` từ `slotStart` trở đi và không bao giờ hiện `Hủy đơn` |
+| `EQP-06.4` | Route guard 3 vai trò, hết phiên `401`, ép đổi mật khẩu, `403`, chế độ `demo`, render text thuần & giữ 4 tab đáy (`equipment-qa-routes.test.tsx`) | RESIDENT, ADMIN, ACCOUNTANT | Chặn `ACCOUNTANT` cả 4 đường dẫn (`/admin/equipment*`, `/resident/equipment*`), tách quyền `ADMIN` vs `RESIDENT` trước khi gọi API (`UIQ-05`); `401` giữ luồng quay lại sau đăng nhập, phát hiện `PASSWORD_CHANGE_REQUIRED` đưa sang Đổi mật khẩu (`UIQ-06`); escape markup XSS/HTML (`UIQ-10`); giữ trang Hộ & 4 tab đáy (`UIQ-11`) |
+| `EQP-06.5` | Xử lý ghi bất định (mạng / `HTTP 503` không retry), cách ly cờ bất định theo tài khoản/hộ & không lưu token vào storage (`equipment-qa-writes.test.tsx`) | RESIDENT, ADMIN | Cả 5 thao tác `book`/`cancel`/`create`/`stop`/`return` khi rớt mạng hoặc `503` chỉ gửi đúng 1 `POST` kèm CSRF và không tự retry (`UIQ-08`); ánh xạ chuẩn thông báo 403/404/409 kèm bước tiếp theo (`UIQ-07`); không ghi token/định danh vào `localStorage`/`sessionStorage` và cô lập cờ bất định theo tài khoản/hộ (`UIQ-09`) |
+| `EQP-06.6` | Kiểm thử thực tế trên điện thoại thật (`NFR-006`) & chạy lại ma trận hiển thị/bàn phím đầy đủ trên bản gộp `main` | RESIDENT, ADMIN | Xác nhận thao tác đặt/hủy/ngừng/trả mượt mà trên thiết bị di động thật (`NFR-006`) và xác nhận lại toàn bộ ma trận responsive/keyboard trên mã nguồn sau khi gộp `main` (`0badcc5` trở đi) |
