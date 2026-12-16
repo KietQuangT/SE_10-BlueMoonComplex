@@ -72,7 +72,7 @@ tạo kỳ thu hàng loạt, audit và kiểm soát chống thu trùng.
 
 ### 5.2. Ngoài phạm vi v1 hoặc cần chốt thêm
 
-- VNeID, QR, ví điện tử, thanh toán tự động.
+- QR, ví điện tử, thanh toán tự động.
 - Phí xe và tiện ích nếu chưa có AC v1 được phê duyệt.
 - Thông báo/push, phản ánh, khách thăm, mượn đồ, camera.
 - Chat cộng đồng và các dịch vụ tòa nhà mở rộng.

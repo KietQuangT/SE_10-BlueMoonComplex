@@ -565,3 +565,26 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - Đo ở `fa17d47` (schema V1..V11), 15 tra cứu, hai mức: 10.000 và 120.000 hóa đơn. p95 cao nhất 504,3 ms, max 506,8 ms (ngưỡng 3.000 ms).
 - Không đổi mã sản phẩm, chỉ mục hay migration. Danh sách khoản thu của kế toán tăng theo tổng số hóa đơn (xem báo cáo).
 - Chưa đo sau v2 (V2-70).
+
+### V2-R6, V2-40 UI, V2-41 UI — bổ sung bộ ca và báo cáo kiểm thử — 16/12/2026
+
+- Đã bổ sung và merge vào `main` các bộ ca đặc tả và báo cáo kiểm thử trong `tests/`:
+  - `V2-R6`: `tests/cases/v2-r6-password-version.md` (PR `#142`, `2a34ded`) và `tests/report/v2-r6-password-version.md` (PR `#143`, `d7b8965`).
+  - `V2-40 UI`: `tests/cases/v2-40-visitors.md` (PR `#144`, `08358de`) và `tests/report/v2-40-visitors.md` (PR `#145`, `20a6348`).
+  - `V2-41 UI`: `tests/cases/v2-41-equipment-bookings.md` (PR `#146`, `2987f7c`) và `tests/report/v2-41-equipment-bookings.md` (PR `#147`, `21e5e79`).
+- Giới hạn điện thoại thật của phần khách thăm và mượn dụng cụ đã được kiểm bổ sung trên thiết bị thật trong lượt `V2-71` (16/12/2026); vẫn chưa đo qua Vercel/Funnel.
+
+### V2-R5 — tick, 16/12/2026
+
+- Đối chiếu trên `main@40105db`, 12 ca `VR5-01.1`–`VR5-04.3`: **10/12 Đạt (83,33%)**, **2 Không đạt** (`tests/cases/v2-r5-bug-recheck-and-ui.md` PR `#148` `9d97c08`, `tests/report/v2-r5-bug-recheck-and-ui.md` PR `#149` `3ae53a1`).
+- Vitest mục tiêu 11 tệp S06/S09/S10: **11/11 tệp, 80/80 test Pass** (`10.86s`). Playwright MCP chạy với backend JAR thật (`127.0.0.1:8080`) và MySQL 9.7.4 (`127.0.0.1:3322`, `+00:00`).
+- Chạy lại lỗi mở: `BUG-001` (`VR5-01.1` Không đạt — vẫn tái hiện: `GET /api/v1/system/info` 200 và `GET /api/v1/accounts` 401 đều có `X-Request-Id` nhưng `0` dòng log mới trên tổng 78 dòng); `BUG-002` (`VR5-01.2` Không đạt — runtime `ADMIN` mở `/accountant/fee-rates` trả 200 OK chỉ đọc khớp D25, nhưng `tests/cases/routes.md` mục `ROUTE-20.ADMIN` vẫn kỳ vọng `403`); `BUG-003` (`VR5-01.3` Đạt — đã đóng, 0 vết `tools/dev` trong `tests/README.md`, `scripts/` có đủ script vận hành).
+- Kiểm UI còn thiếu: S06 UI (khai báo tạm vắng, gợi ý `GET /api/v1/residents/suggest?q=Ho`, duyệt, xác nhận trở về + `audit_log: RESIDENT_RETURNED`, `Escape` đóng modal, 360×800 không tràn ngang), S09 UI→API (thu 150.000đ + 50.000đ + hủy phiếu 200 `VOIDED`, audit `RECEIPT_RECORDED`/`RECEIPT_VOIDED`, dư nợ quay về 250.000đ), S10 UI 360px sáng/tối (`/resident/invoices` và `/resident/invoices/1`, `docScrollWidth=345 <= 360`, lọc `PARTIALLY_PAID`, 0 request ghi, phiếu #2 không lộ người thu/lý do hủy gốc).
+
+### V2-71 — E2E, hồi quy và thử nghiệm điện thoại thật — 16/12/2026 (chưa tick)
+
+- Đối chiếu trên `main@9d97c08`, 13 ca `E2E2-01.1`–`E2E2-05.2`: **10/13 Đạt (76,92%)**, **2 Không đạt**, **1 Chưa thực thi** (`tests/cases/v2-71-e2e-acceptance.md` PR `#150` `7dc1223`, `tests/report/v2-71-e2e-acceptance.md` PR `#151` `21f3777`).
+- Hồi quy tự động: Frontend `npm test -- --maxWorkers=1` đạt **75/75 tệp, 820/820 test Pass** (`300.79s`) và `npm run build` (`tsc -b && vite build`) Pass (`3.86s`). Backend trên Windows/MySQL 9.7.4 cục bộ: Surefire **532/534 Pass**, 2 error tại `BackupCliSafetyTest` (`Files.setPosixFilePermissions` không hỗ trợ trên Windows; loại trừ lớp này `-Dtest=*Test,!BackupCliSafetyTest` đạt **531/531 Pass**); Failsafe `-Pintegration verify` có quyền `CREATE DATABASE` (0 skip) đạt **499/503 Pass**, 3 failure + 1 error (`NotificationIT.schemaRejectsEveryInvalidTargetAndForeignKey:176`, `DebtReminderIT.qa11` SQL `3D000` *No database selected*, `qa12:364`, `qa27:506`).
+- E2E trên backend thật + gói local `scripts/`: đạt cả 3 luồng (`nhắc nợ 410.000đ → tạo yêu cầu QR → kế toán xác nhận CONFIRMED → phiếu thu #1 QR_SIM POSTED, debt_after=0 → biên lai /accountant/receipts/1 và /resident/receipts/1`; `phản ánh kèm ảnh PNG 1.035 byte → ADMIN xem ảnh 200, phân công "Tổ kỹ thuật điện nước" IN_PROGRESS → COMPLETED → cư dân thấy "Đã hoàn thành" + 2 thông báo`; `cách ly chéo hộ 3/3 HTTP 404, RBAC 7/7 HTTP 403`; `node --check scripts/seed-demo.mjs` thoát 0).
+- Thử nghiệm điện thoại thật qua Wi-Fi LAN (`http://172.21.47.121:5173`): người dùng xác nhận đạt cả 5 mục kiểm tra; DB `bluemoon_v271_e2e` ghi nhận `payment_requests #2` (`410000`, `CANCELLED`), `feedback #2` (`NEW`) kèm `feedback_images #2` (`image/jpeg`, `1.412.953` byte), `visitors #1`, `equipment_bookings #1` (`BOOKED`), `22` dòng `audit_log`.
+- Phần còn lại (`E2E2-05.2` chưa thực thi): chưa đo hiệu năng sau v2 (`V2-70`), chưa chạy lại `BackupCliSafetyTest` và `-Pintegration` trên host Linux/MySQL 8.4 sạch, chưa đo giới hạn thân request qua Vercel/Funnel và chưa ghi model/trình duyệt điện thoại, chưa lập biên bản nghiệm thu và chưa có chữ ký chấp nhận lỗi mở của PO.

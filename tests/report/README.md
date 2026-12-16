@@ -69,3 +69,17 @@ Báo cáo chi tiết và kết quả thực thi tại [s12-agency-packages.md](s
 - Toàn bộ `./mvnw -Pintegration verify` trên MySQL 8.4 trống: **464 unit và 193 integration**, 0 lỗi; thêm 62 test (23 + 7 unit, 18 WebMvc, 14 integration). 8/8 kiểm thử đột biến làm test thất bại.
 - Quan sát: nhãn metadata của tệp gói không được in đậm (`createBoldStyle` không gán font); xem mục 4 của báo cáo.
 
+## Kiểm thử Sprint 2 (v2) cập nhật ngày 16/12/2026
+
+Các bộ ca và báo cáo kiểm thử bổ sung đã hợp nhất vào `main` qua PR `#142`–`#151`:
+
+| Task / Phạm vi | Tổng ca | Đạt | Không đạt | Chưa thực thi | PR | Báo cáo |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| `V2-R6` (Phiên bản mật khẩu) | 12 | 9 | 0 | 3 | `#142`, `#143` | [v2-r6-password-version.md](v2-r6-password-version.md) |
+| `V2-40` (Khách thăm hộ & UI) | 22 | 21 | 0 | 1 | `#144`, `#145` | [v2-40-visitors.md](v2-40-visitors.md) |
+| `V2-41` (Mượn dụng cụ & UI) | 21 | 20 | 0 | 1 | `#146`, `#147` | [v2-41-equipment-bookings.md](v2-41-equipment-bookings.md) |
+| `V2-R5` (Chạy lại lỗi mở & S06/S09/S10 UI) | 12 | 10 | 2 | 0 | `#148`, `#149` | [v2-r5-bug-recheck-and-ui.md](v2-r5-bug-recheck-and-ui.md) |
+| `V2-71` (E2E, hồi quy & điện thoại thật) | 13 | 10 | 2 | 1 | `#150`, `#151` | [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md) |
+
+Ghi chú: Hai ca kiểm trên điện thoại thật của `V2-40` (`VIS-05.6`) và `V2-41` (`EQP-06.6`) trong các báo cáo riêng ở thời điểm lập giữ trạng thái Chưa thực thi, sau đó đã được kiểm thực tế trên điện thoại thật qua Wi-Fi LAN trong lượt `V2-71` (`E2E2-05.1`); chi tiết xem [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md) và [docs/VALIDATION.md](../../docs/VALIDATION.md).
+

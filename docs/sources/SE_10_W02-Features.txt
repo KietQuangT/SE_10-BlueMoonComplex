@@ -3,7 +3,6 @@
 1,EP-01,FE-002: Hồ sơ và mật khẩu,Tự sửa hồ sơ cá nhân và đổi mật khẩu khi cần.
 2,EP-01,FE-003: Bảo mật và quyền truy cập,"Dữ liệu cư dân, hộ và thanh toán chỉ đến người có quyền."
 3,EP-01,FE-004: Truy vết thao tác,Biết thành viên nào trong Ban đã thực hiện từng thao tác.
-4,EP-01,FE-005: Định danh VNeID,Đăng nhập bằng VNeID để định danh và đồng bộ cư dân.
 5,EP-01,FE-006: Truy cập không cần cài app,Sử dụng dịch vụ mà không phải cài thêm ứng dụng.
 6,EP-01,FE-007: Giao diện dễ sử dụng,"Giao diện đơn giản, thao tác dễ hiểu và phù hợp nhiều lứa tuổi."
 7,EP-02,FE-008: Hồ sơ hộ và nhân khẩu,"Thêm, sửa, xóa hồ sơ hộ, căn hộ và các thành viên cư trú."
