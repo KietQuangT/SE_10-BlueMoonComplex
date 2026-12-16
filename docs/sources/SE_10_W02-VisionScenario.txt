@@ -7,8 +7,6 @@
  FE-003"
 3,VIS-04,Kiểm tra người đã thao tác,Ban quản trị,Lịch sử thao tác theo người dùng.,Có căn cứ đối chiếu.,Chưa chốt,"RAW-04
  FE-004"
-4,VIS-05,Đề xuất định danh VNeID,Ban quản trị,Kết nối VNeID sau khi được duyệt.,Xác minh định danh cư dân.,Chưa chốt,"RAW-05
- FE-005"
 5,VIS-06,Truy cập không cần cài app,Cư dân,Kênh truy cập không cần cài app.,Giảm trở ngại cài đặt.,Chưa chốt,"RAW-06
  FE-006"
 6,VIS-07,Thực hiện thao tác đơn giản,Cư dân,Giao diện dễ dùng cho nhiều lứa tuổi.,Giảm khó khăn thao tác.,Chưa chốt,"RAW-07

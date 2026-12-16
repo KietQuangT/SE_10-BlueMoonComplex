@@ -26,10 +26,6 @@
  Given Ban quản trị chọn hồ sơ cư dân đã rời đi,
  When nhấn 'Vô hiệu hóa',
  Then tài khoản này lập tức bị logout và không thể đăng nhập lại.",3,Should,Bảo mật thông tin nội bộ của chung cư.,Chưa phân công,Trace: US-004 -> EP-01 -> FE-004; RAW-04; ASIS-01; VIS-04. Phạm vi v1.0.
-4,PBI-005,Đăng nhập bằng tài khoản VNeID,"Là Cư dân, tôi muốn đăng nhập bằng VNeID để không phải nhớ thêm một mật khẩu mới và chứng minh danh tính dễ dàng.","• Liên kết thành công:
- Given hệ thống kết nối API VNeID,
- When Cư dân chọn đăng nhập bằng VNeID,
- Then hệ thống đối chiếu số CCCD và cấp quyền truy cập.",8,Could,Tăng tính tiện ích và xác thực danh tính mức độ cao.,Chưa phân công,Trace: US-005 -> EP-01 -> FE-005; RAW-05; VIS-05. Phạm vi v2.0.
 5,PBI-006,Cư dân xem danh sách thành viên hộ,"Là Cư dân, tôi muốn xem danh sách các thành viên trong gia đình đang được BQL lưu trữ để kiểm tra xem có thiếu sót ai không.","• Thành công:
  Given Cư dân vào mục 'Hộ gia đình',
  When màn hình tải xong,
