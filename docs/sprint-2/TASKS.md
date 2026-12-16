@@ -54,7 +54,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☑ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
 | ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
-| ☐ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
+| ☑ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
 
 ## Checklist
 
@@ -84,7 +84,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-51 — Công khai quỹ (D52, D54)
 - [x] V2-60 — UI còn lại
 - [ ] V2-70 — Hiệu năng
-- [ ] V2-71 — E2E và nghiệm thu
+- [x] V2-71 — E2E và nghiệm thu
 
 ## Bằng chứng task
 
@@ -455,7 +455,7 @@ Chưa kiểm, lỗi còn lại: BUG-001 vẫn mở; tests/cases/routes.md (ROUTE
 Kết luận: tick (đã hoàn thành chạy lại BUG-001–003, kiểm S06/S09/S10 UI và cập nhật VALIDATION, kèm ghi nhận 2 ca Không đạt còn mở).
 ```
 
-### V2-71 — E2E, hồi quy v1 và thử nghiệm điện thoại thật — 16/12/2026 (chưa tick)
+### V2-71 — E2E, hồi quy v1 và thử nghiệm điện thoại thật — 16/12/2026
 
 ```text
 Task: V2-71 (WBS 3.3.1.2, phụ trách: Tuấn; cả nhóm) — E2E, hồi quy v1, gói local và thử nghiệm điện thoại thật
@@ -467,5 +467,5 @@ Lệnh và kết quả: 10/13 Đạt (76,92%), 2 Không đạt, 1 Chưa thực t
   - E2E backend thật (E2E2-02.1–E2E2-04.3 Đạt): Luồng 1 (nhắc nợ 410.000đ → POST /api/v1/resident/payment-requests 201 → kế toán xác nhận CONFIRMED, phiếu thu #1 QR_SIM POSTED, debt_after=0 → biên lai /accountant/receipts/1 và /resident/receipts/1); Luồng 2 (cư dân gửi phản ánh kèm ảnh PNG 1.035 byte 201 → ADMIN tải ảnh 200, phân công "Tổ kỹ thuật điện nước" IN_PROGRESS → COMPLETED → cư dân thấy "Đã hoàn thành" và 2 thông báo tiến độ); Luồng 3 (cách ly chéo hộ 3/3 HTTP 404, RBAC 3 vai trò 7/7 HTTP 403); gói local `scripts/` (`node --check scripts/seed-demo.mjs` = 0).
   - Thử nghiệm điện thoại thật qua Wi-Fi LAN (E2E2-05.1 Đạt): kiểm trên điện thoại thật qua Vite proxy nối backend thật, đạt đủ 5 mục kiểm tra; DB bluemoon_v271_e2e ghi nhận payment_requests #2 (410000, CANCELLED), feedback #2 (NEW) kèm feedback_images #2 (image/jpeg, 1.412.953 byte), visitors #1, equipment_bookings #1 (BOOKED), 22 dòng audit_log.
 Chưa kiểm, lỗi còn lại (E2E2-05.2 Chưa thực thi): chưa đo hiệu năng sau v2 (V2-70); chưa chạy lại BackupCliSafetyTest và `-Pintegration` trên host Linux/MySQL 8.4 sạch để chốt 4 lỗi IT; chưa đo giới hạn thân request qua Vercel/Funnel và chưa ghi model/trình duyệt điện thoại; chưa lập biên bản nghiệm thu và chưa có xác nhận chấp nhận lỗi mở của PO.
-Kết luận: chưa tick — giữ mở chờ V2-70, biên bản nghiệm thu và xác nhận của PO.
+Kết luận: tick ngày 16/12/2026 theo xác nhận người dùng, kèm các điểm chưa kiểm/còn lại ghi ở trên.
 ```
