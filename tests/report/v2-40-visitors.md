@@ -3,7 +3,7 @@
 - **Tệp đặc tả nguồn:** [`tests/cases/v2-40-visitors.md`](../cases/v2-40-visitors.md)
 - **Báo cáo tổng hợp:** [`tests/report/README.md`](README.md)
 - **Danh mục lỗi liên quan:** [`tests/report/01-bao-cao-loi.md`](01-bao-cao-loi.md)
-- **Phạm vi kiểm thử:** 17 ca từ `VIS-01.1` đến `VIS-05.1` của phân hệ đăng ký khách thăm cho hộ, giới hạn 10 lượt/hộ/ngày giờ Việt Nam, tra cứu/ẩn/dọn dữ liệu sau 30 ngày (Task `V2-40`, `PBI-009`, `US-032`, quyết định **D50**, `V21__visitors.sql`). Toàn bộ 16 ca backend (`VIS-01.1` – `VIS-04.4`) Đạt qua `VisitorIT` (**23/23**); ca giao diện `VIS-05.1` **Bị chặn** vì phần UI thuộc `V2-60`.
+- **Phạm vi kiểm thử:** 22 ca từ `VIS-01.1` đến `VIS-05.6` của phân hệ đăng ký khách thăm cho hộ, giới hạn 10 lượt/hộ/ngày giờ Việt Nam, tra cứu/ẩn/dọn dữ liệu sau 30 ngày cùng toàn bộ giao diện cư dân & `ADMIN` (Task `V2-40` + PR `#133` giao diện khách thăm, `PBI-009`, `US-032`, quyết định **D50**, `V21__visitors.sql`). 16 ca backend (`VIS-01.1` – `VIS-04.4`) Đạt qua `VisitorIT` (**23/23** trên `main@40105db`); 5 ca giao diện tự động (`VIS-05.1` – `VIS-05.5`) Đạt qua 5 tệp Vitest/RTL (**148/148** tests Pass); ca `VIS-05.6` (kiểm 18 bước trên điện thoại thật tại [`v2-40-visitor-phone-checklist.md`](../cases/v2-40-visitor-phone-checklist.md)) giữ trạng thái **Chưa thực thi**.
 
 ---
 
@@ -11,27 +11,30 @@
 
 | Chỉ tiêu | Giá trị |
 | --- | --- |
-| Tổng số ca kiểm thử | **17** |
-| Số ca Đạt (Pass) | **16** |
+| Tổng số ca kiểm thử | **22** |
+| Số ca Đạt (Pass) | **21** |
 | Số ca Không đạt (Fail) | **0** |
-| Số ca Bị chặn (Blocked) | **1** |
-| Số ca Chưa thực thi (Not run) | **0** |
-| **Tỷ lệ Đạt** | **94.12%** |
+| Số ca Bị chặn (Blocked) | **0** |
+| Số ca Chưa thực thi (Not run) | **1** |
+| **Tỷ lệ Đạt** | **95.45%** |
 
 ---
 
 ## 2. Môi trường và bằng chứng thực thi
 
-- **Môi trường chạy (ngày 12/12/2026, `main` tại commit `f919012`):**
-  - Hệ điều hành: Windows, JDK `21.0.13` (Temurin), Maven Wrapper (`mvnw.cmd`).
-  - MySQL: `mysqld 9.7.4` chạy cô lập trên `127.0.0.1:3319`, schema trống `bluemoon_it` (áp Flyway `V1`–`V22`, dọn sạch sau khi hoàn tất).
-- **Lệnh và kết quả thực thi thực tế:**
-  - Backend Unit/WebMvc (`.\mvnw.cmd -B -ntp test "-Dtest=!BackupCliSafetyTest,*Test"`): **531/531 Đạt**, 0 failures, 0 errors, 0 skipped, `BUILD SUCCESS` (`AuditServiceTest`: **29/29 Pass**).
-  - Package backend (`.\mvnw.cmd -B -ntp -DskipTests package`): **`BUILD SUCCESS`**.
-  - Tổ hợp integration mục tiêu với quyền `CREATE DATABASE` trên MySQL cô lập (để các bài test nâng cấp migration `qa02`/`qa17`/`qa22` chạy thay vì skip): `EquipmentIT` (**22/22**) + `FeedbackIT` (**26/26**) + `FeedbackProgressIT` (**15/15**) + `VisitorIT` (**23/23**) + 4 ca nâng cấp trước đó (`CustomFeeIT#qa22`, `PaymentConfirmationIT#qa26`, `DebtReminderIT#qa01+qa02`) → **90/90 Đạt, 0 failures, 0 errors, 0 skipped, `BUILD SUCCESS`**.
-  - Ngữ cảnh hồi quy toàn bộ `-Pintegration`: lượt chạy đầy đủ ban đầu (453 tests) dùng quyền CI `bluemoon_it.*` và múi giờ mặc định `UTC+7` của `mysqld` Windows sau 17:00 VN phát sinh 32 Errors + 2 Failures ở các suite hóa đơn/thanh toán (`INVALID_PAID_ON` lệch ngày UTC), 8 Skips có chủ đích (`CREATE DATABASE`) và 1 Fail môi trường đã biết trên MySQL `9.7.4` ở `NotificationIT#schemaRejectsEveryInvalidTargetAndForeignKey:176` (đạt trên MySQL `8.4` của CI). Sau khi đặt `SET GLOBAL time_zone = '+00:00'` khớp MySQL UTC của CI và chạy lại cả 5 class hóa đơn/thanh toán đạt **80/80 Pass, 0 Failures, 0 Errors** (1 Skip `PaymentConfirmationIT#qa26` dưới quyền CI).
+- **Cập nhật chạy lại cả Backend + Frontend UI (ngày 16/12/2026, `main` tại commit `40105db`):**
+  - **Frontend (`frontend/`):** Windows, Node.js, Vitest `3.2.7` (`jsdom`), `tsc -b`, Vite `6.4.5`.
+    - Chạy trực tiếp 5 tệp kiểm thử giao diện khách thăm (`npm test -- --reporter=verbose src/test/v2-40-visitors.test.tsx src/test/visitor-validation.test.tsx src/test/visitors-api.test.ts src/test/visitors-draft.test.tsx src/test/visitors-routes.test.tsx`): **5/5 tệp, 148/148 tests Đạt** (`v2-40-visitors.test.tsx`: **60/60**, `visitor-validation.test.tsx`: **32/32**, `visitors-api.test.ts`: **26/26**, `visitors-routes.test.tsx`: **20/20**, `visitors-draft.test.tsx`: **10/10**).
+    - Toàn bộ suite frontend (`npm test -- --maxWorkers=1`): **75/75 tệp, 820/820 tests Đạt**, 0 failures.
+    - Build production (`npm run build` — `tsc -b && vite build`): **Thành công** trong `2.62s` (`dist/index.html 1.39 kB`, `dist/assets/index-CtfI5r8g.css 142.13 kB`, `dist/assets/index-BXjnlImr.js 933.28 kB`).
+  - **Backend (`backend/`):** Windows, JDK `21.0.13` (Temurin), `mysqld 9.7.4` cô lập trên `127.0.0.1:3321` với `--default-time-zone=+00:00` (áp Flyway `V1`–`V25`, đã cấp quyền `CREATE DATABASE` để `qa17_upgradeFrom20` chạy không skip, dọn sạch sau khi hoàn tất):
+    - Unit/WebMvc (`.\mvnw.cmd -B -ntp test "-Dtest=!BackupCliSafetyTest,*Test"`): **531/531 Đạt**, `.\mvnw.cmd -B -ntp -DskipTests package`: **`BUILD SUCCESS`**.
+    - Tổ hợp integration mục tiêu (`PasswordChangeIT,VisitorIT,EquipmentIT`): **58/58 Đạt** (`VisitorIT` **23/23**, `EquipmentIT` **22/22**, `PasswordChangeIT` **13/13**), 0 failures, 0 errors, 0 skipped.
+- **Lịch sử nền Backend trước đó (ngày 12/12/2026, `main` tại commit `f919012`, MySQL `9.7.4` `127.0.0.1:3319`):**
+  - Tổ hợp mục tiêu (`EquipmentIT` 22/22 + `FeedbackIT` 26/26 + `FeedbackProgressIT` 15/15 + `VisitorIT` 23/23 + 4 ca nâng cấp) đạt **90/90**; hồi quy full `-Pintegration` trên Windows `UTC+7` gặp 32 Errors + 2 Failures (`INVALID_PAID_ON`), sau khi đặt `SET GLOBAL time_zone = '+00:00'` chạy lại 5 class thanh toán đạt **80/80**, giữ 1 Fail môi trường đã biết trên MySQL `9.7.4` tại `NotificationIT:176`.
 - **Số liệu trực tiếp cho V2-40:**
-  - `VisitorIT`: **23/23 Đạt** (gồm cả `qa17_upgradeFrom20`).
+  - Backend `VisitorIT`: **23/23 Đạt** (gồm `qa17_upgradeFrom20` trên schema tới `V25`).
+  - Frontend `V2-40`: **5/5 tệp, 148/148 tests Đạt**.
 
 ---
 
@@ -55,13 +58,18 @@
 | `VIS-04.2` | Ẩn tự động sau 30 ngày cho cả cư dân & `ADMIN`; `POST /purge` xóa đúng mốc và tách biệt bảng khác (`qa15`, `qa21`) | ✅ Đạt | `VisitorIT#qa15_purgeBoundary`, `VisitorIT#qa21_adminHidesExpiredBeforePurge` |
 | `VIS-04.3` | Rollback khi lỗi ghi audit `VISITOR_REGISTERED` và `VISITOR_PURGED` (`qa14`) | ✅ Đạt | `VisitorIT#qa14_auditRollback` |
 | `VIS-04.4` | Không rò rỉ tên khách, biển số ra log, `audit_log` hay phản hồi lỗi (`qa13`) | ✅ Đạt | `VisitorIT#qa13_privateData` |
-| `VIS-05.1` | Giao diện cư dân đăng ký/xem khách thăm (escape ký tự RTL/control theo **D50**) & giao diện `ADMIN` tra cứu/dọn (`V2-60`) | ⛔ Bị chặn | Giao diện cư dân & quản trị thuộc tác vụ `V2-60` chưa triển khai trên `main@f919012` ([`docs/sprint-2/TASKS.md`](../../docs/sprint-2/TASKS.md)) |
+| `VIS-05.1` | Lớp API, chuẩn hóa/validate giờ Việt Nam & bản nháp theo tài khoản/hộ | ✅ Đạt | `visitors-api.test.ts` (**26/26 Pass**), `visitor-validation.test.tsx` (**32/32 Pass**), `visitors-draft.test.tsx` (**10/10 Pass**) |
+| `VIS-05.2` | Route guard 3 vai trò, menu điều hướng, 4 tab đáy cư dân, lối tắt `Hộ gia đình của tôi` & chế độ `demo` | ✅ Đạt | `visitors-routes.test.tsx` (**20/20 Pass**) |
+| `VIS-05.3` | Màn hình danh sách & form `RESIDENT`: phân trang, hộ `INACTIVE`/chưa gắn hộ, trần 10 lượt, chống gửi đôi & escape HTML/ký tự ẩn (**D50**) | ✅ Đạt | `v2-40-visitors.test.tsx` (các ca danh sách & form cư dân — nằm trong **60/60 Pass**) |
+| `VIS-05.4` | Xử lý hết phiên `401` (gồm `UI-11` bỏ qua 401 muộn) & kết quả bất định không tự gửi lại | ✅ Đạt | `v2-40-visitors.test.tsx` (các ca `401`, `UI-11`, mất phản hồi/5xx — nằm trong **60/60 Pass**) |
+| `VIS-05.5` | Sổ đăng ký `ADMIN` & xác nhận dọn dữ liệu quá 30 ngày | ✅ Đạt | `v2-40-visitors.test.tsx` (các ca `AdminVisitorsPage` & `Dọn dữ liệu cũ` — nằm trong **60/60 Pass**) |
+| `VIS-05.6` | Kiểm thử 18 bước giao diện & thao tác thực tế trên điện thoại thật theo [`v2-40-visitor-phone-checklist.md`](../cases/v2-40-visitor-phone-checklist.md) | ⬜ Chưa thực thi | Đã lập checklist 18 bước tại [`v2-40-visitor-phone-checklist.md`](../cases/v2-40-visitor-phone-checklist.md), chờ kiểm trực tiếp trên thiết bị di động thật (`NFR-006`) |
 
 ---
 
-## 4. Phát hiện và lưu ý kỹ thuật (`docs/sprint-2/TASKS.md`)
+## 4. Phát hiện và lưu ý kỹ thuật (`docs/sprint-2/TASKS.md` & `docs/VALIDATION.md`)
 
 1. **Mức đáp ứng `PBI-009`:** `V2-40` hiện đạt một phần theo quyết định **D50** (chưa có vai trò Bảo vệ / `Guard` và chưa có thông báo cho `ADMIN` khi cư dân đăng ký khách).
-2. **Yêu cầu escape ở Frontend (**D50**) & giới hạn Tomcat:** Trường `visitorName` chấp nhận ký tự điều khiển RTL/control/ZWJ nên giao diện ở `V2-60` bắt buộc phải escape/render an toàn; ngoài ra cấu hình `server.tomcat.max-swallow-size=32MB` được dùng để xử lý ngưỡng payload lớn.
+2. **Yêu cầu escape ở Frontend (**D50**) & giới hạn Tomcat:** Trường `visitorName` chấp nhận ký tự điều khiển RTL/control/ZWJ nên giao diện phải escape/render an toàn (`VisitorName`, gán nhãn `[U+202E]` và ký tự ẩn như soft hyphen, Hangul filler, tag chars); cấu hình `server.tomcat.max-swallow-size=32MB` được dùng để xử lý ngưỡng payload lớn.
 3. **Nguy cơ deadlock chéo phân hệ & lưu trữ backup:** Nếu cùng một tài khoản vừa gửi phản ánh (`V2-32`) vừa đăng ký khách thăm (`V2-40`) đồng thời, thứ tự khóa ngược nhau giữa bảng `users` và `households` có thể gây deadlock (`500` và rollback sạch giao dịch); đồng thời bản sao lưu CSDL trước khi chạy `purge` vẫn lưu giữ tên/biển số khách quá 30 ngày (phạm vi rà soát của `V2-R3`).
-4. **Phạm vi UI (`VIS-05.1`):** Giao diện cư dân và `ADMIN` thuộc `V2-60`.
+4. **Giới hạn phần giao diện (`VIS-05.6` & ghi nhận từ `docs/VALIDATION.md`):** Chưa kiểm trên điện thoại thật, qua Vercel/Tailscale Funnel hay bằng trình đọc màn hình; trong repo hiện vẫn còn lưu ý `FeedbackComposerPage` (ở `V2-60`) vẫn giữ mẫu xử lý 401 muộn kiểu cũ chưa áp dụng sửa `UI-11` như `VisitorRegistrationPage`.
