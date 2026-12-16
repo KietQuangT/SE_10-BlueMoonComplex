@@ -270,8 +270,6 @@ export function ReportPackagesPage(): React.ReactElement {
     <div className="wayfinding-page finance-page">
       {header}
 
-      <p className="notice-box notice-info">Kiểm tra giấy phép trước khi tạo gói. Cơ quan chức năng không có tài khoản trong hệ thống.</p>
-
       {SHOW_DEV_TOOLS && (
         <section className="notice-box notice-warning" aria-label="Quy trình xử lý yêu cầu cơ quan">
           <strong>Quy trình BQT:</strong> nhận yêu cầu và kiểm tra giấy phép bên ngoài hệ thống, tạo gói trong phạm vi hộ, xem trước rồi nhờ ADMIN khác duyệt. BQT tải tệp và bàn giao ngoài hệ thống; ứng dụng chỉ lưu mã tham chiếu tối thiểu.

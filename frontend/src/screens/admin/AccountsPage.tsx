@@ -320,9 +320,6 @@ export function AccountsPage(): React.ReactElement {
           </>
         )}
       </section>
-      <p className="field-hint admin-footnote">
-        Ghi nhận chuyển đi không tự khóa tài khoản. Nếu cần chặn đăng nhập, hãy vô hiệu hóa tài khoản tương ứng tại đây.
-      </p>
 
       <ConfirmDialog
         open={Boolean(target)}

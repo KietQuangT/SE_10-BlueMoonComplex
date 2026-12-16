@@ -170,7 +170,6 @@ export function VisitorRegistrationPage() {
       </button>
       <header className="vis-pagehead">
         <h1 className="screen-title">Đăng ký khách</h1>
-        <p className="screen-desc">Nhập thông tin của một khách cho lượt đến này.</p>
       </header>
 
       {uncertain ? (

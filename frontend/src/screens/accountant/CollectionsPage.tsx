@@ -113,8 +113,6 @@ export function CollectionsPage({ readOnly = false }: { readOnly?: boolean }) {
         </div>
       )}
 
-      <p className="notice-box notice-info">{readOnly ? 'Ban quản trị chỉ tra cứu các giao dịch thu tiền.' : 'Kiểm tra căn hộ và số tiền trước khi xác nhận thu tiền mặt.'}</p>
-
       <section className="surface-box" aria-labelledby="demo-collections-title">
         <div className="box-toolbar">
           <h2 id="demo-collections-title" className="box-title">Các khoản đang nợ phí ({filteredInvoices.length} khoản)</h2>
