@@ -112,25 +112,14 @@ export function LoginPage(): React.ReactElement {
               <small>Complex</small>
             </div>
           </div>
-          <div className="login-art-index">
-            MIDNIGHT PRINT<br />
-            01 · VĂN PHÚ
-          </div>
         </header>
 
         <div className="login-exhibition-copy">
           <p className="login-exhibition-title">
             Không gian sống.<span>Quản lý an tâm.</span>
           </p>
-          <p className="login-exhibition-desc">
-            Hệ thống quản lý cư trú và tài chính của chung cư BlueMoon.
-          </p>
         </div>
 
-        <footer className="login-exhibition-footer">
-          <span>VĂN PHÚ · HÀ NỘI</span>
-          <span>BLUEMOON / 2026</span>
-        </footer>
       </section>
 
       <main id="login-main" className="login-main" tabIndex={-1}>
@@ -140,12 +129,8 @@ export function LoginPage(): React.ReactElement {
           <ThemeToggle />
         </div>
         <div className="login-card" role="group" aria-labelledby="login-form-title">
-          <div className="login-kicker">
-            Cổng thông tin cư dân &amp; ban quản lý
-            {mode === 'demo' ? <span className="badge badge-assumed">Chế độ Demo</span> : null}
-          </div>
+          {mode === 'demo' ? <div className="login-kicker"><span className="badge badge-assumed">Chế độ Demo</span></div> : null}
           <h1 id="login-form-title" className="login-card-title">Đăng nhập</h1>
-          <p className="login-intro">Sử dụng tài khoản do Ban quản lý cung cấp.</p>
 
           {navState?.passwordChanged ? (
             <div className="banner banner-success" role="status">

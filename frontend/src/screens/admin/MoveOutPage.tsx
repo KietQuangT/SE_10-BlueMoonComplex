@@ -225,9 +225,6 @@ export function MoveOutPage(): React.ReactElement {
                   />
                 </div>
               </div>
-              <p className="notice-box admin-form-note">
-                Ghi nhận chuyển đi không tự khóa tài khoản. Nếu cần, thực hiện riêng tại Danh sách tài khoản.
-              </p>
             </div>
             <div className="form-foot">
               <button type="submit" className="btn btn-primary">

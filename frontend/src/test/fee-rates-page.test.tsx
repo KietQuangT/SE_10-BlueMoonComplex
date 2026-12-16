@@ -51,7 +51,6 @@ it('shows administrators read-only access', async () => {
   state.role = 'ADMIN';
   render(<FeeRatesPage />);
   await screen.findByText('7.000,50 đ');
-  expect(screen.getByText(/Bạn chỉ xem được/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Thêm đơn giá|Sửa|Xóa/ })).not.toBeInTheDocument();
 });
 it.each(['0', '1.001', '10000000000'])('rejects invalid price %s and defaults to next month', async (price) => {
