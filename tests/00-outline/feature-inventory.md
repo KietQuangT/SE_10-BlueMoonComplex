@@ -192,7 +192,7 @@ Backend và màn M-20 có API trên local `main`; ACCOUNTANT thao tác, ADMIN ch
 7. **Số liệu kiểm thử trong README** là tại thời điểm ghi nhận; không dùng để xác nhận hành vi hiện tại.
 
 ## 6. Ngoài phạm vi v1 (không test như chức năng)
-QR/VNeID, ticket, khách thăm, mượn đồ, tạm trú, thông báo qua hộp thư, email thật, thanh toán trực tuyến, Redis, Kafka, JWT (AGENTS.md:10,18,25; REQUIREMENTS.md mục V2).
+QR, ticket, khách thăm, mượn đồ, tạm trú, thông báo qua hộp thư, email thật, thanh toán trực tuyến, Redis, Kafka, JWT (AGENTS.md:10,18,25; REQUIREMENTS.md mục V2).
 
 ## 7. Nguồn đã đối chiếu
 - Backend: `backend/src/main/java/vn/edu/se10/bluemoon/` — controller ở `identity/api`, `residency/api`, `billing/api`, `payment/api`, `systeminfo/api`; `config/SecurityConfig.java`; `payment/application/PaymentService.java`.

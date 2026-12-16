@@ -6,7 +6,6 @@
 4,RAW-05,Ban quản trị,"Muốn ghi nhận các biến động nhân khẩu như chuyển đến, chuyển đi, sinh, mất, tạm trú và tạm vắng.",FR,Feature / User Story,Quản lý biến động nhân khẩu
 5,RAW-06,Ban quản trị,Muốn lưu lịch sử biến động nhân khẩu để có thể tra cứu lại.,FR,Feature / User Story,Lưu lịch sử biến động
 6,RAW-07,Ban quản trị,Muốn cư dân xác nhận trước khi Ban quản trị thay đổi thông tin cá nhân hoặc hộ gia đình của họ.,FR,User Story / Acceptance Criteria,Quy trình xác thực thay đổi
-7,RAW-08,Ban quản trị,Muốn sử dụng VNeID để định danh và hỗ trợ đồng bộ thông tin cư dân.,FR,Feature / Product Backlog,Tích hợp định danh điện tử
 8,RAW-09,Ban quản trị,Muốn tạo và quản lý danh mục các khoản thu của chung cư thay cho việc theo dõi thủ công.,FR,Feature / Product Backlog,Quản lý danh mục thu phí
 9,RAW-10,Ban quản trị,Muốn phân biệt khoản thu bắt buộc và khoản đóng góp tự nguyện để quản lý và thống kê riêng.,FR,Feature / Product Backlog,Phân loại khoản thu
 10,RAW-11,Ban quản trị,Muốn hệ thống tự động tính phí dịch vụ và phí quản lý của từng hộ dựa trên diện tích căn hộ.,FR,Feature / User Story,Tính phí tự động

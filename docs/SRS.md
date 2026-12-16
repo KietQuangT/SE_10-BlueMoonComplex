@@ -10,7 +10,7 @@
 
 Tài liệu đặc tả yêu cầu v1 của hệ thống quản lý chung cư BlueMoon và làm căn cứ thiết kế, triển khai, kiểm thử và nghiệm thu. Yêu cầu mô tả **đích cần đạt**; sự hiện diện của endpoint hoặc mã nguồn không tự chứng minh yêu cầu đã được nghiệm thu. Trạng thái thực hiện và bằng chứng được theo dõi tại [TASKS](./sprint-1/TASKS.md) và [VALIDATION](./VALIDATION.md).
 
-Phạm vi v1 theo WBS đã chọn gồm PBI-001–004, 006–008, 010–013, 015, 021–023, cùng CRUD hộ/nhân khẩu, kỳ thu và audit cần cho các luồng này. Các tính năng QR/VNeID, phí xe/tiện ích, ticket/phản ánh, khách thăm, mượn đồ, thông báo riêng và công khai quỹ không thuộc v1 theo WBS. Không coi nhãn v1 trong backlog cũ là quyết định mở rộng phạm vi.
+Phạm vi v1 theo WBS đã chọn gồm PBI-001–004, 006–008, 010–013, 015, 021–023, cùng CRUD hộ/nhân khẩu, kỳ thu và audit cần cho các luồng này. Các tính năng QR, phí xe/tiện ích, ticket/phản ánh, khách thăm, mượn đồ, thông báo riêng và công khai quỹ không thuộc v1 theo WBS. Không coi nhãn v1 trong backlog cũ là quyết định mở rộng phạm vi.
 
 Nguồn ưu tiên: [DECISIONS](./DECISIONS.md) cho quyết định đã xác nhận; [REQUIREMENTS](./REQUIREMENTS.md), [ARCHITECTURE](./ARCHITECTURE.md), [kế hoạch Sprint 1](./sprint-1/PLAN.md), hợp đồng từng task và bằng chứng triển khai. [SOURCE_REVIEW](./SOURCE_REVIEW.md) ghi các mâu thuẫn trong nguồn: mã US/RAW/traceability cũ không được ghép theo số thứ tự một cách máy móc. Khi tài liệu nguồn cũ chưa cập nhật sau quyết định mới, dùng quyết định mới đã duyệt và nêu rõ điểm chưa xác nhận.
 

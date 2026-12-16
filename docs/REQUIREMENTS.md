@@ -43,7 +43,7 @@ User đã chọn WBS mới làm phạm vi v1 ngày 04/11/2026. Các AC dưới �
 
 ## V2 theo quyết định phạm vi
 
-PBI-005, 009, 014, 016–020; phí xe/tiện ích, QR/biên lai, thông báo, phản ánh, khách thăm/mượn đồ, VNeID và công khai quỹ theo WBS. Không xóa nhu cầu khỏi backlog. Thuế/ký số/camera và các yêu cầu rộng khác trong 52 US cần mapping/phạm vi riêng; không tự kéo vào Sprint 1.
+PBI-009, 014, 016–020; phí xe/tiện ích, QR/biên lai, thông báo, phản ánh, khách thăm/mượn đồ và công khai quỹ theo WBS. Không xóa nhu cầu khỏi backlog. Thuế/ký số/camera và các yêu cầu rộng khác trong 52 US cần mapping/phạm vi riêng; không tự kéo vào Sprint 1.
 
 ## Đầu vào phải chốt theo task
 

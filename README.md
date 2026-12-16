@@ -58,7 +58,7 @@
 - Đăng ký khách thăm; đặt, hủy, trả dụng cụ.
 - Sổ thu chi quỹ: kế toán ghi, ADMIN duyệt; công khai quỹ theo tháng cho cư dân.
 
-Ngoài phạm vi: đăng nhập VNeID, tích hợp ngân hàng hoặc push thật. Trạng thái nghiệm thu và phần còn thiếu: [docs/VALIDATION.md](docs/VALIDATION.md). Phạm vi chi tiết: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
+Ngoài phạm vi: tích hợp ngân hàng hoặc push thật. Trạng thái nghiệm thu và phần còn thiếu: [docs/VALIDATION.md](docs/VALIDATION.md). Phạm vi chi tiết: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 ## Công nghệ và thư viện
 
