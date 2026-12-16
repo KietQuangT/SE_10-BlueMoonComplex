@@ -11,13 +11,13 @@
         <mxCell id="browser" value="Web Browser (React + TypeScript SPA)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="node_client">
           <mxGeometry x="60" y="48" width="300" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="node_fe" value="Node 2: Frontend Host (Vite Dev Server :5173 hoặc Static Host)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="node_fe" value="Node 2: Frontend Host (Vercel production hoặc Vite Dev Server :5173)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="500" y="20" width="520" height="120" as="geometry" />
         </mxCell>
-        <mxCell id="vite" value="Vite Dev Server / Built Assets&#10;Proxy /api/* sang localhost:8080" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="node_fe">
+        <mxCell id="vite" value="Vercel (bluemooncomplex.vercel.app) / Vite Dev Server&#10;Rewrite /api/* và /actuator/health sang Funnel (dev: localhost:8080)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="node_fe">
           <mxGeometry x="70" y="46" width="380" height="56" as="geometry" />
         </mxCell>
-        <mxCell id="node_docker" value="Node 3: Docker Compose Host (compose.yaml)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+        <mxCell id="node_docker" value="Node 3: Docker Compose Host (compose.yaml + compose.selfhost.yaml, project bluemoon-public)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="20" y="180" width="1000" height="390" as="geometry" />
         </mxCell>
         <mxCell id="app_cnt" value="Container: backend (eclipse-temurin:21-jre) - Port 8080" style="swimlane;html=1;startSize=26;fillColor=#E6ECF5;swimlaneFillColor=#FFFFFF;strokeColor=#3D5A80;fontStyle=1;align=left;spacingLeft=8;container=1;collapsible=0;fontSize=11;" vertex="1" parent="node_docker">
@@ -26,10 +26,10 @@
         <mxCell id="sec" value="Spring Security Filter Chain&#10;Session + CSRF + CORS" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
           <mxGeometry x="45" y="42" width="370" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="spring" value="Spring Boot 4.0.9 App&#10;BlueMoon REST API" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
+        <mxCell id="spring" value="Spring Boot 4.0.9 App (profile selfhost)&#10;BlueMoon REST API" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
           <mxGeometry x="45" y="118" width="370" height="54" as="geometry" />
         </mxCell>
-        <mxCell id="flyway" value="Flyway Migrations V1..V11&#10;(26 tables)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
+        <mxCell id="flyway" value="Flyway Migrations V1..V25&#10;(42 tables)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
           <mxGeometry x="20" y="204" width="195" height="58" as="geometry" />
         </mxCell>
         <mxCell id="sched" value="AgencyPackageRetentionScheduler&#10;fixedDelay 60000ms" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
@@ -44,7 +44,7 @@
         <mxCell id="session_tbl" value="SPRING_SESSION &amp;&#10;SPRING_SESSION_ATTRIBUTES" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="db_cnt">
           <mxGeometry x="20" y="118" width="200" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="domain_tbl" value="Domain, Audit &amp; Agency&#10;Package Tables (24 tables)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="db_cnt">
+        <mxCell id="domain_tbl" value="Domain, Audit &amp; Agency&#10;Package Tables (40 tables)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="db_cnt">
           <mxGeometry x="240" y="118" width="200" height="62" as="geometry" />
         </mxCell>
         <mxCell id="vol" value="Docker Persistent Volume: mysql_data" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="node_docker">
@@ -165,6 +165,33 @@
               <mxPoint x="1070" y="304" />
             </Array>
           </mxGeometry>
+        </mxCell>
+      
+        <mxCell id="debt_sched" value="DebtReminderScheduler&#10;cron 08:00 Asia/Ho_Chi_Minh (nhắc nợ)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="app_cnt">
+          <mxGeometry x="20" y="276" width="420" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="node_funnel" value="Node 5: Tailscale Funnel (public HTTPS)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="20" width="360" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="funnel" value="hhoangsonw.tail4a2284.ts.net&#10;HTTPS -> localhost:8080 (máy self-host)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="node_funnel">
+          <mxGeometry x="30" y="46" width="300" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="autodeploy" value="scripts/auto-deploy.sh (launchd, mỗi 180s)&#10;PR merge của hhoangsonnw + CI verify -> build, health /actuator/health, rollback image :previous" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;fillColor=#FFF2CC;strokeColor=#B08900;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;spacingTop=6;fontSize=10;" vertex="1" parent="node_ops">
+          <mxGeometry x="25" y="190" width="620" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="e21" value="HTTPS rewrite /api/*" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="vite" target="funnel">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22" value="Funnel -> backend :8080" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" edge="1" parent="1" source="funnel" target="sec">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1240" y="165" />
+              <mxPoint x="395" y="165" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e23" value="docker compose build/up backend" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="autodeploy" target="node_docker">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
