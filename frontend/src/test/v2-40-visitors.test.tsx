@@ -153,7 +153,6 @@ describe('danh sách khách thăm của hộ', () => {
     expect(rows[1].textContent).toContain('18:30');
     expect(rows[1].textContent).toContain('29A12345');
     expect(rows[2].textContent).toContain('29MĐ112345');
-    expect(screen.getByText('Danh sách đăng ký của hộ HD-007.')).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Mã hộ' })).toBeNull();
     for (const h of ['Tên khách', 'Giờ đến', 'Biển số', 'Ngày đăng ký']) expect(screen.getByRole('columnheader', { name: h })).toBeTruthy();
     expect(screen.getByText(/Danh sách không hiển thị các lượt khách đã qua giờ đến từ đủ 30 ngày\./)).toBeTruthy();

@@ -348,18 +348,15 @@ export function AppShell(): React.ReactElement {
             </button>
           )}
         </div>
-        <div className="rail-scope">
-          <Icon name="building" size={19} />
-          <div>
-            <strong>Chung cư BlueMoon</strong>
-            {household ? (
-              <>
-                <span>Căn {household.apartmentCode} · {household.householdCode}</span>
-                <span>{household.address} · {formatAreaM2(household.areaM2)}</span>
-              </>
-            ) : <span>Văn Phú · Hà Nội</span>}
+        {household ? (
+          <div className="rail-scope">
+            <Icon name="building" size={19} />
+            <div>
+              <strong>Căn {household.apartmentCode} · {household.householdCode}</strong>
+              <span>{household.address} · {formatAreaM2(household.areaM2)}</span>
+            </div>
           </div>
-        </div>
+        ) : null}
         <nav className="rail-nav" role={menuOpen ? 'menu' : undefined} aria-label="Menu tài khoản và điều hướng">
           {groups.map((group) => (
             <div className="rail-group" key={group.heading} role="group" aria-label={group.heading}>

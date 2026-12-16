@@ -135,7 +135,6 @@ function ApiFeeRatesPage() {
   };
   return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode="M-20" contract="api-live" tierLabel="Mức C" title="Đơn giá các loại phí" description="Đơn giá áp dụng theo tháng. Đơn giá của tháng hiện tại và các tháng đã qua không sửa được." actions={canWrite ? <button type="button" className="btn btn-primary" onClick={() => { setError(''); setSuccess(''); changeDraft({ editing: null, feeTypeId: String(types.find(isPriced)?.id ?? ''), month: nextMonth(), price: '' }); }}>Thêm đơn giá</button> : undefined} />
-    {!canWrite && <div className="banner banner-info">Bạn chỉ xem được đơn giá của các loại phí; chỉ Kế toán được thêm, sửa hoặc xóa.</div>}
     {success && <div className="banner banner-success" role="status">{success}</div>}
     {error && !draft && !deleting && <div className="banner banner-error" role="alert">{error}</div>}
     {draft && <div className="surface-box surface-box-pad" role="region" aria-label={draft.editing ? 'Sửa đơn giá' : 'Thêm đơn giá'}><h2 className="box-title">{draft.editing ? 'Sửa đơn giá' : 'Thêm đơn giá'}</h2><form className="stack-form" noValidate onSubmit={(e) => void save(e)}>

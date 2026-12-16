@@ -114,7 +114,6 @@ export function ReportDownloadsPage(): React.ReactElement {
         <header className="screen-header">
           <div>
             <h1 className="screen-title">Tải báo cáo</h1>
-            <p className="screen-desc">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
           </div>
         </header>
         <section className="panel p-6 mt-4">
@@ -395,7 +394,6 @@ export function ReportDownloadsPage(): React.ReactElement {
       <header className="screen-header">
         <div>
           <h1 className="screen-title">Tải báo cáo</h1>
-          <p className="screen-desc">Xuất dữ liệu báo cáo sang định dạng Excel (.xlsx)</p>
         </div>
       </header>
 

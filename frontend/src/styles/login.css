@@ -25,20 +25,12 @@
 }
 
 [data-theme="light"] .login-brand small,
-[data-theme="light"] .login-art-index,
-[data-theme="light"] .login-exhibition-title span,
-[data-theme="light"] .login-exhibition-desc,
-[data-theme="light"] .login-exhibition-footer {
+[data-theme="light"] .login-exhibition-title span {
   color: #284e76;
 }
 
-[data-theme="light"] .login-exhibition-footer {
-  border-color: #91adbf;
-}
-
 .login-exhibition-header,
-.login-exhibition-copy,
-.login-exhibition-footer {
+.login-exhibition-copy {
   position: relative;
 }
 
@@ -79,23 +71,13 @@
   letter-spacing: .13em;
 }
 
-.login-art-index {
-  margin-top: 3px;
-  color: #b1c2d1;
-  font-size: 10px;
-  line-height: 1.6;
-  letter-spacing: .1em;
-  text-align: right;
-}
-
 .login-exhibition-copy {
   max-width: 590px;
   margin-top: auto;
-  margin-bottom: 23px;
 }
 
 .login-exhibition-title {
-  margin: 0 0 12px;
+  margin: 0;
   font: normal clamp(35px, 4.1vw, 63px)/1.07 Georgia, 'Times New Roman', serif;
   letter-spacing: -1.9px;
   text-wrap: balance;
@@ -104,25 +86,6 @@
 .login-exhibition-title span {
   display: block;
   color: #9ebed7;
-}
-
-.login-exhibition-desc {
-  max-width: 350px;
-  margin: 0;
-  color: #c6d3de;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.login-exhibition-footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 13px;
-  border-top: 1px solid #9db4ca44;
-  color: #b4c4d2;
-  font-size: 10px;
-  letter-spacing: .07em;
 }
 
 .login-main {
@@ -189,16 +152,11 @@
 }
 
 .login-card-title {
-  margin: 0 0 9px;
+  margin: 0 0 28px;
   font-size: 39px;
   font-weight: 640;
   line-height: 1.15;
   letter-spacing: -1.2px;
-}
-
-.login-intro {
-  margin: 0 0 24px;
-  color: var(--ink-primary);
 }
 
 .login-field {
@@ -255,10 +213,6 @@
     padding: max(27px, env(safe-area-inset-top)) 25px 23px max(25px, env(safe-area-inset-left));
   }
 
-  .login-art-index {
-    font-size: 9px;
-  }
-
   .login-exhibition-title {
     font-size: clamp(32px, 4.5vw, 49px);
   }
@@ -304,11 +258,6 @@
     font-size: 36px;
     line-height: 1.06;
     letter-spacing: -1px;
-  }
-
-  .login-exhibition-desc,
-  .login-exhibition-footer {
-    display: none;
   }
 
   .login-main {

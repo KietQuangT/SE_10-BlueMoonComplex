@@ -150,7 +150,6 @@ export function ApiCollectionsPage() {
   if (previousActor.current !== actor) return <SkeletonRows rows={3} />;
   return <div className="wayfinding-page finance-page">
     <ScreenHeader screenCode="M-21" contract="api-live" tierLabel="Mức C" title={accountant ? 'Thu tiền mặt tại quầy' : 'Tra cứu thu tiền'} description="Tra cứu hóa đơn, công nợ và số dư nộp thừa của hộ." />
-    <p className="notice-box notice-info">{accountant ? 'Kiểm tra căn hộ và số tiền trước khi xác nhận thu tiền mặt.' : 'Ban quản trị chỉ tra cứu các giao dịch thu tiền.'}</p>
     {storageError && <div className="notice-box notice-danger" role="alert">{storageError}</div>}
     {error && <div className="notice-box notice-danger" role="alert">{error}</div>}
     {success && <div className="notice-box" role="status">{success}</div>}

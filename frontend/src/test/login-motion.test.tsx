@@ -29,10 +29,13 @@ it('lets the visitor pause and resume the decorative login background', () => {
 
 it('renders the Midnight Print exhibition with a stable canvas and the existing form controls', () => {
   const { container } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
-  expect(screen.getByText(/MIDNIGHT PRINT/)).toBeInTheDocument();
+  expect(screen.queryByText(/MIDNIGHT PRINT/)).not.toBeInTheDocument();
   expect(screen.getByText('Không gian sống.')).toBeInTheDocument();
   expect(screen.getByText('Quản lý an tâm.')).toBeInTheDocument();
-  expect(screen.getByText('Hệ thống quản lý cư trú và tài chính của chung cư BlueMoon.')).toBeInTheDocument();
+  expect(screen.queryByText('Hệ thống quản lý cư trú và tài chính của chung cư BlueMoon.')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Sử dụng tài khoản do Ban quản lý cung cấp/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/BLUEMOON \/ 2026/)).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Đăng nhập' })).toBeInTheDocument();
   const art = container.querySelector('canvas.bm-login-art');
   expect(art).toBeInTheDocument();
   fireEvent.change(screen.getByPlaceholderText('Nhập tên đăng nhập'), { target: { value: 'bluemoon' } });

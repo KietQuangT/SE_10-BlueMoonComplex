@@ -216,7 +216,6 @@ export function FeedbackComposerPage() {
       </button>
       <header className="fb-pagehead">
         <h1 className="screen-title">Gửi phản ánh</h1>
-        <p className="screen-desc">Mô tả vấn đề để ban quản trị có thể hỗ trợ bạn.</p>
       </header>
 
       {uncertain ? (
