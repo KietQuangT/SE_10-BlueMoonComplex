@@ -3,7 +3,7 @@
 - **Tệp đặc tả nguồn:** [`tests/cases/v2-41-equipment-bookings.md`](../cases/v2-41-equipment-bookings.md)
 - **Báo cáo tổng hợp:** [`tests/report/README.md`](README.md)
 - **Danh mục lỗi liên quan:** [`tests/report/01-bao-cao-loi.md`](01-bao-cao-loi.md)
-- **Phạm vi kiểm thử:** 16 ca từ `EQP-01.1` đến `EQP-06.1` của phân hệ quản lý danh mục dụng cụ dùng chung (`ADMIN`), đặt ca 1 giờ tròn giờ Việt Nam tối đa 7 ngày, giới hạn 2 đơn `BOOKED` sắp tới mỗi hộ, hủy đơn, ghi nhận trả & ngừng dụng cụ (Task `V2-41`, `PBI-010`, `US-033`, quyết định **D51**, `V22__equipment.sql`). Toàn bộ 15 ca backend (`EQP-01.1` – `EQP-05.1`) Đạt qua `EquipmentIT` (**22/22**); ca giao diện `EQP-06.1` **Bị chặn** vì phần UI thuộc `V2-60`.
+- **Phạm vi kiểm thử:** 21 ca từ `EQP-01.1` đến `EQP-06.6` của phân hệ quản lý danh mục dụng cụ dùng chung (`ADMIN`), đặt ca 1 giờ tròn giờ Việt Nam tối đa 7 ngày, giới hạn 2 đơn `BOOKED` sắp tới mỗi hộ, hủy đơn, ghi nhận trả, ngừng dụng cụ và toàn bộ giao diện cư dân & `ADMIN` (Task `V2-41` + PR `#135` giao diện mượn dụng cụ, `PBI-010`, `US-033`, quyết định **D51**, `V22__equipment.sql`). 15 ca backend (`EQP-01.1` – `EQP-05.1`) Đạt qua `EquipmentIT` (**22/22** trên `main@40105db`); 5 ca giao diện tự động (`EQP-06.1` – `EQP-06.5`) Đạt qua 5 tệp Vitest/RTL (**61/61** tests Pass); ca `EQP-06.6` (điện thoại thật `NFR-006` & rà lại ma trận hiển thị/bàn phím trên bản gộp `main`) giữ trạng thái **Chưa thực thi**.
 
 ---
 
@@ -11,27 +11,30 @@
 
 | Chỉ tiêu | Giá trị |
 | --- | --- |
-| Tổng số ca kiểm thử | **16** |
-| Số ca Đạt (Pass) | **15** |
+| Tổng số ca kiểm thử | **21** |
+| Số ca Đạt (Pass) | **20** |
 | Số ca Không đạt (Fail) | **0** |
-| Số ca Bị chặn (Blocked) | **1** |
-| Số ca Chưa thực thi (Not run) | **0** |
-| **Tỷ lệ Đạt** | **93.75%** |
+| Số ca Bị chặn (Blocked) | **0** |
+| Số ca Chưa thực thi (Not run) | **1** |
+| **Tỷ lệ Đạt** | **95.24%** |
 
 ---
 
 ## 2. Môi trường và bằng chứng thực thi
 
-- **Môi trường chạy (ngày 12/12/2026, `main` tại commit `f919012`):**
-  - Hệ điều hành: Windows, JDK `21.0.13` (Temurin), Maven Wrapper (`mvnw.cmd`).
-  - MySQL: `mysqld 9.7.4` chạy cô lập trên `127.0.0.1:3319`, schema trống `bluemoon_it` (áp Flyway `V1`–`V22`, dọn sạch sau khi hoàn tất).
-- **Lệnh và kết quả thực thi thực tế:**
-  - Backend Unit/WebMvc (`.\mvnw.cmd -B -ntp test "-Dtest=!BackupCliSafetyTest,*Test"`): **531/531 Đạt**, 0 failures, 0 errors, 0 skipped, `BUILD SUCCESS` (`AuditServiceTest`: **29/29 Pass**).
-  - Package backend (`.\mvnw.cmd -B -ntp -DskipTests package`): **`BUILD SUCCESS`**.
-  - Tổ hợp integration mục tiêu với quyền `CREATE DATABASE` trên MySQL cô lập (để các bài test nâng cấp migration `qa02`/`qa17`/`qa22` chạy thay vì skip): `EquipmentIT` (**22/22**) + `FeedbackIT` (**26/26**) + `FeedbackProgressIT` (**15/15**) + `VisitorIT` (**23/23**) + 4 ca nâng cấp trước đó (`CustomFeeIT#qa22`, `PaymentConfirmationIT#qa26`, `DebtReminderIT#qa01+qa02`) → **90/90 Đạt, 0 failures, 0 errors, 0 skipped, `BUILD SUCCESS`**.
-  - Ngữ cảnh hồi quy toàn bộ `-Pintegration`: lượt chạy đầy đủ ban đầu (453 tests) dùng quyền CI `bluemoon_it.*` và múi giờ mặc định `UTC+7` của `mysqld` Windows sau 17:00 VN phát sinh 32 Errors + 2 Failures ở các suite hóa đơn/thanh toán (`INVALID_PAID_ON` lệch ngày UTC), 8 Skips có chủ đích (`CREATE DATABASE`) và 1 Fail môi trường đã biết trên MySQL `9.7.4` ở `NotificationIT#schemaRejectsEveryInvalidTargetAndForeignKey:176` (đạt trên MySQL `8.4` của CI). Sau khi đặt `SET GLOBAL time_zone = '+00:00'` khớp MySQL UTC của CI và chạy lại cả 5 class hóa đơn/thanh toán đạt **80/80 Pass, 0 Failures, 0 Errors** (1 Skip `PaymentConfirmationIT#qa26` dưới quyền CI).
+- **Cập nhật chạy lại cả Backend + Frontend UI (ngày 16/12/2026, `main` tại commit `40105db`):**
+  - **Frontend (`frontend/`):** Windows, Node.js, Vitest `3.2.7` (`jsdom`), `tsc -b`, Vite `6.4.5`.
+    - Chạy trực tiếp 5 tệp kiểm thử giao diện mượn dụng cụ (`npm test -- --reporter=verbose src/test/equipment-api.test.ts src/test/equipment-booking.test.tsx src/test/equipment-qa-routes.test.tsx src/test/equipment-qa-writes.test.tsx src/test/equipment-time.test.ts`): **5/5 tệp, 61/61 tests Đạt** (`equipment-qa-writes.test.tsx`: **22/22**, `equipment-qa-routes.test.tsx`: **16/16**, `equipment-time.test.ts`: **9/9**, `equipment-booking.test.tsx`: **8/8**, `equipment-api.test.ts`: **6/6**).
+    - Toàn bộ suite frontend (`npm test -- --maxWorkers=1`): **75/75 tệp, 820/820 tests Đạt**, 0 failures.
+    - Build production (`npm run build` — `tsc -b && vite build`): **Thành công** trong `2.62s` (`dist/index.html 1.39 kB`, `dist/assets/index-CtfI5r8g.css 142.13 kB`, `dist/assets/index-BXjnlImr.js 933.28 kB`).
+  - **Backend (`backend/`):** Windows, JDK `21.0.13` (Temurin), `mysqld 9.7.4` cô lập trên `127.0.0.1:3321` với `--default-time-zone=+00:00` (áp Flyway `V1`–`V25`, đã cấp quyền `CREATE DATABASE` để `qa22_upgradeFrom21` chạy không skip, dọn sạch sau khi hoàn tất):
+    - Unit/WebMvc (`.\mvnw.cmd -B -ntp test "-Dtest=!BackupCliSafetyTest,*Test"`): **531/531 Đạt**, `.\mvnw.cmd -B -ntp -DskipTests package`: **`BUILD SUCCESS`**.
+    - Tổ hợp integration mục tiêu (`PasswordChangeIT,VisitorIT,EquipmentIT`): **58/58 Đạt** (`EquipmentIT` **22/22**, `VisitorIT` **23/23**, `PasswordChangeIT` **13/13**), 0 failures, 0 errors, 0 skipped.
+- **Lịch sử nền Backend trước đó (ngày 12/12/2026, `main` tại commit `f919012`, MySQL `9.7.4` `127.0.0.1:3319`):**
+  - Tổ hợp mục tiêu (`EquipmentIT` 22/22 + `FeedbackIT` 26/26 + `FeedbackProgressIT` 15/15 + `VisitorIT` 23/23 + 4 ca nâng cấp) đạt **90/90**; hồi quy full `-Pintegration` trên Windows `UTC+7` gặp 32 Errors + 2 Failures (`INVALID_PAID_ON`), sau khi đặt `SET GLOBAL time_zone = '+00:00'` chạy lại 5 class thanh toán đạt **80/80**, giữ 1 Fail môi trường đã biết trên MySQL `9.7.4` tại `NotificationIT:176`.
 - **Số liệu trực tiếp cho V2-41:**
-  - `EquipmentIT`: **22/22 Đạt** (gồm cả `qa22_upgradeFrom21`).
+  - Backend `EquipmentIT`: **22/22 Đạt** (gồm `qa22_upgradeFrom21` trên schema tới `V25`).
+  - Frontend `V2-41`: **5/5 tệp, 61/61 tests Đạt**.
 
 ---
 
@@ -54,13 +57,18 @@
 | `EQP-04.3` | Hộ `INACTIVE` (kể cả chuyển `INACTIVE` lúc đang khóa) cấm đặt mới nhưng vẫn xem & hủy (`qa15`) | ✅ Đạt | `EquipmentIT#qa15_inactiveHousehold` |
 | `EQP-04.4` | Lịch slot đã chiếm (`?date=YYYY-MM-DD`, ẩn hộ) và danh sách đơn cư dân/`ADMIN` kèm phân trang/lọc (`qa16`, `qa17`) | ✅ Đạt | `EquipmentIT#qa16_takenSlots`, `EquipmentIT#qa17_lists` |
 | `EQP-05.1` | Lỗi ghi audit ở cả 5 thao tác (`CREATE`, `BOOK`, `CANCEL`, `RETURN`, `STOP`) đều rollback hoàn toàn (`qa20`) | ✅ Đạt | `EquipmentIT#qa20_auditRollback` |
-| `EQP-06.1` | Giao diện `ADMIN` quản lý/ghi nhận trả dụng cụ & `RESIDENT` xem lịch ca trống/đặt/hủy (`V2-60`) | ⛔ Bị chặn | Giao diện quản trị & cư dân thuộc tác vụ `V2-60` chưa triển khai trên `main@f919012` ([`docs/sprint-2/TASKS.md`](../../docs/sprint-2/TASKS.md)) |
+| `EQP-06.1` | Hợp đồng API mượn dụng cụ, chuẩn hóa giờ Việt Nam & hỗ trợ `safeText` | ✅ Đạt | `equipment-api.test.ts` (**6/6 Pass**), `equipment-time.test.ts` (**9/9 Pass**) |
+| `EQP-06.2` | Màn hình cư dân: lưới 24 ca theo 4 khung giờ, `EQUIPMENT_SLOT_TAKEN`, hộ thiếu/`INACTIVE` & hủy đơn | ✅ Đạt | `equipment-booking.test.tsx` (các ca `ResidentEquipmentPage` & `ResidentEquipmentBookings` — nằm trong **8/8 Pass**), `equipment-qa-routes.test.tsx` (`UIQ-02`, `UIQ-03`) |
+| `EQP-06.3` | Màn hình `ADMIN`: tạo/ngừng dụng cụ (100 Unicode code points) & danh sách đơn chỉ cho `Ghi trả` từ `slotStart` | ✅ Đạt | `equipment-booking.test.tsx` (các ca `AdminEquipmentBookings & AdminEquipmentPage` — nằm trong **8/8 Pass**), `equipment-qa-writes.test.tsx` (`UIQ-04`) |
+| `EQP-06.4` | Route guard 3 vai trò, hết phiên `401`, ép đổi mật khẩu, `403`, chế độ `demo`, render text thuần & giữ 4 tab đáy | ✅ Đạt | `equipment-qa-routes.test.tsx` (**16/16 Pass**, gồm `UIQ-05`, `UIQ-06`, `UIQ-10`, `UIQ-11`) |
+| `EQP-06.5` | Xử lý ghi bất định (mạng / `HTTP 503` không retry), cách ly cờ bất định theo tài khoản/hộ & không lưu token vào storage | ✅ Đạt | `equipment-qa-writes.test.tsx` (**22/22 Pass**, gồm `UIQ-07`, `UIQ-08`, `UIQ-09`) |
+| `EQP-06.6` | Kiểm thử thực tế trên điện thoại thật (`NFR-006`) & chạy lại ma trận hiển thị/bàn phím đầy đủ trên bản gộp `main` | ⬜ Chưa thực thi | Chưa thử trên thiết bị di động thật (`NFR-006`), và ma trận hiển thị/bàn phím đầy đủ trước đó mới chạy ở bản trước gộp `main` (`15bb03c`) |
 
 ---
 
-## 4. Phát hiện và lưu ý kỹ thuật (`docs/sprint-2/TASKS.md`)
+## 4. Phát hiện và lưu ý kỹ thuật (`docs/sprint-2/TASKS.md` & `docs/VALIDATION.md`)
 
 1. **Kiểm tra không rò rỉ PII ra log:** Kiểm chứng không ghi PII ra log ở phân hệ `equipment` chủ yếu dựa trên rà soát tĩnh vì module không ghi application log.
 2. **Thứ tự phản hồi & ưu tiên lỗi chưa tách ca riêng:** Thứ tự sắp xếp/bộ khóa trả về của `GET /equipment` và thứ tự ưu tiên lỗi giữa `HOUSEHOLD_INACTIVE` và `NOT_FOUND` hiện chưa có test riêng độc lập.
 3. **Khả năng deadlock đồng thời & chéo luồng:** Khi `cancel` hoặc `return` chạy đồng thời với `book` trên cùng một dụng cụ, hoặc khi cùng tài khoản thực hiện luồng khóa chéo `users` → `households` đồng thời với phân hệ khác, có thể phát sinh deadlock (`500`, rollback sạch toàn bộ giao dịch).
-4. **Phạm vi UI (`EQP-06.1`):** Giao diện `ADMIN` tạo/ngừng/ghi nhận trả và giao diện `RESIDENT` xem lịch slot/đặt/hủy thuộc `V2-60`.
+4. **Giới hạn phần giao diện (`EQP-06.6` & ghi nhận từ `docs/VALIDATION.md`):** Chưa thử trên thiết bị điện thoại thật (`NFR-006`); ma trận hiển thị/bàn phím đầy đủ chạy ở commit `15bb03c` trước khi gộp `main`; màn `ADMIN` trên desktop dùng nút `36px` theo quy ước chung của thanh phân trang; và `npm audit` vẫn ghi nhận 4 lỗ hổng có sẵn từ thư viện `main` (`package*.json` không đổi).
