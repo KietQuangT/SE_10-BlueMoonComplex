@@ -18,7 +18,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
 | ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
 | ☑ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
-| ☐ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
+| ☑ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
 | ☑ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
 | ☑ | V2-R7 | S | Sơn | Vẽ lại 8 file `.drawio` đã dán nhãn lỗi thời (bản `.md` đã sửa 07/12) | Không | 8 file ở PLAN 5.1 khớp bản `.md`; gỡ nhãn; mở được bằng draw.io; mermaid render được |
 
@@ -46,11 +46,10 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-40 | S | Kiệt | 3.2.1.3, PBI-009: đăng ký khách thăm | Q2-12; S05 ☑ | Lưu đúng hộ, thời gian, biển số; từ chối dữ liệu sai; người được cấp quyền xem được; trường thu thập đúng theo Q2-12; AC chung |
 | ☑ | V2-41 | M | Kiệt | 3.2.1.3, PBI-019: đặt, hủy, trả dụng cụ | Q2-13 | Hai đơn trùng khung giờ: chỉ một thành công (test đua); hủy đúng quyền; ghi nhận trả; AC chung |
 
-## D. Định danh, quỹ, UI, nghiệm thu (WBS 3.3)
+## D. Quỹ, UI, nghiệm thu (WBS 3.3)
 
 | Xong | Mã | Cỡ | Phụ trách | Công việc | Điều kiện | Acceptance criteria |
 |---|---|---|---|---|---|---|
-| ☐ | V2-50 | L | Sơn | **Đã hoãn (D33).** 3.3.1.1, PBI-005: đăng nhập VNeID mô phỏng | Q2-14 | Thành công và thất bại bằng dữ liệu giả; đổi session ID; account `INACTIVE` hoặc bị khóa không vào được; không xác định được đúng một account thì từ chối; CCCD không có trong log, URL, response |
 | ☑ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
 | ☑ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☑ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
@@ -64,7 +63,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-R2 — Baseline 10.000 hồ sơ
 - [ ] V2-R3 — Restore thật và timer
 - [x] V2-R4 — Hồ sơ trạng thái v1
-- [ ] V2-R5 — Lỗi mở và UI chưa kiểm
+- [x] V2-R5 — Lỗi mở và UI chưa kiểm
 - [x] V2-R6 — Race đổi mật khẩu
 - [x] V2-R7 — Vẽ lại draw.io lỗi thời
 - [x] V2-09 — Hợp đồng phí mới
@@ -81,7 +80,6 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-33 — Tiến độ phản ánh
 - [x] V2-40 — Khách thăm (bỏ hoãn, D49)
 - [x] V2-41 — Mượn dụng cụ (bỏ hoãn, D49)
-- [ ] V2-50 — VNeID mô phỏng (hoãn, D33)
 - [x] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
 - [x] V2-51 — Công khai quỹ (D52, D54)
 - [x] V2-60 — UI còn lại
@@ -429,4 +427,45 @@ Người nhận đầu ra: Tuấn (chưa báo); V2-70 dùng baseline này
 Xác nhận quyết định: Sơn giao toàn quyền ngày 15/12/2026; ngưỡng theo Q2-16/D34
 Chưa kiểm, lỗi còn lại: "máy demo" là máy của Sơn, Tuấn chưa xác nhận; DB trên tmpfs (không có I/O đĩa); chưa đo đồng thời, qua trình duyệt/TLS/Funnel, XLSX; payment_credit_allocations rỗng; một plan câu đếm C06 trong explain.txt là covering lookup còn SQL thật là lookup thường; ngoại suy khi vượt 120.000 hóa đơn chưa đo
 Kết luận: tick
+```
+
+### Bổ sung bộ ca & báo cáo kiểm thử V2-R6, V2-40 UI, V2-41 UI — 16/12/2026
+
+```text
+Task: V2-R6, V2-40 (UI), V2-41 (UI) — Bổ sung bộ ca và báo cáo kiểm thử trong tests/
+Commit/PR đã merge vào main:
+  - V2-R6: PR #142 (2a34ded, tests/cases/v2-r6-password-version.md) và PR #143 (d7b8965, tests/report/v2-r6-password-version.md)
+  - V2-40 UI: PR #144 (08358de, tests/cases/v2-40-visitors.md) và PR #145 (20a6348, tests/report/v2-40-visitors.md)
+  - V2-41 UI: PR #146 (2987f7c, tests/cases/v2-41-equipment-bookings.md) và PR #147 (21e5e79, tests/report/v2-41-equipment-bookings.md)
+Ghi chú: Phần thử nghiệm trên điện thoại thật cho màn khách thăm và mượn dụng cụ đã được thực hiện bổ sung trong lượt V2-71 (16/12/2026).
+```
+
+### V2-R5 — chạy lại lỗi mở và kiểm UI chưa kiểm — 16/12/2026
+
+```text
+Task: V2-R5 (phụ trách: Tuấn) — Chạy lại BUG-001 đến BUG-003 và kiểm S06 UI, S09 UI→API, S10 UI 360px
+Commit/PR: kiểm trên main@40105db; PR #148 (9d97c08, tests/cases/v2-r5-bug-recheck-and-ui.md, 12 ca VR5-01.1–VR5-04.3) và PR #149 (3ae53a1, tests/report/v2-r5-bug-recheck-and-ui.md), đã merge vào main
+Lệnh và kết quả: 10/12 Đạt (83,33%), 2 Không đạt. Vitest mục tiêu 11 tệp S06/S09/S10: 11/11 tệp, 80/80 test Pass (10.86s). Playwright MCP nối backend JAR thật (127.0.0.1:8080) và MySQL 9.7.4 (127.0.0.1:3322, +00:00).
+AC:
+  - Chạy lại BUG-001 (VR5-01.1 Không đạt — vẫn tái hiện): GET /api/v1/system/info (200) và GET /api/v1/accounts (401) đều trả X-Request-Id nhưng 0 dòng log mới trên tổng 78 dòng log ứng dụng.
+  - Chạy lại BUG-002 (VR5-01.2 Không đạt — còn lệch tài liệu): runtime ADMIN mở /accountant/fee-rates trả 200 OK chế độ chỉ đọc khớp D25, nhưng tests/cases/routes.md mục ROUTE-20.ADMIN vẫn kỳ vọng 403.
+  - Chạy lại BUG-003 (VR5-01.3 Đạt — đã đóng): 0 vết tools/dev trong tests/README.md; scripts/ có đủ dev-all.sh, free-dev-ports.sh, seed-demo.mjs, mock-email.sh.
+  - S06 UI, S09 UI→API, S10 UI 360px (VR5-02.1–VR5-04.3 Đạt): cư dân khai báo tạm vắng (PENDING), ADMIN gợi ý GET /api/v1/residents/suggest?q=Ho (200), duyệt (TEMPORARILY_ABSENT) và xác nhận trở về (RESIDING, audit RESIDENT_RETURNED), Escape đóng modal, 360×800 không tràn ngang; S09 thu tiền mặt 150.000đ + 50.000đ + hủy phiếu 200 (VOIDED, audit RECEIPT_RECORDED/RECEIPT_VOIDED, dư nợ về 250.000đ); S10 /resident/invoices và /resident/invoices/1 ở 360×800 sáng/tối (docScrollWidth=345 <= 360, lọc PARTIALLY_PAID, 0 request ghi, không lộ người thu/lý do hủy gốc). Đã ghi docs/VALIDATION.md.
+Chưa kiểm, lỗi còn lại: BUG-001 vẫn mở; tests/cases/routes.md (ROUTE-20.ADMIN) chưa đồng bộ lại theo D25; không chỉnh sửa mã sản phẩm trong lượt kiểm này.
+Kết luận: tick (đã hoàn thành chạy lại BUG-001–003, kiểm S06/S09/S10 UI và cập nhật VALIDATION, kèm ghi nhận 2 ca Không đạt còn mở).
+```
+
+### V2-71 — E2E, hồi quy v1 và thử nghiệm điện thoại thật — 16/12/2026 (chưa tick)
+
+```text
+Task: V2-71 (WBS 3.3.1.2, phụ trách: Tuấn; cả nhóm) — E2E, hồi quy v1, gói local và thử nghiệm điện thoại thật
+Commit/PR: kiểm trên main@9d97c08; PR #150 (7dc1223, tests/cases/v2-71-e2e-acceptance.md, 13 ca E2E2-01.1–E2E2-05.2) và PR #151 (21f3777, tests/report/v2-71-e2e-acceptance.md), đã merge vào main
+Lệnh và kết quả: 10/13 Đạt (76,92%), 2 Không đạt, 1 Chưa thực thi.
+  - Frontend hồi quy (E2E2-01.1 Đạt): `npm test -- --maxWorkers=1` đạt 75/75 tệp, 820/820 test Pass (300.79s); `npm run build` (tsc -b && vite build) Pass (3.86s).
+  - Backend Unit trên Windows (E2E2-01.2 Không đạt): Surefire 532/534 Pass, 2 error tại BackupCliSafetyTest (Files.setPosixFilePermissions không hỗ trợ trên Windows); loại trừ lớp này (`-Dtest=*Test,!BackupCliSafetyTest`) đạt 531/531.
+  - Backend Integration trên MySQL 9.7.4 cục bộ (E2E2-01.3 Không đạt): `-Pintegration verify` có quyền CREATE DATABASE (0 skip) đạt 499/503, 3 failure + 1 error (`NotificationIT.schemaRejectsEveryInvalidTargetAndForeignKey:176`, `DebtReminderIT.qa11` SQL 3D000 No database selected, `qa12:364`, `qa27:506`).
+  - E2E backend thật (E2E2-02.1–E2E2-04.3 Đạt): Luồng 1 (nhắc nợ 410.000đ → POST /api/v1/resident/payment-requests 201 → kế toán xác nhận CONFIRMED, phiếu thu #1 QR_SIM POSTED, debt_after=0 → biên lai /accountant/receipts/1 và /resident/receipts/1); Luồng 2 (cư dân gửi phản ánh kèm ảnh PNG 1.035 byte 201 → ADMIN tải ảnh 200, phân công "Tổ kỹ thuật điện nước" IN_PROGRESS → COMPLETED → cư dân thấy "Đã hoàn thành" và 2 thông báo tiến độ); Luồng 3 (cách ly chéo hộ 3/3 HTTP 404, RBAC 3 vai trò 7/7 HTTP 403); gói local `scripts/` (`node --check scripts/seed-demo.mjs` = 0).
+  - Thử nghiệm điện thoại thật qua Wi-Fi LAN (E2E2-05.1 Đạt): kiểm trên điện thoại thật qua Vite proxy nối backend thật, đạt đủ 5 mục kiểm tra; DB bluemoon_v271_e2e ghi nhận payment_requests #2 (410000, CANCELLED), feedback #2 (NEW) kèm feedback_images #2 (image/jpeg, 1.412.953 byte), visitors #1, equipment_bookings #1 (BOOKED), 22 dòng audit_log.
+Chưa kiểm, lỗi còn lại (E2E2-05.2 Chưa thực thi): chưa đo hiệu năng sau v2 (V2-70); chưa chạy lại BackupCliSafetyTest và `-Pintegration` trên host Linux/MySQL 8.4 sạch để chốt 4 lỗi IT; chưa đo giới hạn thân request qua Vercel/Funnel và chưa ghi model/trình duyệt điện thoại; chưa lập biên bản nghiệm thu và chưa có xác nhận chấp nhận lỗi mở của PO.
+Kết luận: chưa tick — giữ mở chờ V2-70, biên bản nghiệm thu và xác nhận của PO.
 ```

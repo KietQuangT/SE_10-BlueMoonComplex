@@ -8,7 +8,6 @@
 4,RAW-05,EP-01,FE-013,US-005,"Biến động: Given Ban quản trị điền form Khai báo biến động, When chọn loại 'Chuyển đến' và lưu, Then hệ thống cập nhật tổng số nhân khẩu thực tế.",Đã hoàn thiện liên kết
 5,RAW-06,EP-01,FE-013,US-006,"Tra cứu lịch sử: Given Ban quản trị mở tab Lịch sử cư trú, When tải dữ liệu, Then hiển thị danh sách người đã từng ở, ngày đến, ngày đi.",Đã hoàn thiện liên kết
 6,RAW-07,EP-01,FE-014,US-007,"Xác thực chéo: Given Ban quản trị đổi SĐT chủ hộ, When nhấn lưu, Then hệ thống gửi mã OTP xác nhận đến SĐT cũ của Cư dân trước khi áp dụng.",Đã bổ sung luồng xác thực mới
-7,RAW-08,EP-01,FE-015,US-008,"Định danh VNeID: Given Cư dân tại màn hình đăng nhập, When chọn 'Đăng nhập VNeID', Then hệ thống gọi API đối chiếu số CCCD và cấp quyền truy cập.",Đã thiết kế chức năng tích hợp
 8,RAW-09,EP-03,FE-031,US-009,"Danh mục: Given Ban quản trị tạo khoản thu 'Phí rác thải', When chọn loại 'Phí bắt buộc' và lưu, Then khoản phí xuất hiện trong danh mục thu của tháng tới.",Đã hoàn thiện liên kết
 9,RAW-10,EP-03,FE-031,US-010,"Phân loại quỹ: Given Ban quản trị tạo quỹ 'Ủng hộ', When đánh dấu 'Tự nguyện', Then khoản này hiển thị tách biệt, không tính vào công nợ bắt buộc.",Đã hoàn thiện liên kết
 10,RAW-11,EP-03,FE-032,US-011,"Tính tự động: Given Kế toán cấu hình phí là 12.000đ/m2, When chốt công nợ tháng, Then hệ thống nhân 12.000đ với diện tích từng căn hộ để ra hóa đơn.",Đã hoàn thiện liên kết

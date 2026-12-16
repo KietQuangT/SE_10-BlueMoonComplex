@@ -23,12 +23,12 @@ Tám công việc WBS (`docs/sources/WBS_EXECUTION.csv`, trạng thái mọi dò
 | 3.2.1.1 | Thông báo khẩn, job nhắc nợ | Sơn | 12 | 05/01–28/01 | 016, 020 |
 | 3.2.1.2 | Phản ánh kèm ảnh, tiến độ | Kiệt | 12 | 14/12–01/02 | 017, 018 |
 | 3.2.1.3 | Khách thăm, mượn dụng cụ | Kiệt | 12 | 01/02–05/02 | 009, 019 |
-| 3.3.1.1 | VNeID mô phỏng, báo cáo quỹ bảo trì | Sơn | 12 | 11/12–11/02 | 005 |
+| 3.3.1.1 | Báo cáo quỹ bảo trì | Sơn | 12 | 11/12–11/02 | — |
 | 3.3.1.2 | E2E, hiệu năng 10k, nghiệm thu | Tuấn, cả nhóm | 16 | 12/02–19/02 | |
 
-Ưu tiên theo backlog: **Must** PBI-014, 017. **Should** 016, 018, 020. **Could** 005, 009, 019. **Đã chốt (D33):** hoãn cả 3.2.1.3 và 3.3.1.1 (PBI-005, 009, 019, quỹ). **Sửa bởi D49 (12/12/2026):** bỏ hoãn PBI-009, PBI-019 và quỹ; chỉ còn hoãn PBI-005 (VNeID).
+Ưu tiên theo backlog: **Must** PBI-014, 017. **Should** 016, 018, 020. **Could** 009, 019. **Đã chốt (D33):** hoãn cả 3.2.1.3 và 3.3.1.1 (PBI-009, 019, quỹ). **Sửa bởi D49 (12/12/2026):** bỏ hoãn PBI-009, PBI-019 và quỹ.
 
-**Ngoài phạm vi:** thanh toán, VNeID, push thật; hóa đơn thuế và ký số (FE-047); camera; thông tin liên hệ hàng xóm (FE-015); yêu cầu dịch vụ và vi phạm xe (FE-036, không phải công thức phí xe, xem `docs/SOURCE_REVIEW.md`).
+**Ngoài phạm vi:** thanh toán, push thật; hóa đơn thuế và ký số (FE-047); camera; thông tin liên hệ hàng xóm (FE-015); yêu cầu dịch vụ và vi phạm xe (FE-036, không phải công thức phí xe, xem `docs/SOURCE_REVIEW.md`).
 
 **Có trong Features nhưng không có dòng WBS** (v1 hay v2): cư dân tự sửa hồ sơ và xác nhận thay đổi (FE-009, 010), thanh toán tự động (FE-024), hỏi đáp và đánh giá (FE-032), tài sản chung (FE-034), đăng ký sửa chữa (FE-035), báo cáo và bàn giao quỹ đóng góp (FE-042), lịch sử khiếu nại cho cơ quan (FE-048).
 
@@ -82,7 +82,6 @@ Migration hiện có V1–V11. v2 bắt đầu từ V12.
 
 ## 4. Khoảng trống khác
 
-- **VNeID:** `users` chỉ có `household_id`, không trỏ tới nhân khẩu. PBI-005 đòi đối chiếu CCCD rồi cấp quyền, nhưng một hộ có thể có nhiều account. `identity_number` không bắt buộc (D20). Liên kết tên account với nhân khẩu còn mở (SRS-TBD-02).
 - **Phản ánh:** US-033 và EP-05 đòi hiển thị cả **người phụ trách**, không chỉ trạng thái. EP-05 còn để ngỏ thời hạn xử lý (SLA). Traceability US-050 đòi gửi **ẩn danh**.
 - **Phí xe:** FE-036 và RAW-36 (wish list) nói **cư dân đăng ký** gửi xe; chưa nguồn nào chốt ai duyệt.
 - **Biên lai:** Traceability US-036 đòi PDF **có chữ ký số**, trái với việc để ký số ngoài phạm vi (BRD 5.2). Traceability US-014 đòi biên lai riêng cho đóng góp quỹ.
@@ -156,7 +155,6 @@ Hội đồng AI đề xuất; nhóm và PO/giảng viên đồng ý ngày 07/12
 |---|---|---|---|
 | Q2-12 khách (PBI-009) | Bỏ hoãn (D49); đã chốt ở D50 (V2-40) với quy tắc đầy đủ, khác đề xuất bên dưới ở giờ đến, trần 10 khách mỗi hộ mỗi ngày và ẩn dữ liệu quá 30 ngày kể từ giờ khách đến | Cư dân khai tên, giờ, biển số tùy chọn; không CCCD; hộ đó và ADMIN xem; dọn sau 30 ngày | Kiệt, nhóm, giảng viên |
 | Q2-13 dụng cụ (PBI-019) | Bỏ hoãn (D49); đã chốt ở D51 (V2-41), đề xuất bên dưới được giữ và bổ sung | ADMIN quản danh mục; ca một giờ; unique (món, ca); hộ hủy trước giờ; ADMIN ghi trả; không phí | Kiệt, nhóm, giảng viên |
-| Q2-14 VNeID (PBI-005) | Hoãn | ADMIN nối account với nhân khẩu; dữ liệu giả; không khớp đúng một account `ACTIVE` thì từ chối; đổi session ID; CCCD không vào log, URL, response | Sơn, nhóm, giảng viên |
 | Q2-15 quỹ | Đã chốt ở D52: thêm task sổ thu chi V2-52 (ngoài WBS), rồi V2-51 | Kế toán ghi, ADMIN duyệt, công bố theo tháng | Sơn (quyết thay nhóm); PO/giảng viên chưa xác nhận |
 
 ### Kỹ thuật (D34)

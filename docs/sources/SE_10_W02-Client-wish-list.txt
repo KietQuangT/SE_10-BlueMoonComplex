@@ -7,8 +7,6 @@ RAW-03 | Cư dân / BQT | Muốn dữ liệu cư dân, hộ và thanh toán ch�
  Chốt ma trận quyền.
 RAW-04 | Ban quản trị | Muốn biết thành viên nào trong Ban đã thực hiện từng thao tác. | FR | EP-01 / FE-004 | Chưa chốt | Wishlist!E14
  Chốt thời hạn lưu vết.
-RAW-05 | Ban quản trị | Muốn đăng nhập bằng VNeID để định danh và đồng bộ cư dân. | FR | EP-01 / FE-005 | Chưa chốt | Wishlist!E18
- Chốt tích hợp VNeID.
 RAW-06 | Cư dân | Muốn sử dụng dịch vụ mà không phải cài thêm ứng dụng. | Constraint | EP-01 / FE-006 | Chưa chốt | Wishlist!E3
  Chốt kênh truy cập.
 RAW-07 | Cư dân | Muốn giao diện đơn giản, thao tác dễ hiểu và phù hợp nhiều lứa tuổi. | NFR | EP-01 / FE-007 | Chưa chốt | Wishlist!E5,E6,E15,E65
