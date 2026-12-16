@@ -1,6 +1,6 @@
 ,ID,Title,Epic Owner,Description,Business value,Acceptance Criteria,Dependency & Relationship,Constraints/Assumptions,Priority,Child user stories
-0,EP-01,"Tài khoản, truy cập và bảo mật",Ban quản trị (đề xuất),"Tài khoản riêng, mật khẩu, phân quyền, truy vết và cách truy cập phù hợp cư dân.",Bảo vệ dữ liệu và giảm trở ngại sử dụng.,"Given có tài khoản riêng, When đăng nhập và thao tác, Then truy cập đúng quyền và lưu người thao tác.",Hỗ trợ EP-02 đến EP-06.,"Chốt quyền, VNeID, kênh truy cập và tiêu chí dễ dùng.",Chưa xác nhận,"US-001, US-002, US-003
- US-004, US-005, US-006
+0,EP-01,"Tài khoản, truy cập và bảo mật",Ban quản trị (đề xuất),"Tài khoản riêng, mật khẩu, phân quyền, truy vết và cách truy cập phù hợp cư dân.",Bảo vệ dữ liệu và giảm trở ngại sử dụng.,"Given có tài khoản riêng, When đăng nhập và thao tác, Then truy cập đúng quyền và lưu người thao tác.",Hỗ trợ EP-02 đến EP-06.,"Chốt quyền, kênh truy cập và tiêu chí dễ dùng.",Chưa xác nhận,"US-001, US-002, US-003
+ US-004, US-006
  US-007"
 1,EP-02,Hộ gia đình và cư trú,Ban quản trị (đề xuất),"Hồ sơ hộ, nhân khẩu, tự cập nhật, khai báo và lịch sử biến động cư trú.","Dữ liệu tập trung, giảm tìm sổ và gặp trực tiếp.","Given có hồ sơ hộ, When cập nhật rồi tra cứu, Then liên kết đúng hộ, lưu lịch sử biến động và trả dữ liệu đúng quyền.","Dùng EP-01; cấp dữ liệu hộ cho EP-03, EP-04, EP-06.","Chốt duyệt sửa, xóa, khách tới thăm và chia sẻ liên hệ.",Chưa xác nhận,"US-008, US-009, US-010
  US-011, US-012, US-013

@@ -100,3 +100,15 @@ Tài liệu này tổng hợp toàn bộ các lỗi phần mềm, sai lệch đ�
    - `System.console().printf("Đã tạo ADMIN.%n")` hoạt động chuẩn trên terminal UTF-8 (Linux/macOS hoặc Windows đã bật `chcp 65001`), nhưng trên Windows ConPTY/CMD mặc định codepage OEM thì ký tự tiếng Việt có dấu bị hiển thị thành dấu hỏi (`?`).
 3. **`OBS-03` — Giới hạn thiết kế hiện tại của trang danh sách tài khoản (`/admin/accounts`):**
    - Backend chưa có endpoint `GET /api/v1/accounts` để tải danh sách tài khoản đã cấp từ cơ sở dữ liệu sau khi làm mới trình duyệt (`ACC-04.2` đã kiểm chứng hành vi thông báo rõ ràng cho người dùng). Nếu đưa vào vận hành thực tế ở các Sprint tiếp theo, nên bổ sung API phân trang danh sách tài khoản cho `ADMIN`.
+
+---
+
+## Cập nhật chạy lại lỗi ngày 16/12/2026 (V2-R5, main@40105db)
+
+Chi tiết bằng chứng nằm trong [`v2-r5-bug-recheck-and-ui.md`](v2-r5-bug-recheck-and-ui.md) (PR `#148` / `#149`):
+
+| Mã lỗi | Ca kiểm lại | Trạng thái 16/12/2026 | Ghi nhận ngắn |
+| --- | --- | --- | --- |
+| `BUG-001` | `VR5-01.1` | **Vẫn mở (Không đạt)** | `GET /api/v1/system/info` (`200`) và `GET /api/v1/accounts` (`401`) trả `X-Request-Id` nhưng vẫn `0` dòng log mới trên tổng `78` dòng `backend-app.log`. |
+| `BUG-002` | `VR5-01.2` | **Lệch tài liệu chưa đồng bộ** | Runtime `ADMIN` truy cập `/accountant/fee-rates` trả `200 OK` chỉ đọc khớp D25, nhưng [`tests/cases/routes.md`](../cases/routes.md) mục `ROUTE-20.ADMIN` vẫn giữ kỳ vọng `403`. |
+| `BUG-003` | `VR5-01.3` | **Đã đóng (Đạt)** | `tests/README.md` còn `0` vết `tools/dev`; thư mục `scripts/` có đủ `dev-all.sh`, `free-dev-ports.sh`, `seed-demo.mjs`, `mock-email.sh`. |
