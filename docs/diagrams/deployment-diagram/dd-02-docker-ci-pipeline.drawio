@@ -11,7 +11,7 @@
         <mxCell id="repo" value="Source Code &amp; .github/CODEOWNERS&#10;(@KietQuangT, @hhoangsonnw)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontStyle=1;fontSize=11;spacing=4;" vertex="1" parent="src">
           <mxGeometry x="25" y="52" width="250" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="wf" value=".github/workflows/backend.yml&#10;(Push / PR -&gt; main)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="src">
+        <mxCell id="wf" value=".github/workflows/backend.yml + frontend.yml&#10;(Push / PR -&gt; main)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="src">
           <mxGeometry x="25" y="148" width="250" height="64" as="geometry" />
         </mxCell>
         <mxCell id="ci" value="GitHub Actions Runner (ubuntu-latest)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
@@ -20,7 +20,7 @@
         <mxCell id="checkout" value="actions/checkout + setup-java temurin 21&#10;(cache maven)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="ci">
           <mxGeometry x="25" y="44" width="260" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="testcmd" value="mvn verify&#10;Chạy Unit &amp; Integration Tests (Testcontainers / MySQL)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="ci">
+        <mxCell id="testcmd" value="./mvnw -Pintegration verify&#10;Unit &amp; Integration Tests (service mysql:8.4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="ci">
           <mxGeometry x="325" y="44" width="270" height="60" as="geometry" />
         </mxCell>
         <mxCell id="dk" value="Docker Multi-stage Build (backend/Dockerfile)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
@@ -38,7 +38,7 @@
         <mxCell id="deploy" value="Triển khai Runtime (compose.yaml)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="1140" y="180" width="280" height="130" as="geometry" />
         </mxCell>
-        <mxCell id="compose_up" value="docker compose up -d&#10;(backend + db mysql:8.4)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="deploy">
+        <mxCell id="compose_up" value="docker compose -f compose.yaml -f compose.selfhost.yaml up -d&#10;(auto-deploy.sh, mỗi 180s; rollback :previous)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2F0D9;strokeColor=#548235;fontSize=11;spacing=4;" vertex="1" parent="deploy">
           <mxGeometry x="25" y="46" width="230" height="62" as="geometry" />
         </mxCell>
         <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="repo" target="wf">
@@ -72,6 +72,27 @@
         <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="stage2" target="compose_up">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+      
+        <mxCell id="fe_ci" value="GitHub Actions Runner - frontend.yml (ubuntu-latest, Node 22)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="370" y="350" width="730" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_build" value="npm ci -&gt; npm test -&gt; npm run build&#10;(job build, chạy khi frontend/** đổi)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="fe_ci">
+          <mxGeometry x="25" y="44" width="320" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_deploy" value="job deploy (chỉ push main)&#10;npx vercel deploy --prod" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="fe_ci">
+          <mxGeometry x="385" y="44" width="320" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="vercel" value="Vercel Production (bluemooncomplex.vercel.app)" style="swimlane;html=1;startSize=28;fillColor=#EEEEEE;swimlaneFillColor=#FAFAFA;strokeColor=#888888;fontStyle=1;align=left;spacingLeft=10;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="350" width="280" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="vercel_site" value="SPA tĩnh dist/&#10;rewrite /api/* -&gt; Tailscale Funnel -&gt; backend" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#3D5A80;fontSize=11;spacing=4;" vertex="1" parent="vercel">
+          <mxGeometry x="25" y="44" width="230" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="wf" target="fe_build">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="170" y="425" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="fe_build" target="fe_deploy"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" value="VERCEL_TOKEN" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="fe_deploy" target="vercel_site"><mxGeometry relative="1" as="geometry"/></mxCell>
       </root>
     </mxGraphModel>
   </diagram>
