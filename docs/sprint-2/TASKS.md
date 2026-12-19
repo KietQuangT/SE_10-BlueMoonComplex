@@ -53,7 +53,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-52 | L | Sơn | Sổ thu chi quỹ: tạo và duyệt quỹ, số dư đầu, ghi và duyệt khoản thu chi (ngoài WBS) | D52 | Số dư = đầu + thu − chi trên khoản đã duyệt; `BigDecimal`; kế toán ghi, ADMIN duyệt; khoản đã duyệt chỉ hủy kèm lý do; số âm được phép và có cảnh báo; duyệt đồng thời không tính hai lần; AC chung |
 | ☑ | V2-51 | M | Sơn; Quân | 3.3.1.1: công khai quỹ theo tháng | D52; V2-52 ☑ | Số dư đầu + thu − chi = cuối; ADMIN chọn quỹ và công bố theo tháng; tháng đã công bố bị khóa; cư dân chỉ thấy tháng đã công bố; không suy từ tiền thu phí; AC chung |
 | ☑ | V2-60 | L | Kiệt | UI còn lại: phí xe/import, thông báo, phản ánh. Làm cùng từng luồng, không dồn cuối kỳ | Backend tương ứng; Sơn yêu cầu UI; xong trước 29/01 | Chạy với backend thật; theo quyền server; dùng được trên điện thoại (NFR-006); PR frontend riêng |
-| ☐ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
+| ☑ | V2-70 | M | Tuấn | 3.3.1.2: đo hiệu năng sau v2 | V2-R2; các task trong phạm vi đã xong | Cùng cấu hình V2-R2; ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả |
 | ☑ | V2-71 | L | Tuấn; cả nhóm | 3.3.1.2: E2E, hồi quy v1, nghiệm thu | V2-70, V2-R1 | E2E trên backend thật: phí → nhắc nợ → QR → kế toán xác nhận → biên lai; phản ánh đến hoàn thành; quyền và chéo hộ; hồi quy v1; gói local; biên bản; lỗi còn lại PO chấp nhận |
 
 ## Checklist
@@ -83,7 +83,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-52 — Sổ thu chi quỹ (D52, ngoài WBS)
 - [x] V2-51 — Công khai quỹ (D52, D54)
 - [x] V2-60 — UI còn lại
-- [ ] V2-70 — Hiệu năng
+- [x] V2-70 — Hiệu năng
 - [x] V2-71 — E2E và nghiệm thu
 
 ## Bằng chứng task
@@ -468,4 +468,19 @@ Lệnh và kết quả: 10/13 Đạt (76,92%), 2 Không đạt, 1 Chưa thực t
   - Thử nghiệm điện thoại thật qua Wi-Fi LAN (E2E2-05.1 Đạt): kiểm trên điện thoại thật qua Vite proxy nối backend thật, đạt đủ 5 mục kiểm tra; DB bluemoon_v271_e2e ghi nhận payment_requests #2 (410000, CANCELLED), feedback #2 (NEW) kèm feedback_images #2 (image/jpeg, 1.412.953 byte), visitors #1, equipment_bookings #1 (BOOKED), 22 dòng audit_log.
 Chưa kiểm, lỗi còn lại (E2E2-05.2 Chưa thực thi): chưa đo hiệu năng sau v2 (V2-70); chưa chạy lại BackupCliSafetyTest và `-Pintegration` trên host Linux/MySQL 8.4 sạch để chốt 4 lỗi IT; chưa đo giới hạn thân request qua Vercel/Funnel và chưa ghi model/trình duyệt điện thoại; chưa lập biên bản nghiệm thu và chưa có xác nhận chấp nhận lỗi mở của PO.
 Kết luận: tick ngày 16/12/2026 theo xác nhận người dùng, kèm các điểm chưa kiểm/còn lại ghi ở trên.
+```
+
+### V2-70 — đo hiệu năng sau schema v2 — 19/12/2026
+
+```
+Task: V2-70 (phụ trách: Tuấn; worker thực hiện theo G1)
+Commit/PR: mã sản phẩm được đo edbe40a; nhánh test/v2-70-performance
+Lệnh và kết quả: ./mvnw -B -ntp package tại edbe40a (OpenJDK 21.0.9): 537 test, 0 fail (25.589 s); tests/perf/v2-70/run.sh trên MySQL 8.4.13 dùng một lần (tmpfs, buffer pool 128 MiB): 24 ca x 2 mức dữ liệu, mọi ca HTTP 200 và khớp (rows, total); lượt đo chính thức: mức A p95 cao nhất 84.1 ms / max 96.0 ms (R08), mức B p95 cao nhất 643.2 ms / max 652.5 ms (C01). Lượt đo độc lập thứ hai (build lại JAR từ 648b1d4, 537/537 test PASS): mức A p95 cao nhất 75.0 ms (R05) / max 84.5 ms (R07), mức B p95 cao nhất 533.3 ms / max 533.5 ms (C03)
+AC: ≤3 giây với 10.000 hồ sơ; ghi máy, kịch bản, kết quả (lưu ý: Docker VM là 8 CPU / ~7,75 GiB, khác V2-R2 6 CPU / 3,8 GB; stack bluemoon-public chạy song song). Chi tiết: tests/report/v2-70-performance.md
+QA: verifier độc lập đã chấm qa01, qa02, qa03, qa05 và phần phạm vi của qa06; qa04 và phần còn lại của qa06 do review rủi ro phủ
+Review rủi ro: Claude review rủi ro: trước commit tài liệu này, diff chỉ thêm file trong tests/; bảng số liệu trong báo cáo khớp result JSON; 537 unit test và các lượt đo là kết quả chạy của worker, reviewer không chạy lại
+Người nhận đầu ra: Tuấn (đồng ý nhận ngày 19/12/2026 theo Sơn báo lại; chưa xác nhận máy đo là máy demo)
+Xác nhận quyết định: G1 Sơn duyệt 19/12/2026; Sơn chấp nhận lệch cấu hình so với V2-R2 ngày 19/12/2026; ngưỡng theo Q2-16/D34
+Chưa kiểm, lỗi còn lại: Docker VM khác cấu hình V2-R2 (8 CPU / ~7,75 GiB vs 6 CPU / 3,8 GB) và bluemoon-public chạy song song nên không phải cấu hình giống hệt V2-R2; máy đo là máy của Sơn, Tuấn chưa xác nhận là máy demo Q2-16; DB trên tmpfs (không có I/O đĩa); chưa đo đồng thời, trình duyệt/TLS/Vercel/Funnel, XLSX, file import 50.000 dòng; payment_credit_allocations rỗng; V08 (archived=false) không đo tin nhắc nợ nào đang hiệu lực vì cả 25 tin nhắc nợ của hộ HO00001 đều đã lưu trữ; các endpoint danh sách v2 khác chưa có ca đo (notifications BQT, feedback, visitors, equipment, equipment-bookings, funds, payment-requests, imports/charges, agency-data-packages)
+Kết luận: tick
 ```
