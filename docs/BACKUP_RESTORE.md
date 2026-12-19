@@ -74,10 +74,9 @@ systemctl list-timers | grep bluemoon
 
 ## 4. Hướng Dẫn Diễn Tập Phục Hồi (Restore Rehearsal)
 
-### Bước 1: Tạo schema thử nghiệm và tài khoản cô lập
-Người vận hành tạo schema thử nghiệm mới trên MySQL 8.4 với tiền tố bắt buộc `bluemoon_restore_s13_<runid>`:
+### Bước 1: Tạo tài khoản cô lập cho schema thử nghiệm
+Chọn tên schema thử nghiệm mới, tiền tố bắt buộc `bluemoon_restore_s13_<runid>`. **Không tạo schema trước:** script tự tạo và sẽ dừng nếu schema đã tồn tại. Chỉ tạo tài khoản và cấp quyền:
 ```sql
-CREATE DATABASE bluemoon_restore_s13_20261111_01 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'bluemoon_restore_user'@'%' IDENTIFIED BY 'MatKhauKhoDoan123!';
 -- Chỉ cấp quyền trên schema thử nghiệm, không cấp quyền trên schema bluemoon dev gốc:
 GRANT ALL ON `bluemoon_restore_s13_20261111_01`.* TO 'bluemoon_restore_user'@'%';

@@ -188,5 +188,28 @@ FUTURE_CODE=$?
 set -e
 assert_eq "Timestamp ở tương lai thì phải từ chối fail-closed" "1" "${FUTURE_CODE}"
 
+# 11. Test: BACKUP_LOCK_FILE trong thư mục chưa tồn tại, MOCK_CONTAINER_READY=false -> vẫn phải ghi state file
+MISSING_LOCK_CONF="${TEST_TMP}/backup_missing_lock_dir.conf"
+MISSING_LOCK_FILE="${TEST_TMP}/nonexistent_run_dir/bluemoon/backup.lock"
+MISSING_LOCK_STATE="${TEST_TMP}/dispatch_state_missing_lock.json"
+cat <<EOF > "${MISSING_LOCK_CONF}"
+COMPOSE_FILE="/tmp/compose.yaml"
+COMPOSE_PROJECT="bluemoon"
+DB_NAME="bluemoon"
+DB_USER="backup_user"
+DB_PASSWORD="secure_password"
+BACKUP_DIR="${BACKUPS_DIR}"
+BACKUP_MOUNT_POINT="${EXT_DRIVE}"
+REQUIRE_ENCRYPTION_VERIFIED="true"
+BACKUP_LOCK_FILE="${MISSING_LOCK_FILE}"
+DISPATCH_STATE_FILE="${MISSING_LOCK_STATE}"
+EOF
+chmod 0600 "${MISSING_LOCK_CONF}"
+
+MOCK_CONTAINER_READY="false" \
+"${DISPATCH_SCRIPT}" --config "${MISSING_LOCK_CONF}" >/dev/null 2>&1
+assert_eq "BACKUP_LOCK_FILE trong thư mục chưa tồn tại với MOCK_CONTAINER_READY=false vẫn ghi state file" \
+    "true" "$([[ -f "${MISSING_LOCK_STATE}" ]] && echo "true" || echo "false")"
+
 echo "Kết quả V4 Dispatcher Schedule & Catch-up: ${PASSED} đạt, ${FAILED} lỗi."
 [[ ${FAILED} -eq 0 ]] || exit 1

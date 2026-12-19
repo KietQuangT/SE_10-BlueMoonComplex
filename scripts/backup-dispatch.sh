@@ -48,7 +48,7 @@ if [[ "${CANONICAL_CONF}" == "${REPO_ROOT}"* ]]; then
 fi
 
 if [[ "$(uname -s)" != "CYGWIN"* && "$(uname -s)" != "MINGW"* ]]; then
-    CONF_PERMS="$(stat -f "%OLp" "${CONFIG_FILE}" 2>/dev/null || stat -c "%a" "${CONFIG_FILE}" 2>/dev/null || true)"
+    CONF_PERMS="$(stat -c "%a" "${CONFIG_FILE}" 2>/dev/null || stat -f "%OLp" "${CONFIG_FILE}" 2>/dev/null || true)"
     if [[ -n "${CONF_PERMS}" && "${CONF_PERMS}" =~ (..[1-7]|.[1-7].) ]]; then
         echo "Lỗi: Quyền file cấu hình (${CONF_PERMS}) quá mở. Bắt buộc chmod 0600 hoặc 0400." >&2
         exit 1
@@ -77,6 +77,7 @@ export MOCK_MYSQLDUMP_CMD="${MOCK_MYSQLDUMP_CMD:-}"
 # 2. Khóa chống chạy chồng lặp (dùng chung với backup.sh)
 # ------------------------------------------------------------------------------
 LOCK_DIR="${BACKUP_LOCK_FILE}.d"
+mkdir -p "$(dirname "${BACKUP_LOCK_FILE}")" 2>/dev/null || true
 
 acquire_lock() {
     if mkdir "${LOCK_DIR}" 2>/dev/null; then
