@@ -168,6 +168,14 @@
       text-align: left;
       white-space: normal;
     }
+
+    .resident-shell .ledger-table td[data-label=''] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .resident-shell .ledger-table td[data-label='']::before {
+      display: none;
+    }
   }
 
   .resident-shell .ledger-table .badge {

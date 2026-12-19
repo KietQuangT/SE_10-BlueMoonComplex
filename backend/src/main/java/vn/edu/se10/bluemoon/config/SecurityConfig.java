@@ -83,6 +83,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/residency-declarations", "/api/v1/residency-declarations/*/cancel").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/residency-declarations", "/api/v1/residents/suggest").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/residency-declarations/*/approve", "/api/v1/residency-declarations/*/reject", "/api/v1/residents/*/return").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/households/me").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/households/me/residents").hasRole("RESIDENT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/households/*/residents", "/api/v1/households/*/residency-changes", "/api/v1/residents/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/households/*/residents", "/api/v1/residents/*/move-out").hasRole("ADMIN")

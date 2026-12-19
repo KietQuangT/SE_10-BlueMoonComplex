@@ -19,17 +19,27 @@ public class AccountListService {
     }
 
     public record Item(long id, String username, String fullName, String email, String role,
-                       Long householdId, String status, boolean locked) {}
+                       Long householdId, String status, boolean locked, boolean unlockable) {
+        public Item(long id, String username, String fullName, String email, String role,
+                    Long householdId, String status, boolean locked) {
+            this(id, username, fullName, email, role, householdId, status, locked, locked);
+        }
+    }
     public record Result(List<Item> content, int page, int totalPages, long totalElements) {}
 
     @Transactional(readOnly = true)
     public Result list(int page, int size) {
         var now = clock.instant();
         var result = users.findAll(PageRequest.of(page, size, Sort.by("id")));
-        var items = result.getContent().stream().map(u -> new Item(
-            u.getId(), u.getUsername(), u.getFullName(), u.getEmail(), u.getRole().getCode(),
-            u.getHouseholdId(), u.getStatus(), u.getLockedUntil() != null && u.getLockedUntil().isAfter(now)
-        )).toList();
+        var items = result.getContent().stream().map(u -> {
+            boolean locked = u.getLockedUntil() != null && u.getLockedUntil().isAfter(now);
+            boolean unlockable = !"ADMIN".equals(u.getRole().getCode())
+                && (locked || u.getLockLevel() > 0 || u.getFailedLoginCount() > 0);
+            return new Item(
+                u.getId(), u.getUsername(), u.getFullName(), u.getEmail(), u.getRole().getCode(),
+                u.getHouseholdId(), u.getStatus(), locked, unlockable
+            );
+        }).toList();
         return new Result(items, page, result.getTotalPages(), result.getTotalElements());
     }
 }

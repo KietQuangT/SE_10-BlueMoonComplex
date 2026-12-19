@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAppState } from '../../state/AppStateContext';
 import { formatBusinessDate } from '../../lib/format';
@@ -45,6 +45,7 @@ export function MoveOutPage(): React.ReactElement {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [archiveHousehold, setArchiveHousehold] = useState('ALL');
+  const archiveLoaded = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     const qh = params.get('household');
@@ -63,9 +64,26 @@ export function MoveOutPage(): React.ReactElement {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live, pickHousehold]);
   useEffect(() => {
-    if (live && tab === 'archive' && archiveHousehold !== 'ALL') void loadHouseholdDetail(Number(archiveHousehold));
+    if (!live || tab !== 'archive') {
+      archiveLoaded.current.clear();
+      return;
+    }
+    if (archiveHousehold === 'ALL') {
+      for (const h of households) {
+        if (!archiveLoaded.current.has(h.id)) {
+          archiveLoaded.current.add(h.id);
+          void loadHouseholdDetail(h.id);
+        }
+      }
+      return;
+    }
+    const hid = Number(archiveHousehold);
+    if (!archiveLoaded.current.has(hid)) {
+      archiveLoaded.current.add(hid);
+      void loadHouseholdDetail(hid);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, tab, archiveHousehold]);
+  }, [live, tab, archiveHousehold, households]);
 
   const hhCode = (hid: number) => households.find((h) => h.id === hid)?.householdCode ?? '—';
   const active = residents.filter(
@@ -102,7 +120,7 @@ export function MoveOutPage(): React.ReactElement {
     e.preventDefault();
     if (!selected) return setError('Chọn nhân khẩu cần ghi nhận.');
     if (!effectiveDate) return setError('Chọn ngày hiệu lực.');
-    if (!reason.trim()) return setError('Nhập lý do chuyển đi.');
+    if (reason.trim().length > 255) return setError('Lý do tối đa 255 ký tự.');
     setError(null);
     setConfirmOpen(true);
   };

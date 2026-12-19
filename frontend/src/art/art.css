@@ -24,10 +24,10 @@
 }
 
 button.motion-pause {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   gap: 5px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 
 .resident-shell .motion-pause {

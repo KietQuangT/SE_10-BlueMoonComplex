@@ -10,7 +10,7 @@ import { VehicleRegistrySection } from '../vehicles/VehicleRegistrySection';
 
 /** M-30 — Hộ gia đình của tôi (chỉ xem; CCCD che 4 số cuối, không hiện SĐT — Q3). */
 export function MyHouseholdPage(): React.ReactElement {
-  const { user, households, residents, mode, forcedUiState, setForcedUiState, handleCallFailure } = useAppState();
+  const { user, households, residents, mode, forcedUiState, setForcedUiState, handleCallFailure, residentDataLoading, dataLoadError } = useAppState();
   const [activeTab, setActiveTab] = useState<'household' | 'vehicles'>('household');
   useEffect(() => {
     setActiveTab('household');
@@ -53,7 +53,7 @@ export function MyHouseholdPage(): React.ReactElement {
     />
   );
 
-  if (forcedUiState === 'loading') {
+  if (forcedUiState === 'loading' || (mode === 'api' && residentDataLoading)) {
     return (
       <>
         {header}
@@ -61,11 +61,11 @@ export function MyHouseholdPage(): React.ReactElement {
       </>
     );
   }
-  if (forcedUiState === 'error') {
+  if (forcedUiState === 'error' || (mode === 'api' && dataLoadError && members.length === 0)) {
     return (
       <>
         {header}
-        <ErrorRetryPanel onRetry={() => setForcedUiState('normal')} />
+        <ErrorRetryPanel onRetry={() => (forcedUiState === 'error' ? setForcedUiState('normal') : window.location.reload())} />
       </>
     );
   }
@@ -120,7 +120,10 @@ export function MyHouseholdPage(): React.ReactElement {
               Thành viên đang cư trú ({members.length})
             </h2>
             <span className="field-hint">
-              Số giấy tờ che còn 4 số cuối; không hiển thị số điện thoại <ContractBadge kind="pending-rule" />
+              {mode === 'api'
+                ? 'Thông tin định danh và số điện thoại được ẩn theo quy định bảo mật.'
+                : 'Số giấy tờ che còn 4 số cuối; không hiển thị số điện thoại'}{' '}
+              <ContractBadge kind="pending-rule" />
             </span>
           </div>
           {members.length === 0 ? (
@@ -138,9 +141,11 @@ export function MyHouseholdPage(): React.ReactElement {
                     <th scope="col">
                       Ngày sinh
                     </th>
-                    <th scope="col">
-                      Số giấy tờ
-                    </th>
+                    {mode !== 'api' && (
+                      <th scope="col">
+                        Số giấy tờ
+                      </th>
+                    )}
                     <th scope="col">Trạng thái</th>
                   </tr>
                 </thead>
@@ -152,7 +157,7 @@ export function MyHouseholdPage(): React.ReactElement {
                       </td>
                       <td>{m.relationshipToHead}</td>
                       <td className="tabular">{formatBusinessDate(m.dateOfBirth)}</td>
-                      <td className="tabular">{m.identityNumberMasked ?? 'Chưa có'}</td>
+                      {mode !== 'api' && <td className="tabular">{m.identityNumberMasked ?? 'Chưa có'}</td>}
                       <td>
                         <ResidencyBadge status={m.residencyStatus} />
                       </td>

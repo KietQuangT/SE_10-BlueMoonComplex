@@ -16,6 +16,7 @@ import {
   rejectDeclaration,
   createResidentApi,
   fetchHouseholds,
+  fetchMyHousehold,
   fetchDeclarations,
   fetchMyDeclarations,
   fetchMyResidents,
@@ -118,6 +119,7 @@ interface AppStateValue {
   authLoading: boolean;
   user: SessionUser | null;
   returnToPath: string | null;
+  voluntaryExitState: { loggedOut?: boolean; passwordChanged?: boolean } | null;
   sessionExpiredBanner: boolean;
   clearSessionExpiredBanner: () => void;
   forcedUiState: ForcedUiState;
@@ -154,6 +156,7 @@ interface AppStateValue {
   dataLoadError: boolean;
   householdListError: boolean;
   householdsLoading: boolean;
+  residentDataLoading?: boolean;
   absenceCount: number;
   refreshAbsenceCount: () => Promise<void>;
   handleCallFailure: (err: unknown) => string;
@@ -251,6 +254,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [accounts, setAccounts] = useState<AccountRecord[]>([]);
   const [residencyChanges, setResidencyChanges] =
     useState<ResidencyChangeRecord[]>([]);
+  const [residentDataLoading, setResidentDataLoading] = useState(false);
+  const [voluntaryExitState, setVoluntaryExitState] = useState<{ loggedOut?: boolean; passwordChanged?: boolean } | null>(null);
   const [invoices, setInvoices] = useState<InvoiceRecord[]>(INITIAL_INVOICES);
   const [payments, setPayments] = useState<PaymentTransaction[]>(INITIAL_PAYMENTS);
   const [voluntaryCampaigns, setVoluntaryCampaigns] =
@@ -328,6 +333,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
       selectDraftOwner(mode, matched.username);
       invalidateHouseholdRetry();
+      setVoluntaryExitState(null);
       setUser(matched);
       setSessionExpiredBanner(false);
       return matched;
@@ -338,6 +344,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setBackendReachable(true);
     selectDraftOwner(mode, verifiedMe.username);
     invalidateHouseholdRetry();
+    setVoluntaryExitState(null);
     setHouseholds([]);
     setAccounts([]);
     setHouseholdsLoadedFor(null);
@@ -348,6 +355,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const loginDemoAs = (presetKey: keyof typeof DEMO_SESSIONS): SessionUser => {
     invalidateHouseholdRetry();
+    setVoluntaryExitState(null);
     const chosen = DEMO_SESSIONS[presetKey];
     if (mode === 'api') resetDemoData();
     selectDraftOwner('demo', chosen.username);
@@ -360,6 +368,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async (): Promise<void> => {
     invalidateHouseholdRetry();
+    setVoluntaryExitState(null);
     if (mode === 'api') {
       await logoutCurrentSession().catch(() => undefined);
     } else {
@@ -374,6 +383,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const triggerSessionExpired = (currentPath: string) => {
     invalidateHouseholdRetry();
+    setVoluntaryExitState(null);
     setUser(null);
     setReturnToPath(currentPath);
     setSessionExpiredBanner(true);
@@ -382,10 +392,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const completePasswordChangeDemo = async () => {
     invalidateHouseholdRetry();
+    setVoluntaryExitState({ passwordChanged: true });
     if (mode === 'api') {
       await logoutCurrentSession().catch(() => undefined);
     }
     setUser(null);
+    setReturnToPath(null);
   };
 
   const provisionAccount = async (
@@ -533,6 +545,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // api mode: replace the seeded sample data with what the server returns for this user.
   useEffect(() => {
     if (mode !== 'api' || !user) return;
+    if (user.mustChangePassword) return;
     let cancelled = false;
     setResidents([]);
     setResidencyChanges([]);
@@ -549,9 +562,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setHouseholdsLoadedFor(user.username);
           setHouseholdListError(false);
         } else if (user.role === 'RESIDENT' && user.householdId != null) {
-          const mine = await fetchMyResidents(user.householdId);
+          setResidentDataLoading(true);
+          const [myHousehold, mine] = await Promise.all([
+            fetchMyHousehold().catch(() => null),
+            fetchMyResidents(user.householdId),
+          ]);
           if (cancelled) return;
-          setHouseholds([]);
+          setHouseholds(myHousehold ? [myHousehold] : []);
           setResidents(mine);
         }
         setDataLoadError(false);
@@ -563,6 +580,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setHouseholdsLoadedFor(user.username);
           setHouseholdListError(true);
         }
+      } finally {
+        if (!cancelled) setResidentDataLoading(false);
       }
     })();
     return () => {
@@ -873,6 +892,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authLoading,
       user,
       returnToPath,
+      voluntaryExitState,
       sessionExpiredBanner,
       clearSessionExpiredBanner: () => setSessionExpiredBanner(false),
       forcedUiState,
@@ -902,6 +922,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       dataLoadError,
       householdListError,
       householdsLoading: mode === 'api' && user?.role === 'ADMIN' && (householdsLoadedFor !== user.username || householdsReloading),
+      residentDataLoading,
       absenceCount,
       refreshAbsenceCount,
       handleCallFailure,
@@ -927,6 +948,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authLoading,
       user,
       returnToPath,
+      voluntaryExitState,
       sessionExpiredBanner,
       forcedUiState,
       qaDrawerOpen,
@@ -946,6 +968,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       householdListError,
       householdsLoadedFor,
       householdsReloading,
+      residentDataLoading,
     ],
   );
 

@@ -359,7 +359,7 @@ export function AdminEquipmentPage(): React.ReactElement {
             aria-describedby={nameError ? 'eqp-create-name-err' : undefined}
           />
           <div className="eqp-field-meta">
-            <span id="eqp-create-name-err" className="eqp-field-error" role="alert">
+            <span id="eqp-create-name-err" className="eqp-field-error" role={nameError ? 'alert' : undefined}>
               {nameError ?? ''}
             </span>
             <small className="text-secondary tabular">{count}/100</small>

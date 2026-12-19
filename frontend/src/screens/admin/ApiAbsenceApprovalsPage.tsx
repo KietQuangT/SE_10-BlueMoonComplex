@@ -79,7 +79,13 @@ export function ApiAbsenceApprovalsPage(): React.ReactElement {
                 aria-autocomplete="list"
                 aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined}
                 value={name}
-                onBlur={() => setTimeout(() => setOpen(false), 200)}
+                onBlur={() => setTimeout(() => {
+                  setOpen(false);
+                  if (name.trim().length >= 2) {
+                    setQuery((prev) => prev || name.trim());
+                    setPage(1);
+                  }
+                }, 200)}
                 onChange={(e) => {
                   generation.current++;
                   setSuggestions([]);
@@ -88,10 +94,6 @@ export function ApiAbsenceApprovalsPage(): React.ReactElement {
                   setName(e.target.value);
                   setOpen(true);
                   setActive(-1);
-                  if (e.target.value.trim().length < 2) {
-                    setQuery('');
-                    setPage(1);
-                  }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowDown') {
