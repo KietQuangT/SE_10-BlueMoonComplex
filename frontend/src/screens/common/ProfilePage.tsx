@@ -40,8 +40,8 @@ export function ProfilePage(): React.ReactElement {
   useEffect(() => {
     if (status !== 'success') return;
     const handle = window.setTimeout(async () => {
-      navigate('/login', { replace: true, state: { passwordChanged: true } });
       await completePasswordChangeDemo();
+      navigate('/login', { replace: true, state: { passwordChanged: true } });
     }, 1800);
     return () => window.clearTimeout(handle);
   }, [status, navigate, completePasswordChangeDemo]);

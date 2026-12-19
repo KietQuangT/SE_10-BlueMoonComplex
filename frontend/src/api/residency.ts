@@ -116,13 +116,25 @@ async function allPages<T>(url: string): Promise<T[]> {
 export const fetchHouseholds = async () =>
   (await allPages<HouseholdDto>('/api/v1/households')).map(toHousehold);
 
-export const fetchResidents = async (householdId: number) =>
-  (await allPages<ResidentDto>(`/api/v1/households/${householdId}/residents`)).map(toResident);
+export const fetchResidents = async (householdId: number) => {
+  const [active, movedOut] = await Promise.all([
+    allPages<ResidentDto>(`/api/v1/households/${householdId}/residents`),
+    allPages<ResidentDto>(`/api/v1/households/${householdId}/residents?status=MOVED_OUT`),
+  ]);
+  const byId = new Map<number, ResidentDto>();
+  for (const r of [...active, ...movedOut]) byId.set(r.id, r);
+  return Array.from(byId.values()).map(toResident);
+};
 
 export const fetchResidencyChanges = async (householdId: number) =>
   (await allPages<ResidencyChangeDto>(`/api/v1/households/${householdId}/residency-changes`)).map((c) =>
     toChange(c, householdId),
   );
+
+export const fetchMyHousehold = async (): Promise<Household | null> => {
+  const dto = await getAuthenticated<Partial<HouseholdDto>>('/api/v1/households/me');
+  return dto && typeof dto.id === 'number' ? toHousehold(dto as HouseholdDto) : null;
+};
 
 export const fetchMyResidents = async (householdId: number) =>
   (await getAuthenticated<MyResidentDto[]>('/api/v1/households/me/residents')).map((r) =>

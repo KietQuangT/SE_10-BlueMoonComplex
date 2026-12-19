@@ -6,6 +6,7 @@ import vn.edu.se10.bluemoon.common.error.NotFoundException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import vn.edu.se10.bluemoon.residency.api.HouseholdResponse;
+import vn.edu.se10.bluemoon.residency.api.MyHouseholdResponse;
 import static org.mockito.ArgumentMatchers.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,5 +92,17 @@ class HouseholdApiTest {
   mvc.perform(get("/api/v1/households/999").with(admin)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("HOUSEHOLD_NOT_FOUND"));
   mvc.perform(patch("/api/v1/households/999").with(admin).with(csrf()).contentType("application/json").content("{\"areaM2\":1}")).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("HOUSEHOLD_NOT_FOUND"));
  }
-
+ @Test void residentMeEndpointRequiresResidentWithHouseholdAndReturnsMine() throws Exception {
+  var mine=new MyHouseholdResponse(7L,"H-A01","A101",new BigDecimal("50.25"),"Tầng 1","ACTIVE");
+  when(service.getMine(7L)).thenReturn(mine);
+  var resAuth=authentication(UsernamePasswordAuthenticationToken.authenticated(new AuthenticatedUser(5,"res","Cư dân","RESIDENT",7L,false),null,List.of(new SimpleGrantedAuthority("ROLE_RESIDENT"))));
+  mvc.perform(get("/api/v1/households/me").with(resAuth))
+   .andExpect(status().isOk())
+   .andExpect(jsonPath("$.id").value(7))
+   .andExpect(jsonPath("$.householdCode").value("H-A01"))
+   .andExpect(jsonPath("$.apartmentCode").value("A101"))
+   .andExpect(jsonPath("$.areaM2").value(50.25));
+  for(String role:List.of("ADMIN","ACCOUNTANT","AUTHORITY"))
+   mvc.perform(get("/api/v1/households/me").with(authentication(principal(role,false)))).andExpect(status().isForbidden());
+ }
 }

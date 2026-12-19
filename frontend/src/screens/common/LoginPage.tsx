@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiHttpError } from '../../api/client';
 import { useAppState } from '../../state/AppStateContext';
 import { defaultHomeByRole } from '../../lib/format';
+import type { RoleCode } from '../../types/domain';
 import { Icon } from '../../components/Icon';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { LoginArt } from '../../art/LoginArt';
@@ -39,7 +40,16 @@ export function LoginPage(): React.ReactElement {
   } = useAppState();
   const navigate = useNavigate();
   const location = useLocation();
-  const navState = (location.state as { from?: string; passwordChanged?: boolean } | null) ?? null;
+  const navState = (location.state as { from?: string; passwordChanged?: boolean; loggedOut?: boolean } | null) ?? null;
+
+  const isPathAllowedForRole = (path: string | null | undefined, role: RoleCode): path is string => {
+    if (!path || path === '/login') return false;
+    if (path.startsWith('/admin')) return role === 'ADMIN';
+    if (path.startsWith('/accountant')) return role === 'ACCOUNTANT';
+    if (path.startsWith('/resident')) return role === 'RESIDENT';
+    if (path === '/reports') return role === 'ADMIN' || role === 'ACCOUNTANT';
+    return true;
+  };
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -50,10 +60,13 @@ export function LoginPage(): React.ReactElement {
 
   useEffect(() => {
     if (user) {
-      const target = navState?.from || returnToPath || defaultHomeByRole(user.role);
+      const candidate =
+        (!navState?.passwordChanged && !navState?.loggedOut ? navState?.from : undefined) ||
+        returnToPath;
+      const target = isPathAllowedForRole(candidate, user.role) ? candidate : defaultHomeByRole(user.role);
       navigate(user.mustChangePassword ? '/profile?tab=password' : target, { replace: true });
     }
-  }, [user, navigate, navState?.from, returnToPath]);
+  }, [user, navigate, navState?.from, navState?.passwordChanged, navState?.loggedOut, returnToPath]);
 
   const forcedStatus = FORCED_TO_STATUS[forcedUiState];
   const effectiveStatus: LoginStatus = forcedStatus ?? status;

@@ -146,7 +146,7 @@ function RootIndexRedirect(): React.ReactElement {
 }
 
 function RequireAuth(): React.ReactElement {
-  const { user, authLoading } = useAppState();
+  const { user, authLoading, voluntaryExitState } = useAppState();
   const location = useLocation();
 
   if (authLoading) {
@@ -154,7 +154,7 @@ function RequireAuth(): React.ReactElement {
   }
 
   if (!user) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return <Navigate to="/login" state={voluntaryExitState ?? { from: location.pathname }} replace />;
   }
 
   if (user.mustChangePassword && location.pathname !== '/profile') {
@@ -203,15 +203,15 @@ export function App(): React.ReactElement {
           <Route element={<RequireRole roles={['ADMIN']} />}>
             <Route path="/admin/funds" element={mode === 'api' ? <FundWorkspace /> : <FundsApiOnly />} />
             <Route path="/admin/accounts" element={<AccountsPage />} />
-            <Route path="/admin/accounts/new" element={<CreateAccountPage />} />
             <Route path="/admin/households/new" element={<HouseholdFormPage mode="household" />} />
             <Route element={<RequireHouseholds />}>
+              <Route path="/admin/accounts/new" element={<CreateAccountPage />} />
               <Route path="/admin/households" element={<HouseholdsPage />} />
               <Route path="/admin/households/:id" element={<HouseholdDetailPage />} />
               <Route path="/admin/households/:id/edit" element={<HouseholdFormPage mode="household" />} />
               <Route path="/admin/households/:id/residents/new" element={<HouseholdFormPage mode="resident" />} />
+              <Route path="/admin/move-outs" element={<MoveOutPage />} />
             </Route>
-            <Route path="/admin/move-outs" element={<MoveOutPage />} />
             <Route path="/admin/absence-approvals" element={<AbsenceApprovalsPage />} />
             <Route path="/admin/voluntary" element={mode === 'api' ? <ApiVoluntaryPage /> : <VoluntaryAdminPage />} />
             <Route path="/admin/billing-periods" element={mode === 'api' ? <ApiBillingPage /> : <BillingPeriodsPage />} />

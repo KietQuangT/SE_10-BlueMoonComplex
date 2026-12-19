@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAppState } from '../../state/AppStateContext';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -35,6 +35,26 @@ export function HouseholdFormPage({ mode }: { mode: 'household' | 'resident' }):
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setHh({
+      householdCode: existing?.householdCode ?? '',
+      apartmentCode: existing?.apartmentCode ?? '',
+      areaM2: existing?.areaM2 ?? '',
+      address: existing?.address ?? '',
+      status: (existing?.status ?? 'ACTIVE') as Household['status'],
+    });
+    setRs({
+      fullName: '',
+      identityNumberRaw: '',
+      dateOfBirth: '',
+      phone: '',
+      relationshipToHead: '',
+      residencyStatus: 'Đang cư trú',
+    });
+    setErrors({});
+    setFormError(null);
+  }, [id, mode, existing?.id, existing?.householdCode, existing?.apartmentCode, existing?.areaM2, existing?.address, existing?.status]);
 
   if ((id && !existing) || (mode === 'resident' && !existing)) return <ErrorPage code={404} />;
 

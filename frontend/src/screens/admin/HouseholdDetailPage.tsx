@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { fetchAccountPage } from '../../api/client';
 import { returnResident } from '../../api/residency';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Link, useParams } from 'react-router-dom';
@@ -20,9 +21,42 @@ export function HouseholdDetailPage(): React.ReactElement {
   const [returnError, setReturnError] = useState('');
   const [returnBusy, setReturnBusy] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'vehicles'>('overview');
+  const [apiLinkedAccounts, setApiLinkedAccounts] = useState<typeof accounts>([]);
   useEffect(() => {
     setActiveTab('overview');
-    if (mode === 'api' && id) void loadHouseholdDetail(Number(id));
+    if (mode === 'api' && id) {
+      void loadHouseholdDetail(Number(id));
+      let active = true;
+      const controller = new AbortController();
+      void (async () => {
+        try {
+          const hid = Number(id);
+          const found: typeof accounts = [];
+          let page = 0;
+          let totalPages = 1;
+          while (page < totalPages) {
+            const res = await fetchAccountPage(page, controller.signal);
+            if (!active) return;
+            for (const a of res.content) {
+              if (a.householdId === hid) {
+                found.push({ ...a, email: a.email ?? '', householdCode: null });
+              }
+            }
+            totalPages = res.totalPages;
+            page += 1;
+          }
+          if (active) setApiLinkedAccounts(found);
+        } catch {
+          if (active) setApiLinkedAccounts([]);
+        }
+      })();
+      return () => {
+        active = false;
+        controller.abort();
+      };
+    } else {
+      setApiLinkedAccounts([]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, id]);
   const household = households.find((h) => String(h.id) === id);
@@ -30,7 +64,7 @@ export function HouseholdDetailPage(): React.ReactElement {
 
   const members = residents.filter((r) => r.householdId === household.id && r.residencyStatus !== 'Đã chuyển đi');
   const history = residencyChanges.filter((c) => c.householdId === household.id);
-  const linkedAccounts = accounts.filter((a) => a.householdId === household.id);
+  const linkedAccounts = mode === 'api' ? apiLinkedAccounts : accounts.filter((a) => a.householdId === household.id);
   const nameOf = (rid: number) => residents.find((r) => r.id === rid)?.fullName ?? 'Không rõ';
 
   return (

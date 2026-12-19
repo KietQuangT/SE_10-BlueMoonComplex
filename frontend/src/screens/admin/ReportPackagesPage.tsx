@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { actOnAgencyPackage, createAgencyPackage, downloadAgencyPackage, fetchAgencyPackage, fetchAgencyPackagePreview, fetchAgencyPackages } from '../../api/agencyPackages';
 import type { AgencyPackageAction, AgencyPackageDetail, AgencyPackagePage, AgencyPackagePreview, AgencyPackageSummary } from '../../api/agencyPackages';
 import { ApiHttpError } from '../../api/client';
+import { messageForError } from '../../api/errors';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { StatusBadge } from '../../components/Badge';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -28,14 +29,14 @@ const ACTION_COPY: Record<AgencyPackageAction, { title: string; label: string; c
   handoff: { title: 'Ghi nhận bàn giao ngoài hệ thống', label: 'Xác nhận đã bàn giao', consequence: 'Hệ thống ghi nhận BQT đã bàn giao gói cho cơ quan bên ngoài. Việc chuyển tệp diễn ra ngoài hệ thống.' },
 };
 
-function errorMessage(error: unknown): { message: string; requestId?: string } {
-  if (error instanceof ApiHttpError) {
-    return {
-      message: error.problem.detail || error.problem.code || 'Không thể hoàn tất yêu cầu.',
-      requestId: error.problem.requestId,
-    };
-  }
-  return { message: 'Không thể kết nối máy chủ. Hãy thử lại.' };
+const RECIPIENT_AGENCY_CODE_RE = /^[A-Z][A-Z0-9_-]{1,49}$/;
+const REFERENCE_RE = /^[A-Za-z0-9._/-]{1,100}$/;
+
+function formatPackageError(error: unknown, onFailure?: (err: unknown) => string): { message: string; requestId?: string } {
+  return {
+    message: onFailure ? onFailure(error) : messageForError(error),
+    requestId: error instanceof ApiHttpError ? error.problem.requestId : undefined,
+  };
 }
 
 function latestExpiration(pkg: AgencyPackageSummary): string {
@@ -49,7 +50,11 @@ function residencyLabel(value: string): string {
 }
 
 export function ReportPackagesPage(): React.ReactElement {
-  const { mode, households, dataLoadError, reloadHouseholds } = useAppState();
+  const { mode, households, dataLoadError, reloadHouseholds, handleCallFailure } = useAppState();
+  const errorMessage = useCallback(
+    (err: unknown) => formatPackageError(err, handleCallFailure),
+    [handleCallFailure],
+  );
   const activeHouseholds = useMemo(() => dataLoadError ? [] : households.filter((household) => household.status === 'ACTIVE'), [dataLoadError, households]);
 
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -110,6 +115,7 @@ export function ReportPackagesPage(): React.ReactElement {
       .catch((cause: unknown) => { if (current) setError(errorMessage(cause)); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, statusFilter, pageIndex, refreshKey]);
 
   const loadDetail = useCallback(async (id: number, requestedPreviewPage = 0) => {
@@ -163,6 +169,17 @@ export function ReportPackagesPage(): React.ReactElement {
 
   const submitCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const trimmedAgency = agencyCode.trim();
+    const trimmedRequest = requestReference.trim();
+    const trimmedLicence = licenceReference.trim();
+    if (!RECIPIENT_AGENCY_CODE_RE.test(trimmedAgency)) {
+      setError({ message: 'Mã cơ quan phải bắt đầu bằng chữ in hoa (2–50 ký tự A-Z, 0-9, _ hoặc -).' });
+      return;
+    }
+    if (!REFERENCE_RE.test(trimmedRequest) || !REFERENCE_RE.test(trimmedLicence)) {
+      setError({ message: 'Mã tham chiếu chỉ gồm chữ, số và ký tự . _ / - (tối đa 100 ký tự).' });
+      return;
+    }
     if (selectedHouseholds.length === 0) {
       setError({ message: 'Chọn ít nhất một hộ đang hoạt động.' });
       return;
@@ -173,9 +190,9 @@ export function ReportPackagesPage(): React.ReactElement {
     try {
       const created = await createAgencyPackage({
         householdIds: selectedHouseholds,
-        recipientAgencyCode: agencyCode.trim(),
-        requestReference: requestReference.trim(),
-        licenceReference: licenceReference.trim(),
+        recipientAgencyCode: trimmedAgency,
+        requestReference: trimmedRequest,
+        licenceReference: trimmedLicence,
       });
       setCreateOpen(false);
       setSelectedHouseholds([]);
@@ -290,40 +307,46 @@ export function ReportPackagesPage(): React.ReactElement {
           </p>
           <form onSubmit={(event) => void submitCreate(event)}>
             <div className="grid gap-4 md:grid-cols-3">
-              <label className="form-field" htmlFor="agency-code">
-                Mã cơ quan nhận gói
+              <div className="form-field">
+                <label htmlFor="agency-code">Mã cơ quan nhận gói</label>
                 <input
                   id="agency-code"
                   className="input"
                   autoFocus
                   required
                   maxLength={50}
+                  aria-describedby="agency-code-hint"
                   value={agencyCode}
                   onChange={(event) => setAgencyCode(event.target.value)}
                 />
-              </label>
-              <label className="form-field" htmlFor="request-reference">
-                Mã tham chiếu yêu cầu
+                <span id="agency-code-hint" className="field-hint">Ví dụ: AG-01 (chữ in hoa đầu, A-Z, 0-9, _, -)</span>
+              </div>
+              <div className="form-field">
+                <label htmlFor="request-reference">Mã tham chiếu yêu cầu</label>
                 <input
                   id="request-reference"
                   className="input"
                   required
                   maxLength={100}
+                  aria-describedby="request-reference-hint"
                   value={requestReference}
                   onChange={(event) => setRequestReference(event.target.value)}
                 />
-              </label>
-              <label className="form-field" htmlFor="licence-reference">
-                Mã tham chiếu giấy phép
+                <span id="request-reference-hint" className="field-hint">Chỉ gồm A-Z, a-z, 0-9, ., _, /, -</span>
+              </div>
+              <div className="form-field">
+                <label htmlFor="licence-reference">Mã tham chiếu giấy phép</label>
                 <input
                   id="licence-reference"
                   className="input"
                   required
                   maxLength={100}
+                  aria-describedby="licence-reference-hint"
                   value={licenceReference}
                   onChange={(event) => setLicenceReference(event.target.value)}
                 />
-              </label>
+                <span id="licence-reference-hint" className="field-hint">Chỉ gồm A-Z, a-z, 0-9, ., _, /, -</span>
+              </div>
             </div>
             <fieldset className="field-options mt-4">
               <legend>Hộ trong phạm vi ({selectedHouseholds.length} đã chọn)</legend>

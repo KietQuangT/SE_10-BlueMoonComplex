@@ -214,7 +214,8 @@ export function AppShell(): React.ReactElement {
     return () => desktop?.removeEventListener('change', onResize);
   }, [menuOpen]);
 
-  const groups = useNavGroups(user?.role ?? 'RESIDENT');
+  const rawGroups = useNavGroups(user?.role ?? 'RESIDENT');
+  const groups = user?.mustChangePassword ? [] : rawGroups;
   useStackedTables(user?.role === 'RESIDENT');
 
   if (!user) return <Outlet />;

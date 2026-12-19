@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Line } from '../../api/billing';
 import { Icon } from '../../components/Icon';
-import { formatVndDecimal } from '../../lib/format';
+import { formatAreaM2, formatVndDecimal } from '../../lib/format';
 import { formatResidentQuantity } from '../resident/ResidentBillingHistory';
 import type { Bill, Bills } from './billingData';
 import { Pagination } from './Pagination';
@@ -10,11 +10,25 @@ const quantity = (line: Line, bill: Bill) => (line.calculationMethod === 'IMPORT
 
 function InvoiceDialog({ bill, title, onClose }: { bill: Bill | null; title: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (bill && !dialog.open) dialog.showModal?.();
-    else if (!bill && dialog.open) dialog.close();
+    if (bill) {
+      if (!wasOpenRef.current) {
+        openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        wasOpenRef.current = true;
+      }
+      if (!dialog.open) dialog.showModal?.();
+    } else {
+      if (dialog.open) dialog.close();
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        openerRef.current?.focus();
+        openerRef.current = null;
+      }
+    }
   }, [bill]);
   return <dialog ref={ref} className="confirm-dialog" aria-label="Chi tiết hóa đơn" onCancel={(e) => { e.preventDefault(); onClose(); }}>
     {bill && <>
@@ -62,7 +76,7 @@ export function InvoicePreview({ bills, issued, subtitle, showExclusions }: { bi
       {shown.length === 0 ? <p className="bill-empty">Không tìm thấy hộ.</p>
         : mode === 'cards' ? <div className="bill-grid">{shown.map((h) => <article key={h.householdCode} className="bill-invoice">
           <h3>{h.apartmentCode}</h3>
-          <small>{h.householdCode}{h.areaM2 ? ` · ${h.areaM2} m²` : ''}</small>
+          <small>{h.householdCode}{h.areaM2 ? ` · ${formatAreaM2(h.areaM2)}` : ''}</small>
           {h.status && <span className={`bill-status ${h.status === 'CANCELLED' ? '' : 'good'}`}>{h.status === 'CANCELLED' ? 'Đã hủy' : 'Đã phát hành'}</span>}
           <dl>{h.lines.map((l) => <div key={l.feeTypeCode}><dt>{l.feeTypeName}</dt><dd>{formatVndDecimal(l.amount)}</dd></div>)}<div className="sum"><dt>Tổng</dt><dd>{formatVndDecimal(h.total)}</dd></div></dl>
           {detail(h)}

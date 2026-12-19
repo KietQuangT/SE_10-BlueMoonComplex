@@ -127,4 +127,16 @@ class AgencyDataPackageWriterTest {
         List<AgencyPackageRow> parsed = writer.parseWorkbookRows(bytes);
         assertTrue(parsed.isEmpty());
     }
+
+    @Test
+    void writePackage_metadataAndHeaderCellsUseBoldFont() throws Exception {
+        byte[] bytes = writer.writePackage(now, 1, 1, 0, List.of(new AgencyPackageRow("H01", "A01", "An", "RESIDING")));
+        try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(bytes))) {
+            Sheet sheet = wb.getSheet("CuTru");
+            int metaFontIdx = sheet.getRow(0).getCell(0).getCellStyle().getFontIndex();
+            int headerFontIdx = sheet.getRow(9).getCell(0).getCellStyle().getFontIndex();
+            assertTrue(wb.getFontAt(metaFontIdx).getBold());
+            assertTrue(wb.getFontAt(headerFontIdx).getBold());
+        }
+    }
 }

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.se10.bluemoon.common.audit.AuditService;
@@ -25,6 +26,10 @@ public class HouseholdService {
   return repository.search(apartment,code,status,PageRequest.of(page,size,Sort.by("id"))).map(HouseholdResponse::from);
  }
  @Transactional(readOnly=true) public HouseholdResponse get(long id){return HouseholdResponse.from(find(id));}
+ @Transactional(readOnly=true) public MyHouseholdResponse getMine(Long householdId){
+  if(householdId==null) throw new AccessDeniedException("Forbidden");
+  return MyHouseholdResponse.from(find(householdId));
+ }
  @Transactional public HouseholdResponse update(long id,UpdateHouseholdRequest request,long actor){
   if(request.areaM2()==null && request.address()==null) throw new BadRequestException("EMPTY_UPDATE");
   Household h=find(id); h.update(request.areaM2(),request.address(),clock.instant());

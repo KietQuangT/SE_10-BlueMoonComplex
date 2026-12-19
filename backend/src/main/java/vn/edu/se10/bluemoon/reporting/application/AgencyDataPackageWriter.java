@@ -192,6 +192,7 @@ public class AgencyDataPackageWriter {
         CellStyle style = workbook.createCellStyle();
         Font font = workbook.createFont();
         font.setBold(true);
+        style.setFont(font);
         return style;
     }
 }

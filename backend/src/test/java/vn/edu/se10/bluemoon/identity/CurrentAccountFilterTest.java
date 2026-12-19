@@ -40,4 +40,12 @@ class CurrentAccountFilterTest {
         assertThat(auth.getAuthorities()).extracting("authority").containsExactly("ROLE_RESIDENT");
         assertThat(chain.getRequest()).isNotNull();
     }
+    @Test void sessionKeepsMustChangePasswordRestrictionUntilRelogin() throws Exception {
+        var restricted=new AuthenticatedUser(1,"user","Name","RESIDENT",2L,true);
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(restricted,null,List.of(new SimpleGrantedAuthority("ROLE_RESIDENT"))));
+        when(accounts.refresh(1)).thenReturn(new AuthenticatedUser(1,"user","Name","RESIDENT",2L,false));
+        var chain=new MockFilterChain(); filter.doFilter(request,response,chain);
+        var auth=SecurityContextHolder.getContext().getAuthentication();
+        assertThat(((AuthenticatedUser)auth.getPrincipal()).mustChangePassword()).isTrue();
+    }
 }

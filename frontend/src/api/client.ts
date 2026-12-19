@@ -258,7 +258,7 @@ export async function manageAccountApi(
 
 /** Trang tài khoản chỉ dành cho ADMIN. */
 export async function fetchAccountPage(page: number, signal?: AbortSignal): Promise<{
-  content: Array<{ id: number; username: string; fullName: string; email: string | null; role: import('../types/domain').RoleCode; householdId: number | null; status: 'ACTIVE' | 'INACTIVE'; locked: boolean }>;
+  content: Array<{ id: number; username: string; fullName: string; email: string | null; role: import('../types/domain').RoleCode; householdId: number | null; status: 'ACTIVE' | 'INACTIVE'; locked: boolean; unlockable?: boolean }>;
   page: number; totalPages: number; totalElements: number;
 }> {
   const res = await fetch(`/api/v1/accounts?page=${page}&size=100`, { credentials: 'include', headers: { Accept: 'application/json' }, signal });

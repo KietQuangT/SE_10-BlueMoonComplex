@@ -75,7 +75,11 @@ export function AccountsPage(): React.ReactElement {
         (roleFilter === 'ALL' || a.role === roleFilter) &&
         (statusFilter === 'ALL' ||
           (statusFilter === 'LOCKED' ? a.locked : a.status === statusFilter)) &&
-        (!q || a.fullName.toLowerCase().includes(q) || a.email.toLowerCase().includes(q)),
+        (!q ||
+          a.fullName.toLowerCase().includes(q) ||
+          a.username.toLowerCase().includes(q) ||
+          a.email.toLowerCase().includes(q) ||
+          (a.householdCode?.toLowerCase().includes(q) ?? false)),
     );
   }, [accounts, roleFilter, statusFilter, debounced, forcedUiState]);
   const paged = usePaged(filtered);
@@ -182,12 +186,12 @@ export function AccountsPage(): React.ReactElement {
         <div className="box-toolbar">
           <div className="filter-row">
             <label className="inline-field">
-              <span className="sr-only">Tìm theo họ tên hoặc email</span>
+              <span className="sr-only">Tìm theo họ tên, tên đăng nhập, email hoặc mã hộ</span>
               <Icon name="search" size={16} />
               <input
                 type="search"
                 className="input"
-                placeholder="Tìm theo họ tên hoặc email"
+                placeholder="Tìm theo họ tên, tên đăng nhập, email hoặc mã hộ"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -267,7 +271,7 @@ export function AccountsPage(): React.ReactElement {
                         </td>
                         <td className="align-right">
                           <span className="row-actions">
-                            {(a.locked || mode === 'api') && a.role !== 'ADMIN' && a.status === 'ACTIVE' ? (
+                            {(mode === 'api' ? (a.unlockable ?? a.locked) : a.locked) && a.role !== 'ADMIN' && a.status === 'ACTIVE' ? (
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"

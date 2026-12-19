@@ -1346,13 +1346,15 @@
   max-width: 78ch;
 }
 
-.banner-info {
+.banner-info,
+.notice-info {
   background-color: var(--status-assumed-bg);
   border-color: var(--status-assumed-border);
   color: var(--status-assumed-ink);
 }
 
 .banner-warn,
+.notice-warn,
 .notice-warning {
   background-color: var(--status-pending-bg);
   border-color: var(--status-pending-border);

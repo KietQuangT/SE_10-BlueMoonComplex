@@ -83,6 +83,7 @@ export interface AccountRecord {
   householdId: number | null;
   status: 'ACTIVE' | 'INACTIVE';
   locked: boolean;
+  unlockable?: boolean;
   lockedForMinutes?: number;
 }
 
