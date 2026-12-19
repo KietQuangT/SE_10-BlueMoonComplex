@@ -188,6 +188,7 @@ rm -f "$ENV_FILE"
 - Xuất XLSX (`/api/v1/reports/*.xlsx`, `/api/v1/agency-data-packages/{id}/content.xlsx`).
 - File import phí `50.000` dòng.
 - Cấn trừ số dư khi `payment_credit_allocations` có dữ liệu (bảng đang rỗng ở cả hai mức).
+- Thông báo nhắc nợ chưa lưu trữ của hộ được đo: trong `tests/perf/v2-70/seed_v2.sql`, cả 25 tin nhắc nợ của hộ `HO00001` (`perf.resident`) đều đã đặt `reminder_archived_at`, nên ca `V08` (`archived=false`) không đo tin nhắc nợ nào đang hiệu lực.
 - Xác nhận máy demo: máy đo là máy của Sơn; Tuấn chưa xác nhận đây là máy demo của Q2-16.
 - Các endpoint danh sách v2 chưa có ca đo (kiểm từ `*Controller.java`):
   - Thông báo BQT: `GET /api/v1/notifications` (`NotificationController`)
