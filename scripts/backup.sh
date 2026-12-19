@@ -50,7 +50,7 @@ fi
 
 # Kiểm tra phân quyền file cấu hình (phải là 0600 hoặc 0400, không cho group/other đọc)
 if [[ "$(uname -s)" != "CYGWIN"* && "$(uname -s)" != "MINGW"* ]]; then
-    CONF_PERMS="$(stat -f "%OLp" "${CONFIG_FILE}" 2>/dev/null || stat -c "%a" "${CONFIG_FILE}" 2>/dev/null || true)"
+    CONF_PERMS="$(stat -c "%a" "${CONFIG_FILE}" 2>/dev/null || stat -f "%OLp" "${CONFIG_FILE}" 2>/dev/null || true)"
     if [[ -n "${CONF_PERMS}" && "${CONF_PERMS}" =~ (..[1-7]|.[1-7].) ]]; then
         echo "Lỗi: Quyền file cấu hình (${CONF_PERMS}) quá mở. Bắt buộc chmod 0600 hoặc 0400." >&2
         exit 1

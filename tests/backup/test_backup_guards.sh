@@ -133,5 +133,41 @@ echo "$$" > "${LOCK_FILE}.d/pid"
 assert_fails_with "Khóa atomic đang bận thì phải từ chối chạy chồng lặp" "${CONF_6}" "Tiến trình backup/restore khác đang chạy hoặc giữ lock"
 rm -rf "${LOCK_FILE}.d"
 
+# 7. Test: GNU-like stat trên PATH (-f in nhiều dòng và exit 1; -c in 600 và exit 0)
+GNU_BIN="${TEST_TMP}/gnu_bin"
+mkdir -p "${GNU_BIN}"
+cat <<'EOF' > "${GNU_BIN}/stat"
+#!/usr/bin/env bash
+if [[ "${1:-}" == "-f" ]]; then
+    printf '  File: "%s"\n    ID: 1000000 Namelen: 255     Type: ext2/ext3\nBlock size: 4096\n' "${3:-}"
+    exit 1
+elif [[ "${1:-}" == "-c" ]]; then
+    echo "600"
+    exit 0
+fi
+exit 1
+EOF
+chmod +x "${GNU_BIN}/stat"
+
+ORIG_PATH="${PATH}"
+export PATH="${GNU_BIN}:${ORIG_PATH}"
+assert_fails_with "GNU stat: backup.sh chấp nhận config 0600 và vượt qua kiểm tra quyền" "${CONF_1}" "Thiếu BACKUP_DIR"
+
+set +e
+DISPATCH_GNU_OUT=$("${PROJECT_ROOT}/scripts/backup-dispatch.sh" --config "${CONF_1}" 2>&1)
+DISPATCH_GNU_CODE=$?
+set -e
+export PATH="${ORIG_PATH}"
+
+if [[ ${DISPATCH_GNU_CODE} -ne 0 && "${DISPATCH_GNU_OUT}" == *"Thiếu DISPATCH_STATE_FILE"* ]]; then
+    echo "  [PASS] GNU stat: backup-dispatch.sh chấp nhận config 0600 và vượt qua kiểm tra quyền"
+    PASSED=$((PASSED + 1))
+else
+    echo "  [FAIL] GNU stat: backup-dispatch.sh chấp nhận config 0600 và vượt qua kiểm tra quyền"
+    echo "    Expected error containing: 'Thiếu DISPATCH_STATE_FILE'"
+    echo "    Actual exit code: ${DISPATCH_GNU_CODE}, output: ${DISPATCH_GNU_OUT}"
+    FAILED=$((FAILED + 1))
+fi
+
 echo "Kết quả V1 Guards: ${PASSED} đạt, ${FAILED} lỗi."
 [[ ${FAILED} -eq 0 ]] || exit 1
