@@ -1,0 +1,8 @@
+muc	households	residents	invoices	invoice_lines	receipts	users	vehicles	notifications
+A	10000	30000	10000	20000	7000	10000	19000	12000
+muc	vehicles_active	vehicles_inactive	notif_all	notif_household_manual	notif_household_reminder	notif_account
+A	15000	4000	2000	4000	2000	4000
+muc	households	residents	invoices	invoice_lines	receipts	users	vehicles	notifications
+B	10000	30000	120000	240000	84000	10000	19000	12000
+muc	vehicles_active	vehicles_inactive	notif_all	notif_household_manual	notif_household_reminder	notif_account
+B	15000	4000	2000	4000	2000	4000

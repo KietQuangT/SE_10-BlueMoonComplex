@@ -1,0 +1,976 @@
+
+== mức A
+
+-- R01 danh sách hộ, trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0.0538 rows=20) (actual time=0.0962..0.102 rows=20 loops=1)
+    -> Index scan on households using PRIMARY  (cost=0.0538 rows=20) (actual time=0.0695..0.0747 rows=20 loops=1)
+
+EXPLAIN
+-> Count rows in households  (actual time=0.755..0.755 rows=1 loops=1)
+
+
+-- R02 danh sách hộ, trang cuối (offset 9980)
+EXPLAIN
+-> Limit/Offset: 20/9980 row(s)  (cost=1001 rows=0) (actual time=2.76..2.76 rows=20 loops=1)
+    -> Index scan on households using PRIMARY  (cost=1001 rows=9763) (actual time=0.0439..2.43 rows=10000 loops=1)
+
+
+-- R03 tìm hộ theo mã căn hộ
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0..0 rows=1) (actual time=0.00771..0.00779 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=0.00738..0.00742 rows=1 loops=1)
+
+
+-- R04 gợi ý cư dân, nhiều kết quả
+EXPLAIN
+-> Limit: 10 row(s)  (cost=0.997 rows=0.222) (actual time=2.73..2.74 rows=10 loops=1)
+    -> Filter: ((residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')) and (residents.full_name like '%Văn%' escape '!'))  (cost=0.997 rows=0.222) (actual time=2.73..2.74 rows=10 loops=1)
+        -> Index scan on residents using idx_residents_name  (cost=0.997 rows=10) (actual time=0.0323..2.3 rows=2410 loops=1)
+
+
+-- R05 gợi ý cư dân, không có kết quả
+EXPLAIN
+-> Limit: 10 row(s)  (cost=0.997 rows=0.222) (actual time=27.3..27.3 rows=0 loops=1)
+    -> Filter: ((residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')) and (residents.full_name like '%Không Tồn Tại%' escape '!'))  (cost=0.997 rows=0.222) (actual time=27.3..27.3 rows=0 loops=1)
+        -> Index scan on residents using idx_residents_name  (cost=0.997 rows=10) (actual time=0.0175..21.9 rows=30000 loops=1)
+
+
+-- R06 nhân khẩu của một hộ
+EXPLAIN
+-> Limit: 20 row(s)  (cost=2.31 rows=4) (actual time=0.0586..0.059 rows=3 loops=1)
+    -> Sort: residents.id, limit input to 20 row(s) per chunk  (cost=2.31 rows=4) (actual time=0.0334..0.0336 rows=3 loops=1)
+        -> Index range scan on residents using idx_residents_household over (household_id = 9999 AND residency_status = 'RESIDING') OR (household_id = 9999 AND residency_status = 'TEMPORARILY_ABSENT'), with index condition: ((residents.household_id = <cache>((@household))) and (residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')))  (cost=2.31 rows=4) (actual time=0.0198..0.0219 rows=3 loops=1)
+
+
+-- R07 tìm cư dân có phân trang: trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=808 rows=2.22) (actual time=1.71..1.76 rows=20 loops=1)
+    -> Nested loop inner join  (cost=808 rows=2.22) (actual time=1.71..1.76 rows=20 loops=1)
+        -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=1.82 rows=2.22) (actual time=1.7..1.71 rows=20 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=1.82 rows=20) (actual time=0.0138..1.53 rows=2420 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (actual time=0.00197..0.002 rows=1 loops=20)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=3279 rows=1) (actual time=4.83..4.83 rows=1 loops=1)
+    -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=2957 rows=3222) (actual time=0.384..4.66 rows=6000 loops=1)
+        -> Covering index scan on r using idx_residents_name  (cost=2957 rows=29003) (actual time=0.0301..2.35 rows=30000 loops=1)
+
+
+-- R08 tìm cư dân có phân trang: trang cuối
+EXPLAIN
+-> Limit/Offset: 20/5980 row(s)  (cost=1431 rows=0) (actual time=24.4..24.4 rows=20 loops=1)
+    -> Nested loop inner join  (cost=1431 rows=667) (actual time=1.92..24.3 rows=6000 loops=1)
+        -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=559 rows=667) (actual time=1.91..19.9 rows=6000 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=559 rows=6000) (actual time=0.205..17.5 rows=30000 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (actual time=604e-6..623e-6 rows=1 loops=6000)
+
+
+-- R09 tìm cư dân có phân trang: không có kết quả
+EXPLAIN
+-> Limit: 20 row(s)  (cost=808 rows=2.22) (actual time=19.8..19.8 rows=0 loops=1)
+    -> Nested loop inner join  (cost=808 rows=2.22) (actual time=19.8..19.8 rows=0 loops=1)
+        -> Filter: (r.full_name like '%Không Tồn Tại%' escape '!')  (cost=1.82 rows=2.22) (actual time=19.8..19.8 rows=0 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=1.82 rows=20) (actual time=0.00817..17.5 rows=30000 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (never executed)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=3279 rows=1) (actual time=4.69..4.69 rows=1 loops=1)
+    -> Filter: (r.full_name like '%Không Tồn Tại%' escape '!')  (cost=2957 rows=3222) (actual time=4.69..4.69 rows=0 loops=1)
+        -> Covering index scan on r using idx_residents_name  (cost=2957 rows=29003) (actual time=0.0335..2.38 rows=30000 loops=1)
+
+
+-- C01 kế toán: còn nợ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=13018 rows=1) (actual time=19.2..19.2 rows=1 loops=1)
+    -> Filter: ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total)  (cost=6523 rows=64956) (actual time=8.34..19 rows=5000 loops=1)
+        -> Left hash join (a.invoice_id = i.id)  (cost=6523 rows=64956) (actual time=8.27..17.9 rows=10000 loops=1)
+            -> Nested loop left join  (cost=9959 rows=64956) (actual time=8.23..17.2 rows=10000 loops=1)
+                -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.0968..3.47 rows=10000 loops=1)
+                    -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0686..2.49 rows=10000 loops=1)
+                        -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0683..1.67 rows=10000 loops=1)
+                    -> Hash
+                        -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.0103..0.0114 rows=1 loops=1)
+                            -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.00954..0.0105 rows=1 loops=1)
+                -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.00117..0.00127 rows=0.7 loops=10000)
+                    -> Materialize  (cost=821..821 rows=664) (actual time=8.13..8.13 rows=7000 loops=1)
+                        -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0954..5.11 rows=7000 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0918..4.21 rows=7000 loops=1)
+                                -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0911..3.56 rows=7000 loops=1)
+            -> Hash
+                -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0222..0.0222 rows=0 loops=1)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0211..0.0211 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.0103..0.0103 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00988..0.00988 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00963..0.00963 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=21.3..21.3 rows=20 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=21.3..21.3 rows=20 loops=1)
+        -> Stream results  (cost=6564 rows=64956) (actual time=7.86..20.3 rows=5000 loops=1)
+            -> Filter: ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total)  (cost=6564 rows=64956) (actual time=7.85..18.9 rows=5000 loops=1)
+                -> Left hash join (a.invoice_id = i.id)  (cost=6564 rows=64956) (actual time=7.85..17.9 rows=10000 loops=1)
+                    -> Nested loop left join  (cost=9959 rows=64956) (actual time=7.83..17.2 rows=10000 loops=1)
+                        -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.0683..3.74 rows=10000 loops=1)
+                            -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0558..2.63 rows=10000 loops=1)
+                                -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0555..1.74 rows=10000 loops=1)
+                            -> Hash
+                                -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.0075..0.00871 rows=1 loops=1)
+                                    -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.00679..0.00792 rows=1 loops=1)
+                        -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.00114..0.00123 rows=0.7 loops=10000)
+                            -> Materialize  (cost=821..821 rows=664) (actual time=7.76..7.76 rows=7000 loops=1)
+                                -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0761..5.14 rows=7000 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0738..4.25 rows=7000 loops=1)
+                                        -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0736..3.64 rows=7000 loops=1)
+                    -> Hash
+                        -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.00958..0.00958 rows=0 loops=1)
+                            -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.00862..0.00862 rows=0 loops=1)
+                                -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00433..0.00433 rows=0 loops=1)
+                                    -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00413..0.00413 rows=0 loops=1)
+                                        -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.004..0.004 rows=0 loops=1)
+
+
+-- C02 kế toán: tìm theo mã căn hộ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=590 rows=1) (actual time=10.7..10.7 rows=1 loops=1)
+    -> Left hash join (a.invoice_id = i.id)  (cost=304 rows=2861) (actual time=10.7..10.7 rows=1 loops=1)
+        -> Nested loop left join  (cost=1805 rows=2861) (actual time=10.7..10.7 rows=1 loops=1)
+            -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=4.31) (actual time=3.08..3.08 rows=1 loops=1)
+                -> Filter: ((i.`status` = 'ISSUED') and ((i.household_code like '%P09999%' escape '!') or (i.apartment_code like '%P09999%' escape '!')))  (cost=1003 rows=205) (actual time=3.05..3.06 rows=1 loops=1)
+                    -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0261..1.49 rows=10000 loops=1)
+                -> Hash
+                    -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.014..0.0158 rows=1 loops=1)
+                        -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.013..0.0147 rows=1 loops=1)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=7.62..7.63 rows=1 loops=1)
+                -> Materialize  (cost=821..821 rows=664) (actual time=7.62..7.62 rows=7000 loops=1)
+                    -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0802..5.06 rows=7000 loops=1)
+                        -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0762..4.15 rows=7000 loops=1)
+                            -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0758..3.54 rows=7000 loops=1)
+        -> Hash
+            -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0149..0.0149 rows=0 loops=1)
+                -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0139..0.0139 rows=0 loops=1)
+                    -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.006..0.006 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00567..0.00567 rows=0 loops=1)
+                            -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00546..0.00546 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=10.9..10.9 rows=1 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=10.9..10.9 rows=1 loops=1)
+        -> Stream results  (cost=305 rows=2861) (actual time=10.9..10.9 rows=1 loops=1)
+            -> Left hash join (a.invoice_id = i.id)  (cost=305 rows=2861) (actual time=10.9..10.9 rows=1 loops=1)
+                -> Nested loop left join  (cost=1805 rows=2861) (actual time=10.9..10.9 rows=1 loops=1)
+                    -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=4.31) (actual time=3.06..3.07 rows=1 loops=1)
+                        -> Filter: ((i.`status` = 'ISSUED') and ((i.household_code like '%P09999%' escape '!') or (i.apartment_code like '%P09999%' escape '!')))  (cost=1003 rows=205) (actual time=3.04..3.05 rows=1 loops=1)
+                            -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0269..1.59 rows=10000 loops=1)
+                        -> Hash
+                            -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.00729..0.00867 rows=1 loops=1)
+                                -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.00629..0.00758 rows=1 loops=1)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=7.8..7.8 rows=1 loops=1)
+                        -> Materialize  (cost=821..821 rows=664) (actual time=7.79..7.79 rows=7000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0644..5.09 rows=7000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0616..4.15 rows=7000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0613..3.58 rows=7000 loops=1)
+                -> Hash
+                    -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.019..0.019 rows=0 loops=1)
+                        -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0176..0.0176 rows=0 loops=1)
+                            -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00754..0.00754 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00713..0.00713 rows=0 loops=1)
+                                    -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.007..0.007 rows=0 loops=1)
+
+
+-- C03 kế toán: tất cả, đếm và trang cuối
+EXPLAIN
+-> Aggregate: count(0)  (cost=13017 rows=1) (actual time=17.6..17.6 rows=1 loops=1)
+    -> Left hash join (a.invoice_id = i.id)  (cost=6522 rows=64956) (actual time=8.05..17.2 rows=10000 loops=1)
+        -> Nested loop left join  (cost=9959 rows=64956) (actual time=8.03..16.6 rows=10000 loops=1)
+            -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.0427..3.11 rows=10000 loops=1)
+                -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0303..2.17 rows=10000 loops=1)
+                    -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0301..1.38 rows=10000 loops=1)
+                -> Hash
+                    -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.0075..0.00871 rows=1 loops=1)
+                        -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.0065..0.00763 rows=1 loops=1)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.00115..0.00124 rows=0.7 loops=10000)
+                -> Materialize  (cost=821..821 rows=664) (actual time=7.98..7.98 rows=7000 loops=1)
+                    -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0618..5.3 rows=7000 loops=1)
+                        -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0595..4.38 rows=7000 loops=1)
+                            -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0593..3.74 rows=7000 loops=1)
+        -> Hash
+            -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0167..0.0167 rows=0 loops=1)
+                -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0156..0.0156 rows=0 loops=1)
+                    -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00662..0.00662 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00625..0.00625 rows=0 loops=1)
+                            -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.006..0.006 rows=0 loops=1)
+
+EXPLAIN
+-> Limit/Offset: 20/9980 row(s)  (actual time=24.8..24.8 rows=20 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 10000 row(s) per chunk  (actual time=23.8..24.6 rows=10000 loops=1)
+        -> Stream results  (cost=6564 rows=64956) (actual time=7.65..20.4 rows=10000 loops=1)
+            -> Left hash join (a.invoice_id = i.id)  (cost=6564 rows=64956) (actual time=7.64..17.8 rows=10000 loops=1)
+                -> Nested loop left join  (cost=9959 rows=64956) (actual time=7.63..17.1 rows=10000 loops=1)
+                    -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.042..3.7 rows=10000 loops=1)
+                        -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0278..2.61 rows=10000 loops=1)
+                            -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0278..1.79 rows=10000 loops=1)
+                        -> Hash
+                            -> Filter: (p.`status` = 'ISSUED')  (cost=0.35 rows=1) (actual time=0.00775..0.009 rows=1 loops=1)
+                                -> Covering index scan on p using idx_billing_period_month_status  (cost=0.35 rows=1) (actual time=0.00663..0.00779 rows=1 loops=1)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.00113..0.00122 rows=0.7 loops=10000)
+                        -> Materialize  (cost=821..821 rows=664) (actual time=7.59..7.59 rows=7000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.066..4.99 rows=7000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0631..4.1 rows=7000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0629..3.5 rows=7000 loops=1)
+                -> Hash
+                    -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.00525..0.00525 rows=0 loops=1)
+                        -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0045..0.0045 rows=0 loops=1)
+                            -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00267..0.00267 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00254..0.00254 rows=0 loops=1)
+                                    -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00246..0.00246 rows=0 loops=1)
+
+
+-- C04 kế toán: trả một phần trong một kỳ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=13021 rows=1) (actual time=18.4..18.4 rows=1 loops=1)
+    -> Filter: (((coalesce(r.paid,0) + coalesce(a.paid,0)) > 0) and ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total))  (cost=6525 rows=64956) (actual time=7.52..18.4 rows=2000 loops=1)
+        -> Left hash join (a.invoice_id = i.id)  (cost=6525 rows=64956) (actual time=7.51..17.1 rows=10000 loops=1)
+            -> Nested loop left join  (cost=9959 rows=64956) (actual time=7.5..16.4 rows=10000 loops=1)
+                -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.0375..3.4 rows=10000 loops=1)
+                    -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0285..2.3 rows=10000 loops=1)
+                        -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0283..1.47 rows=10000 loops=1)
+                    -> Hash
+                        -> Filter: (p.period = '2026-12')  (cost=0.35 rows=1) (actual time=0.00454..0.00525 rows=1 loops=1)
+                            -> Covering index lookup on p using idx_billing_period_month_status (period='2026-12', status='ISSUED')  (cost=0.35 rows=1) (actual time=0.00408..0.00475 rows=1 loops=1)
+                -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.0011..0.00119 rows=0.7 loops=10000)
+                    -> Materialize  (cost=821..821 rows=664) (actual time=7.46..7.46 rows=7000 loops=1)
+                        -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0695..4.91 rows=7000 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0667..4.03 rows=7000 loops=1)
+                                -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0663..3.43 rows=7000 loops=1)
+            -> Hash
+                -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.00533..0.00533 rows=0 loops=1)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.00483..0.00483 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.0025..0.0025 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00229..0.00229 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00229..0.00229 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=19.9..19.9 rows=20 loops=1)
+    -> Sort: d.id DESC, limit input to 20 row(s) per chunk  (actual time=19.9..19.9 rows=20 loops=1)
+        -> Stream results  (cost=6564 rows=64956) (actual time=7.75..19.7 rows=2000 loops=1)
+            -> Filter: (((coalesce(r.paid,0) + coalesce(a.paid,0)) > 0) and ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total))  (cost=6564 rows=64956) (actual time=7.75..19.1 rows=2000 loops=1)
+                -> Left hash join (a.invoice_id = i.id)  (cost=6564 rows=64956) (actual time=7.74..17.8 rows=10000 loops=1)
+                    -> Nested loop left join  (cost=9959 rows=64956) (actual time=7.73..17.1 rows=10000 loops=1)
+                        -> Inner hash join (i.period_id = p.id)  (cost=1003 rows=97.8) (actual time=0.0314..3.74 rows=10000 loops=1)
+                            -> Filter: (i.`status` = 'ISSUED')  (cost=1003 rows=978) (actual time=0.0258..2.64 rows=10000 loops=1)
+                                -> Table scan on i  (cost=1003 rows=9781) (actual time=0.0256..1.77 rows=10000 loops=1)
+                            -> Hash
+                                -> Filter: (p.period = '2026-12')  (cost=0.35 rows=1) (actual time=0.00287..0.00337 rows=1 loops=1)
+                                    -> Covering index lookup on p using idx_billing_period_month_status (period='2026-12', status='ISSUED')  (cost=0.35 rows=1) (actual time=0.00242..0.00283 rows=1 loops=1)
+                        -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=821..824 rows=10.1) (actual time=0.00113..0.00122 rows=0.7 loops=10000)
+                            -> Materialize  (cost=821..821 rows=664) (actual time=7.7..7.7 rows=7000 loops=1)
+                                -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.051..5.03 rows=7000 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.05..4.13 rows=7000 loops=1)
+                                        -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0498..3.53 rows=7000 loops=1)
+                    -> Hash
+                        -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.00817..0.00817 rows=0 loops=1)
+                            -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.00742..0.00742 rows=0 loops=1)
+                                -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00321..0.00321 rows=0 loops=1)
+                                    -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00292..0.00292 rows=0 loops=1)
+                                        -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00287..0.00287 rows=0 loops=1)
+
+
+-- C05 hóa đơn của một kỳ: đếm, 100 dòng và dòng phí
+EXPLAIN
+-> Aggregate: count(0)  (cost=982 rows=1) (actual time=1.11..1.11 rows=1 loops=1)
+    -> Covering index lookup on invoices using uq_invoice_period_household (period_id=(@period))  (cost=493 rows=4890) (actual time=0.0257..0.824 rows=10000 loops=1)
+
+EXPLAIN
+-> Limit: 100 row(s)  (cost=562 rows=100) (actual time=0.121..0.132 rows=100 loops=1)
+    -> Index lookup on i using uq_invoice_period_household (period_id=(@period))  (cost=562 rows=4890) (actual time=0.12..0.128 rows=100 loops=1)
+
+EXPLAIN
+-> Index range scan on invoice_lines using uq_invoice_line_fee over (invoice_id = 1) OR (invoice_id = 2) OR (98 more), with index condition: (invoice_lines.invoice_id in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100))  (cost=115 rows=200) (actual time=0.0163..0.201 rows=200 loops=1)
+
+
+-- C06 cư dân: hóa đơn của hộ mình, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.64 rows=1) (actual time=0.0476..0.0477 rows=1 loops=1)
+    -> Nested loop left join  (cost=0.64 rows=0) (actual time=0.0445..0.0457 rows=1 loops=1)
+        -> Nested loop left join  (cost=0.44 rows=0) (actual time=0.0395..0.0405 rows=1 loops=1)
+            -> Nested loop inner join  (cost=0.34 rows=0.2) (actual time=0.0102..0.0106 rows=1 loops=1)
+                -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=0.27 rows=0.2) (actual time=0.00658..0.00687 rows=1 loops=1)
+                    -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=0.27 rows=1) (actual time=0.00579..0.00604 rows=1 loops=1)
+                -> Single-row covering index lookup on p using PRIMARY (id=i.period_id)  (cost=0.75 rows=1) (actual time=0.00304..0.00308 rows=1 loops=1)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=0.75..1.5 rows=2) (actual time=0.0291..0.0296 rows=1 loops=1)
+                -> Materialize  (cost=0..0 rows=0) (actual time=0.0283..0.0283 rows=1 loops=1)
+                    -> Table scan on <temporary>  (actual time=0.0149..0.0151 rows=1 loops=1)
+                        -> Aggregate using temporary table  (actual time=0.0138..0.0138 rows=1 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=0.26 rows=0.1) (actual time=0.00413..0.00458 rows=1 loops=1)
+                                -> Index lookup on payment_receipts using idx_receipt_household_fifo (household_id=(@mine))  (cost=0.26 rows=1) (actual time=0.00379..0.00421 rows=1 loops=1)
+        -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.5..1 rows=2) (actual time=0.00371..0.00371 rows=0 loops=1)
+            -> Materialize  (cost=0..0 rows=0) (actual time=0.00346..0.00346 rows=0 loops=1)
+                -> Table scan on <temporary>  (actual time=0.00229..0.00229 rows=0 loops=1)
+                    -> Aggregate using temporary table  (actual time=0.00208..0.00208 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00133..0.00133 rows=0 loops=1)
+                            -> Index lookup on payment_credit_allocations using fk_allocation_household (household_id=(@mine))  (cost=0.35 rows=1) (actual time=0.00125..0.00125 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=0.0319..0.032 rows=1 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=0.0317..0.0317 rows=1 loops=1)
+        -> Stream results  (cost=0.64 rows=0) (actual time=0.0252..0.0262 rows=1 loops=1)
+            -> Nested loop left join  (cost=0.64 rows=0) (actual time=0.0218..0.0226 rows=1 loops=1)
+                -> Nested loop left join  (cost=0.44 rows=0) (actual time=0.0178..0.0185 rows=1 loops=1)
+                    -> Nested loop inner join  (cost=0.34 rows=0.2) (actual time=0.00671..0.00713 rows=1 loops=1)
+                        -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=0.27 rows=0.2) (actual time=0.00396..0.00425 rows=1 loops=1)
+                            -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=0.27 rows=1) (actual time=0.00346..0.00371 rows=1 loops=1)
+                        -> Single-row index lookup on p using PRIMARY (id=i.period_id)  (cost=0.75 rows=1) (actual time=0.00225..0.00229 rows=1 loops=1)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=0.75..1.5 rows=2) (actual time=0.0109..0.0112 rows=1 loops=1)
+                        -> Materialize  (cost=0..0 rows=0) (actual time=0.0101..0.0101 rows=1 loops=1)
+                            -> Table scan on <temporary>  (actual time=0.00679..0.00687 rows=1 loops=1)
+                                -> Aggregate using temporary table  (actual time=0.0065..0.0065 rows=1 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=0.26 rows=0.1) (actual time=0.00296..0.00329 rows=1 loops=1)
+                                        -> Index lookup on payment_receipts using idx_receipt_household_fifo (household_id=(@mine))  (cost=0.26 rows=1) (actual time=0.00275..0.00304 rows=1 loops=1)
+                -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.5..1 rows=2) (actual time=0.00325..0.00325 rows=0 loops=1)
+                    -> Materialize  (cost=0..0 rows=0) (actual time=0.003..0.003 rows=0 loops=1)
+                        -> Table scan on <temporary>  (actual time=0.00208..0.00208 rows=0 loops=1)
+                            -> Aggregate using temporary table  (actual time=0.00188..0.00188 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=958e-6..958e-6 rows=0 loops=1)
+                                    -> Index lookup on payment_credit_allocations using fk_allocation_household (household_id=(@mine))  (cost=0.35 rows=1) (actual time=917e-6..917e-6 rows=0 loops=1)
+
+
+-- V01 danh sách tài khoản (UserRepository.findAll + EntityGraph role): trang đầu 100 dòng và đếm
+EXPLAIN
+-> Limit: 100 row(s)  (actual time=20.5..20.5 rows=100 loops=1)
+    -> Sort: u.id, limit input to 100 row(s) per chunk  (actual time=20.5..20.5 rows=100 loops=1)
+        -> Stream results  (cost=4047 rows=9940) (actual time=6.89..17.7 rows=10000 loops=1)
+            -> Inner hash join (r.id = u.role_id)  (cost=4047 rows=9940) (actual time=6.87..13.3 rows=10000 loops=1)
+                -> Table scan on r  (cost=0.00308 rows=3) (actual time=0.00858..0.0101 rows=3 loops=1)
+                -> Hash
+                    -> Table scan on u  (cost=1034 rows=9940) (actual time=0.0233..2.75 rows=10000 loops=1)
+
+EXPLAIN
+-> Count rows in u  (actual time=0.674..0.674 rows=1 loops=1)
+
+
+-- V02 danh sách tài khoản: trang cuối (offset 9900, 100 dòng) và đếm
+EXPLAIN
+-> Limit/Offset: 100/9900 row(s)  (actual time=17..17.1 rows=100 loops=1)
+    -> Sort: u.id, limit input to 10000 row(s) per chunk  (actual time=15.8..16.8 rows=10000 loops=1)
+        -> Stream results  (cost=1357 rows=9940) (actual time=0.0149..11.5 rows=10000 loops=1)
+            -> Nested loop inner join  (cost=1357 rows=9940) (actual time=0.0122..7.14 rows=10000 loops=1)
+                -> Table scan on r  (cost=0.55 rows=3) (actual time=0.00337..0.00571 rows=3 loops=1)
+                -> Index lookup on u using fk_users_role (role_id=r.id)  (cost=231 rows=3313) (actual time=0.0133..2.24 rows=3333 loops=3)
+
+EXPLAIN
+-> Count rows in u  (actual time=0.667..0.667 rows=1 loops=1)
+
+
+-- V03 BQT: phương tiện của một hộ (households.existsById + VehicleStore.list active=false)
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.1..0.1 rows=1) (actual time=0.00117..0.00121 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=208e-6..250e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Sort: vehicles.id  (cost=1.05 rows=3) (actual time=0.0165..0.0169 rows=3 loops=1)
+    -> Index lookup on vehicles using idx_vehicle_household_status (household_id=(@household))  (cost=1.05 rows=3) (actual time=0.0108..0.0117 rows=3 loops=1)
+
+
+-- V04 cư dân: phương tiện đang hoạt động của hộ mình (households.existsById + VehicleStore.list active=true)
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.1..0.1 rows=1) (actual time=0.00129..0.00133 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=291e-6..333e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Index lookup on vehicles using idx_vehicle_household_status (household_id=(@mine), status='ACTIVE')  (cost=0.7 rows=2) (actual time=0.0141..0.0146 rows=2 loops=1)
+
+
+-- V05 kế toán: biên lai của một hóa đơn (BillingReadStore.invoice + PaymentService.receipts đếm và trang đầu)
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=126e-6..126e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.45 rows=1) (actual time=0.00729..0.00733 rows=1 loops=1)
+    -> Covering index lookup on payment_receipts using idx_receipt_invoice (invoice_id=(@paid_invoice))  (cost=0.35 rows=1) (actual time=0.00458..0.00617 rows=1 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0.35 rows=1) (actual time=0.0217..0.0241 rows=1 loops=1)
+    -> Index lookup on r using idx_receipt_invoice (invoice_id=(@paid_invoice)) (reverse)  (cost=0.35 rows=1) (actual time=0.00937..0.0117 rows=1 loops=1)
+-> Select #2 (subquery in projection; dependent)
+    -> Aggregate: count(0)  (cost=0.8 rows=1) (actual time=0.00471..0.00487 rows=1 loops=1)
+        -> Nested loop inner join  (cost=0.7 rows=1) (actual time=0.00408..0.00408 rows=0 loops=1)
+            -> Covering index lookup on s using idx_allocation_source_receipt (receipt_id=r.id)  (cost=0.35 rows=1) (actual time=0.0035..0.0035 rows=0 loops=1)
+            -> Filter: (a.`status` = 'ACTIVE')  (cost=0.35 rows=1) (never executed)
+                -> Single-row index lookup on a using PRIMARY (id=s.allocation_id)  (cost=0.35 rows=1) (never executed)
+
+
+-- V06 cư dân: danh sách biên lai của hộ mình (HouseholdLookup.findStatus + ResidentInvoiceReadStore.receipts đếm và trang đầu)
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=124e-6..166e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.723 rows=1) (actual time=0.0255..0.0255 rows=1 loops=1)
+    -> Nested loop inner join  (cost=0.718 rows=0.05) (actual time=0.0234..0.0243 rows=1 loops=1)
+        -> Nested loop inner join  (cost=0.7 rows=0.05) (actual time=0.0203..0.0211 rows=1 loops=1)
+            -> Index lookup on r using idx_receipt_household_fifo (household_id=(@mine))  (cost=0.35 rows=1) (actual time=0.00479..0.00542 rows=1 loops=1)
+            -> Filter: ((i.household_id = <cache>((@mine))) and (i.`status` in ('ISSUED','CANCELLED')))  (cost=0.255 rows=0.05) (actual time=0.00613..0.00621 rows=1 loops=1)
+                -> Single-row index lookup on i using PRIMARY (id=r.invoice_id)  (cost=0.255 rows=1) (actual time=0.00442..0.00446 rows=1 loops=1)
+        -> Single-row covering index lookup on p using PRIMARY (id=i.period_id)  (cost=2.25 rows=1) (actual time=0.00267..0.00271 rows=1 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0.718 rows=0.05) (actual time=0.0109..0.012 rows=1 loops=1)
+    -> Nested loop inner join  (cost=0.718 rows=0.05) (actual time=0.0107..0.0118 rows=1 loops=1)
+        -> Nested loop inner join  (cost=0.7 rows=0.05) (actual time=0.00862..0.00962 rows=1 loops=1)
+            -> Index lookup on r using idx_receipt_household_fifo (household_id=(@mine)) (reverse)  (cost=0.35 rows=1) (actual time=0.00483..0.00563 rows=1 loops=1)
+            -> Filter: ((i.household_id = <cache>((@mine))) and (i.`status` in ('ISSUED','CANCELLED')))  (cost=0.255 rows=0.05) (actual time=0.003..0.00308 rows=1 loops=1)
+                -> Single-row index lookup on i using PRIMARY (id=r.invoice_id)  (cost=0.255 rows=1) (actual time=0.00221..0.00221 rows=1 loops=1)
+        -> Single-row index lookup on p using PRIMARY (id=i.period_id)  (cost=2.25 rows=1) (actual time=0.00183..0.00183 rows=1 loops=1)
+
+
+-- V07..V09 tiền đề chung trong NotificationService.resident: HouseholdLookup.findStatus và BillingReadStore.paymentDebts
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=417e-6..458e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Sort: p.period, i.id  (actual time=7.82..7.82 rows=0 loops=1)
+    -> Stream results  (cost=14.3 rows=66.4) (actual time=7.81..7.81 rows=0 loops=1)
+        -> Filter: (i.total > (coalesce(r.paid,0) + coalesce(a.paid,0)))  (cost=14.3 rows=66.4) (actual time=7.81..7.81 rows=0 loops=1)
+            -> Nested loop left join  (cost=14.3 rows=66.4) (actual time=7.81..7.81 rows=1 loops=1)
+                -> Nested loop left join  (cost=7.19 rows=66.4) (actual time=7.79..7.79 rows=1 loops=1)
+                    -> Nested loop inner join  (cost=0.295 rows=0.1) (actual time=0.00796..0.00925 rows=1 loops=1)
+                        -> Filter: (i.`status` = 'ISSUED')  (cost=0.26 rows=0.1) (actual time=0.005..0.00583 rows=1 loops=1)
+                            -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=0.26 rows=1) (actual time=0.0045..0.00525 rows=1 loops=1)
+                        -> Filter: (p.`status` = 'ISSUED')  (cost=1.25 rows=1) (actual time=0.00262..0.00292 rows=1 loops=1)
+                            -> Single-row index lookup on p using PRIMARY (id=i.period_id)  (cost=1.25 rows=1) (actual time=0.00254..0.00271 rows=1 loops=1)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=822..834 rows=10.1) (actual time=7.78..7.78 rows=1 loops=1)
+                        -> Materialize  (cost=821..821 rows=664) (actual time=7.78..7.78 rows=7000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=755 rows=664) (actual time=0.0685..5.04 rows=7000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=688 rows=664) (actual time=0.0659..4.14 rows=7000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=688 rows=6641) (actual time=0.0655..3.57 rows=7000 loops=1)
+                -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.899..1.25 rows=2) (actual time=0.0112..0.0112 rows=0 loops=1)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0108..0.0108 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00467..0.00467 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00433..0.00433 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00421..0.00421 rows=0 loops=1)
+
+
+-- V07 cư dân: thông báo OR không lọc lưu trữ (archiveFilter = -1): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=5.12..5.12 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=5.12..5.12 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)))  (cost=1264 rows=12076) (actual time=0.018..4.82 rows=2075 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0161..3.78 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1277 rows=1) (actual time=3.38..3.38 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)))  (cost=1264 rows=134) (actual time=0.0101..3.33 rows=2075 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.00925..2.29 rows=12000 loops=1)
+
+
+-- V08 cư dân: thông báo OR đang hiệu lực (archived=false, archiveFilter = 0): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=5.11..5.11 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=5.11..5.11 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is null))  (cost=1264 rows=12076) (actual time=0.0114..4.81 rows=2050 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0106..3.76 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1265 rows=1) (actual time=3.41..3.41 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is null))  (cost=1264 rows=13.4) (actual time=0.014..3.34 rows=2050 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0123..2.27 rows=12000 loops=1)
+
+
+-- V09 cư dân: thông báo OR nhắc nợ đã lưu trữ (archived=true, archiveFilter = 1): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=4.93..4.94 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=4.93..4.93 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is not null))  (cost=1264 rows=12076) (actual time=2.4..4.91 rows=25 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0115..3.88 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1276 rows=1) (actual time=3.26..3.26 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:53:14.870049') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is not null))  (cost=1264 rows=121) (actual time=1.65..3.25 rows=25 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0103..2.25 rows=12000 loops=1)
+
+
+== mức B
+
+-- R01 danh sách hộ, trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0.0511 rows=20) (actual time=0.0215..0.0272 rows=20 loops=1)
+    -> Index scan on households using PRIMARY  (cost=0.0511 rows=20) (actual time=0.0182..0.0232 rows=20 loops=1)
+
+EXPLAIN
+-> Count rows in households  (actual time=0.629..0.629 rows=1 loops=1)
+
+
+-- R02 danh sách hộ, trang cuối (offset 9980)
+EXPLAIN
+-> Limit/Offset: 20/9980 row(s)  (cost=997 rows=20) (actual time=2.47..2.47 rows=20 loops=1)
+    -> Index scan on households using PRIMARY  (cost=997 rows=10000) (actual time=0.0581..2.23 rows=10000 loops=1)
+
+
+-- R03 tìm hộ theo mã căn hộ
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0..0 rows=1) (actual time=667e-6..751e-6 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=333e-6..333e-6 rows=1 loops=1)
+
+
+-- R04 gợi ý cư dân, nhiều kết quả
+EXPLAIN
+-> Limit: 10 row(s)  (cost=0.997 rows=0.222) (actual time=3.24..3.24 rows=10 loops=1)
+    -> Filter: ((residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')) and (residents.full_name like '%Văn%' escape '!'))  (cost=0.997 rows=0.222) (actual time=3.24..3.24 rows=10 loops=1)
+        -> Index scan on residents using idx_residents_name  (cost=0.997 rows=10) (actual time=0.0647..2.81 rows=2410 loops=1)
+
+
+-- R05 gợi ý cư dân, không có kết quả
+EXPLAIN
+-> Limit: 10 row(s)  (cost=0.997 rows=0.222) (actual time=28.8..28.8 rows=0 loops=1)
+    -> Filter: ((residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')) and (residents.full_name like '%Không Tồn Tại%' escape '!'))  (cost=0.997 rows=0.222) (actual time=28.8..28.8 rows=0 loops=1)
+        -> Index scan on residents using idx_residents_name  (cost=0.997 rows=10) (actual time=0.0168..23.4 rows=30000 loops=1)
+
+
+-- R06 nhân khẩu của một hộ
+EXPLAIN
+-> Limit: 20 row(s)  (cost=2.31 rows=4) (actual time=0.126..0.127 rows=3 loops=1)
+    -> Sort: residents.id, limit input to 20 row(s) per chunk  (cost=2.31 rows=4) (actual time=0.114..0.115 rows=3 loops=1)
+        -> Index range scan on residents using idx_residents_household over (household_id = 9999 AND residency_status = 'RESIDING') OR (household_id = 9999 AND residency_status = 'TEMPORARILY_ABSENT'), with index condition: ((residents.household_id = <cache>((@household))) and (residents.residency_status in ('RESIDING','TEMPORARILY_ABSENT')))  (cost=2.31 rows=4) (actual time=0.0422..0.0578 rows=3 loops=1)
+
+
+-- R07 tìm cư dân có phân trang: trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=837 rows=2.22) (actual time=2.05..2.2 rows=20 loops=1)
+    -> Nested loop inner join  (cost=837 rows=2.22) (actual time=2.04..2.2 rows=20 loops=1)
+        -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=1.82 rows=2.22) (actual time=2.04..2.06 rows=20 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=1.82 rows=20) (actual time=0.0297..1.87 rows=2420 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (actual time=0.00686..0.00688 rows=1 loops=20)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=3396 rows=1) (actual time=5.12..5.12 rows=1 loops=1)
+    -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=3062 rows=3339) (actual time=0.415..4.94 rows=6000 loops=1)
+        -> Covering index scan on r using idx_residents_name  (cost=3062 rows=30058) (actual time=0.0528..2.5 rows=30000 loops=1)
+
+
+-- R08 tìm cư dân có phân trang: trang cuối
+EXPLAIN
+-> Limit/Offset: 20/5980 row(s)  (cost=1459 rows=0) (actual time=30.8..30.8 rows=20 loops=1)
+    -> Nested loop inner join  (cost=1459 rows=667) (actual time=2.4..30.7 rows=6000 loops=1)
+        -> Filter: (r.full_name like '%Văn%' escape '!')  (cost=558 rows=667) (actual time=2.38..25.3 rows=6000 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=558 rows=6000) (actual time=0.291..22.8 rows=30000 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (actual time=754e-6..775e-6 rows=1 loops=6000)
+
+
+-- R09 tìm cư dân có phân trang: không có kết quả
+EXPLAIN
+-> Limit: 20 row(s)  (cost=837 rows=2.22) (actual time=22.4..22.4 rows=0 loops=1)
+    -> Nested loop inner join  (cost=837 rows=2.22) (actual time=22.4..22.4 rows=0 loops=1)
+        -> Filter: (r.full_name like '%Không Tồn Tại%' escape '!')  (cost=1.82 rows=2.22) (actual time=22.4..22.4 rows=0 loops=1)
+            -> Index scan on r using idx_residents_name  (cost=1.82 rows=20) (actual time=0.0203..20 rows=30000 loops=1)
+        -> Single-row index lookup on h using PRIMARY (id=r.household_id)  (cost=0.25 rows=1) (never executed)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=3396 rows=1) (actual time=4.74..4.74 rows=1 loops=1)
+    -> Filter: (r.full_name like '%Không Tồn Tại%' escape '!')  (cost=3062 rows=3339) (actual time=4.74..4.74 rows=0 loops=1)
+        -> Covering index scan on r using idx_residents_name  (cost=3062 rows=30058) (actual time=0.0666..2.41 rows=30000 loops=1)
+
+
+-- C01 kế toán: còn nợ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=2.18e+6 rows=1) (actual time=292..292 rows=1 loops=1)
+    -> Filter: ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total)  (cost=1.09e+6 rows=10.9e+6) (actual time=111..290 rows=60000 loops=1)
+        -> Left hash join (a.invoice_id = i.id)  (cost=1.09e+6 rows=10.9e+6) (actual time=111..278 rows=120000 loops=1)
+            -> Nested loop left join  (cost=1.09e+6 rows=10.9e+6) (actual time=111..270 rows=120000 loops=1)
+                -> Nested loop inner join  (cost=1969 rows=1304) (actual time=0.195..86.3 rows=120000 loops=1)
+                    -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.0117..0.0405 rows=12 loops=1)
+                        -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0108..0.0294 rows=12 loops=1)
+                    -> Filter: (i.`status` = 'ISSUED')  (cost=643 rows=1087) (actual time=0.14..6.78 rows=10000 loops=12)
+                        -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=643 rows=10868) (actual time=0.139..5.95 rows=10000 loops=12)
+                -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.00133..0.00142 rows=0.7 loops=120000)
+                    -> Materialize  (cost=10181..10181 rows=8344) (actual time=111..111 rows=84000 loops=1)
+                        -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.142..64.3 rows=84000 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.137..53.1 rows=84000 loops=1)
+                                -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.137..46.1 rows=84000 loops=1)
+            -> Hash
+                -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0296..0.0296 rows=0 loops=1)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0279..0.0279 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.0167..0.0167 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.0159..0.0159 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.0157..0.0157 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=326..326 rows=20 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=326..326 rows=20 loops=1)
+        -> Stream results  (cost=1.09e+6 rows=10.9e+6) (actual time=105..314 rows=60000 loops=1)
+            -> Filter: ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total)  (cost=1.09e+6 rows=10.9e+6) (actual time=105..298 rows=60000 loops=1)
+                -> Left hash join (a.invoice_id = i.id)  (cost=1.09e+6 rows=10.9e+6) (actual time=105..285 rows=120000 loops=1)
+                    -> Nested loop left join  (cost=1.09e+6 rows=10.9e+6) (actual time=105..276 rows=120000 loops=1)
+                        -> Nested loop inner join  (cost=1969 rows=1304) (actual time=0.196..97.3 rows=120000 loops=1)
+                            -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.016..0.0464 rows=12 loops=1)
+                                -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0144..0.0349 rows=12 loops=1)
+                            -> Filter: (i.`status` = 'ISSUED')  (cost=643 rows=1087) (actual time=0.139..7.68 rows=10000 loops=12)
+                                -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=643 rows=10868) (actual time=0.138..6.82 rows=10000 loops=12)
+                        -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.00129..0.00138 rows=0.7 loops=120000)
+                            -> Materialize  (cost=10181..10181 rows=8344) (actual time=105..105 rows=84000 loops=1)
+                                -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.121..64.6 rows=84000 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.116..53.4 rows=84000 loops=1)
+                                        -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.116..46.4 rows=84000 loops=1)
+                    -> Hash
+                        -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0209..0.0209 rows=0 loops=1)
+                            -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0196..0.0196 rows=0 loops=1)
+                                -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.0075..0.0075 rows=0 loops=1)
+                                    -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.007..0.007 rows=0 loops=1)
+                                        -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00679..0.00679 rows=0 loops=1)
+
+
+-- C02 kế toán: tìm theo mã căn hộ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=456726 rows=1) (actual time=189..189 rows=1 loops=1)
+    -> Left hash join (a.invoice_id = i.id)  (cost=228374 rows=2.28e+6) (actual time=111..189 rows=12 loops=1)
+        -> Nested loop left join  (cost=231005 rows=2.28e+6) (actual time=111..189 rows=12 loops=1)
+            -> Nested loop inner join  (cost=1969 rows=274) (actual time=6.97..85.1 rows=12 loops=1)
+                -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.0133..0.0352 rows=12 loops=1)
+                    -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0124..0.0287 rows=12 loops=1)
+                -> Filter: ((i.`status` = 'ISSUED') and ((i.household_code like '%P09999%' escape '!') or (i.apartment_code like '%P09999%' escape '!')))  (cost=572 rows=228) (actual time=7.09..7.09 rows=1 loops=12)
+                    -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=572 rows=10868) (actual time=0.127..5.58 rows=10000 loops=12)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=8.67..8.67 rows=0.75 loops=12)
+                -> Materialize  (cost=10181..10181 rows=8344) (actual time=104..104 rows=84000 loops=1)
+                    -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0841..63.8 rows=84000 loops=1)
+                        -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0787..52.7 rows=84000 loops=1)
+                            -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0782..45.6 rows=84000 loops=1)
+        -> Hash
+            -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0206..0.0206 rows=0 loops=1)
+                -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0195..0.0195 rows=0 loops=1)
+                    -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00867..0.00867 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00825..0.00825 rows=0 loops=1)
+                            -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00796..0.00796 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=192..192 rows=12 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=192..192 rows=12 loops=1)
+        -> Stream results  (cost=228375 rows=2.28e+6) (actual time=113..192 rows=12 loops=1)
+            -> Left hash join (a.invoice_id = i.id)  (cost=228375 rows=2.28e+6) (actual time=113..192 rows=12 loops=1)
+                -> Nested loop left join  (cost=231005 rows=2.28e+6) (actual time=113..192 rows=12 loops=1)
+                    -> Nested loop inner join  (cost=1969 rows=274) (actual time=7.12..86.1 rows=12 loops=1)
+                        -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.014..0.0353 rows=12 loops=1)
+                            -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0129..0.0281 rows=12 loops=1)
+                        -> Filter: ((i.`status` = 'ISSUED') and ((i.household_code like '%P09999%' escape '!') or (i.apartment_code like '%P09999%' escape '!')))  (cost=572 rows=228) (actual time=7.17..7.17 rows=1 loops=12)
+                            -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=572 rows=10868) (actual time=0.142..5.66 rows=10000 loops=12)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=8.79..8.79 rows=0.75 loops=12)
+                        -> Materialize  (cost=10181..10181 rows=8344) (actual time=105..105 rows=84000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0921..64.9 rows=84000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0867..53.6 rows=84000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0835..46.5 rows=84000 loops=1)
+                -> Hash
+                    -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0218..0.0218 rows=0 loops=1)
+                        -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0203..0.0203 rows=0 loops=1)
+                            -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00938..0.00938 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00892..0.00892 rows=0 loops=1)
+                                    -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00867..0.00867 rows=0 loops=1)
+
+
+-- C03 kế toán: tất cả, đếm và trang cuối
+EXPLAIN
+-> Aggregate: count(0)  (cost=2.18e+6 rows=1) (actual time=273..273 rows=1 loops=1)
+    -> Left hash join (a.invoice_id = i.id)  (cost=1.09e+6 rows=10.9e+6) (actual time=104..269 rows=120000 loops=1)
+        -> Nested loop left join  (cost=1.09e+6 rows=10.9e+6) (actual time=104..261 rows=120000 loops=1)
+            -> Nested loop inner join  (cost=1969 rows=1304) (actual time=0.141..83.9 rows=120000 loops=1)
+                -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.0127..0.0439 rows=12 loops=1)
+                    -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0118..0.0321 rows=12 loops=1)
+                -> Filter: (i.`status` = 'ISSUED')  (cost=643 rows=1087) (actual time=0.129..6.56 rows=10000 loops=12)
+                    -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=643 rows=10868) (actual time=0.128..5.72 rows=10000 loops=12)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.00127..0.00136 rows=0.7 loops=120000)
+                -> Materialize  (cost=10181..10181 rows=8344) (actual time=104..104 rows=84000 loops=1)
+                    -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0836..64 rows=84000 loops=1)
+                        -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0706..52.8 rows=84000 loops=1)
+                            -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0705..45.9 rows=84000 loops=1)
+        -> Hash
+            -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0207..0.0207 rows=0 loops=1)
+                -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0195..0.0195 rows=0 loops=1)
+                    -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.009..0.009 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00842..0.00842 rows=0 loops=1)
+                            -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00821..0.00821 rows=0 loops=1)
+
+EXPLAIN
+-> Limit/Offset: 20/119980 row(s)  (actual time=365..365 rows=20 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 120000 row(s) per chunk  (actual time=354..363 rows=120000 loops=1)
+        -> Stream results  (cost=1.09e+6 rows=10.9e+6) (actual time=105..303 rows=120000 loops=1)
+            -> Left hash join (a.invoice_id = i.id)  (cost=1.09e+6 rows=10.9e+6) (actual time=105..272 rows=120000 loops=1)
+                -> Nested loop left join  (cost=1.09e+6 rows=10.9e+6) (actual time=105..264 rows=120000 loops=1)
+                    -> Nested loop inner join  (cost=1969 rows=1304) (actual time=0.156..86 rows=120000 loops=1)
+                        -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.0137..0.0452 rows=12 loops=1)
+                            -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.0125..0.0308 rows=12 loops=1)
+                        -> Filter: (i.`status` = 'ISSUED')  (cost=643 rows=1087) (actual time=0.132..6.74 rows=10000 loops=12)
+                            -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=643 rows=10868) (actual time=0.132..5.91 rows=10000 loops=12)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.00128..0.00137 rows=0.7 loops=120000)
+                        -> Materialize  (cost=10181..10181 rows=8344) (actual time=105..105 rows=84000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0881..64.4 rows=84000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0839..53.2 rows=84000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0838..46.1 rows=84000 loops=1)
+                -> Hash
+                    -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0185..0.0185 rows=0 loops=1)
+                        -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0172..0.0172 rows=0 loops=1)
+                            -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00717..0.00717 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00687..0.00687 rows=0 loops=1)
+                                    -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00667..0.00667 rows=0 loops=1)
+
+
+-- C04 kế toán: trả một phần trong một kỳ, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=1.81e+6 rows=1) (actual time=120..120 rows=1 loops=1)
+    -> Filter: (((coalesce(r.paid,0) + coalesce(a.paid,0)) > 0) and ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total))  (cost=906810 rows=9.07e+6) (actual time=105..120 rows=2000 loops=1)
+        -> Left hash join (a.invoice_id = i.id)  (cost=906810 rows=9.07e+6) (actual time=105..118 rows=10000 loops=1)
+            -> Nested loop left join  (cost=911135 rows=9.07e+6) (actual time=105..118 rows=10000 loops=1)
+                -> Nested loop inner join  (cost=1640 rows=1087) (actual time=0.139..6.89 rows=10000 loops=1)
+                    -> Filter: (p.period = '2026-12')  (cost=0.35 rows=1) (actual time=0.0116..0.0147 rows=1 loops=1)
+                        -> Covering index lookup on p using idx_billing_period_month_status (period='2026-12', status='ISSUED')  (cost=0.35 rows=1) (actual time=0.0104..0.0134 rows=1 loops=1)
+                    -> Filter: (i.`status` = 'ISSUED')  (cost=661 rows=1087) (actual time=0.127..6.47 rows=10000 loops=1)
+                        -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=661 rows=10868) (actual time=0.127..5.64 rows=10000 loops=1)
+                -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.0109..0.011 rows=0.7 loops=10000)
+                    -> Materialize  (cost=10181..10181 rows=8344) (actual time=105..105 rows=84000 loops=1)
+                        -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.074..64.6 rows=84000 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0696..53.4 rows=84000 loops=1)
+                                -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0693..46.3 rows=84000 loops=1)
+            -> Hash
+                -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0238..0.0238 rows=0 loops=1)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0225..0.0225 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00892..0.00892 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00842..0.00842 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00817..0.00817 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=122..122 rows=20 loops=1)
+    -> Sort: d.id DESC, limit input to 20 row(s) per chunk  (actual time=122..122 rows=20 loops=1)
+        -> Stream results  (cost=906852 rows=9.07e+6) (actual time=105..122 rows=2000 loops=1)
+            -> Filter: (((coalesce(r.paid,0) + coalesce(a.paid,0)) > 0) and ((coalesce(r.paid,0) + coalesce(a.paid,0)) < i.total))  (cost=906852 rows=9.07e+6) (actual time=105..121 rows=2000 loops=1)
+                -> Left hash join (a.invoice_id = i.id)  (cost=906852 rows=9.07e+6) (actual time=105..120 rows=10000 loops=1)
+                    -> Nested loop left join  (cost=911135 rows=9.07e+6) (actual time=105..119 rows=10000 loops=1)
+                        -> Nested loop inner join  (cost=1640 rows=1087) (actual time=0.136..8.12 rows=10000 loops=1)
+                            -> Filter: (p.period = '2026-12')  (cost=0.35 rows=1) (actual time=0.00875..0.011 rows=1 loops=1)
+                                -> Covering index lookup on p using idx_billing_period_month_status (period='2026-12', status='ISSUED')  (cost=0.35 rows=1) (actual time=0.00758..0.00975 rows=1 loops=1)
+                            -> Filter: (i.`status` = 'ISSUED')  (cost=661 rows=1087) (actual time=0.127..7.69 rows=10000 loops=1)
+                                -> Index lookup on i using uq_invoice_period_household (period_id=p.id)  (cost=661 rows=10868) (actual time=0.127..6.81 rows=10000 loops=1)
+                        -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10181..10183 rows=10) (actual time=0.0109..0.011 rows=0.7 loops=10000)
+                            -> Materialize  (cost=10181..10181 rows=8344) (actual time=105..105 rows=84000 loops=1)
+                                -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0816..64.7 rows=84000 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.0776..53.4 rows=84000 loops=1)
+                                        -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0774..46.4 rows=84000 loops=1)
+                    -> Hash
+                        -> Table scan on a  (cost=3.06..3.06 rows=1) (actual time=0.0243..0.0243 rows=0 loops=1)
+                            -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.023..0.023 rows=0 loops=1)
+                                -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00887..0.00887 rows=0 loops=1)
+                                    -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00833..0.00833 rows=0 loops=1)
+                                        -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00808..0.00808 rows=0 loops=1)
+
+
+-- C05 hóa đơn của một kỳ: đếm, 100 dòng và dòng phí
+EXPLAIN
+-> Aggregate: count(0)  (cost=3821 rows=1) (actual time=1.13..1.13 rows=1 loops=1)
+    -> Covering index lookup on invoices using uq_invoice_period_household (period_id=(@period))  (cost=1918 rows=19036) (actual time=0.0772..0.852 rows=10000 loops=1)
+
+EXPLAIN
+-> Limit: 100 row(s)  (cost=2456 rows=100) (actual time=0.128..0.14 rows=100 loops=1)
+    -> Index lookup on i using uq_invoice_period_household (period_id=(@period))  (cost=2456 rows=19036) (actual time=0.128..0.135 rows=100 loops=1)
+
+EXPLAIN
+-> Index range scan on invoice_lines using uq_invoice_line_fee over (invoice_id = 1) OR (invoice_id = 2) OR (98 more), with index condition: (invoice_lines.invoice_id in (1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100))  (cost=131 rows=200) (actual time=0.0679..0.294 rows=200 loops=1)
+
+
+-- C06 cư dân: hóa đơn của hộ mình, đếm và trang đầu
+EXPLAIN
+-> Aggregate: count(0)  (cost=7.68 rows=1) (actual time=0.119..0.119 rows=1 loops=1)
+    -> Nested loop left join  (cost=7.68 rows=0) (actual time=0.0926..0.117 rows=12 loops=1)
+        -> Nested loop left join  (cost=5.28 rows=0) (actual time=0.0865..0.107 rows=12 loops=1)
+            -> Nested loop inner join  (cost=4.08 rows=2.4) (actual time=0.0316..0.0469 rows=12 loops=1)
+                -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=3.24 rows=2.4) (actual time=0.0269..0.0352 rows=12 loops=1)
+                    -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=3.24 rows=12) (actual time=0.0256..0.0325 rows=12 loops=1)
+                -> Single-row covering index lookup on p using PRIMARY (id=i.period_id)  (cost=0.292 rows=1) (actual time=760e-6..781e-6 rows=1 loops=12)
+            -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=0.292..0.583 rows=2) (actual time=0.00479..0.00492 rows=0.75 loops=12)
+                -> Materialize  (cost=0..0 rows=0) (actual time=0.0539..0.0539 rows=9 loops=1)
+                    -> Table scan on <temporary>  (actual time=0.0372..0.0379 rows=9 loops=1)
+                        -> Aggregate using temporary table  (actual time=0.0364..0.0364 rows=9 loops=1)
+                            -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=2.34 rows=0.9) (actual time=0.0182..0.028 rows=9 loops=1)
+                                -> Index lookup on payment_receipts using idx_receipt_household_fifo (household_id=(@mine))  (cost=2.34 rows=9) (actual time=0.0179..0.027 rows=9 loops=1)
+        -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.271..0.542 rows=2) (actual time=517e-6..517e-6 rows=0 loops=12)
+            -> Materialize  (cost=0..0 rows=0) (actual time=0.00413..0.00413 rows=0 loops=1)
+                -> Table scan on <temporary>  (actual time=0.003..0.003 rows=0 loops=1)
+                    -> Aggregate using temporary table  (actual time=0.00279..0.00279 rows=0 loops=1)
+                        -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00162..0.00162 rows=0 loops=1)
+                            -> Index lookup on payment_credit_allocations using fk_allocation_household (household_id=(@mine))  (cost=0.35 rows=1) (actual time=0.00158..0.00158 rows=0 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=0.09..0.0912 rows=12 loops=1)
+    -> Sort: d.period DESC, d.id DESC, limit input to 20 row(s) per chunk  (actual time=0.0896..0.0904 rows=12 loops=1)
+        -> Stream results  (cost=7.68 rows=0) (actual time=0.0436..0.0716 rows=12 loops=1)
+            -> Nested loop left join  (cost=7.68 rows=0) (actual time=0.04..0.063 rows=12 loops=1)
+                -> Nested loop left join  (cost=5.28 rows=0) (actual time=0.0368..0.0563 rows=12 loops=1)
+                    -> Nested loop inner join  (cost=4.08 rows=2.4) (actual time=0.0145..0.0284 rows=12 loops=1)
+                        -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=3.24 rows=2.4) (actual time=0.012..0.018 rows=12 loops=1)
+                            -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=3.24 rows=12) (actual time=0.0116..0.016 rows=12 loops=1)
+                        -> Single-row index lookup on p using PRIMARY (id=i.period_id)  (cost=0.292 rows=1) (actual time=694e-6..712e-6 rows=1 loops=12)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=0.292..0.583 rows=2) (actual time=0.00209..0.00219 rows=0.75 loops=12)
+                        -> Materialize  (cost=0..0 rows=0) (actual time=0.0215..0.0215 rows=9 loops=1)
+                            -> Table scan on <temporary>  (actual time=0.016..0.0169 rows=9 loops=1)
+                                -> Aggregate using temporary table  (actual time=0.0157..0.0157 rows=9 loops=1)
+                                    -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=2.34 rows=0.9) (actual time=0.00646..0.012 rows=9 loops=1)
+                                        -> Index lookup on payment_receipts using idx_receipt_household_fifo (household_id=(@mine))  (cost=2.34 rows=9) (actual time=0.00625..0.0111 rows=9 loops=1)
+                -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.271..0.542 rows=2) (actual time=372e-6..372e-6 rows=0 loops=12)
+                    -> Materialize  (cost=0..0 rows=0) (actual time=0.00237..0.00237 rows=0 loops=1)
+                        -> Table scan on <temporary>  (actual time=0.00175..0.00175 rows=0 loops=1)
+                            -> Aggregate using temporary table  (actual time=0.00154..0.00154 rows=0 loops=1)
+                                -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=958e-6..958e-6 rows=0 loops=1)
+                                    -> Index lookup on payment_credit_allocations using fk_allocation_household (household_id=(@mine))  (cost=0.35 rows=1) (actual time=792e-6..792e-6 rows=0 loops=1)
+
+
+-- V01 danh sách tài khoản (UserRepository.findAll + EntityGraph role): trang đầu 100 dòng và đếm
+EXPLAIN
+-> Limit: 100 row(s)  (actual time=28.5..28.6 rows=100 loops=1)
+    -> Sort: u.id, limit input to 100 row(s) per chunk  (actual time=28.5..28.6 rows=100 loops=1)
+        -> Stream results  (cost=4047 rows=9940) (actual time=11.1..25.9 rows=10000 loops=1)
+            -> Inner hash join (r.id = u.role_id)  (cost=4047 rows=9940) (actual time=11.1..21.2 rows=10000 loops=1)
+                -> Table scan on r  (cost=0.00308 rows=3) (actual time=0.016..0.0189 rows=3 loops=1)
+                -> Hash
+                    -> Table scan on u  (cost=1034 rows=9940) (actual time=0.0419..3.64 rows=10000 loops=1)
+
+EXPLAIN
+-> Count rows in u  (actual time=0.732..0.732 rows=1 loops=1)
+
+
+-- V02 danh sách tài khoản: trang cuối (offset 9900, 100 dòng) và đếm
+EXPLAIN
+-> Limit/Offset: 100/9900 row(s)  (actual time=17.4..17.4 rows=100 loops=1)
+    -> Sort: u.id, limit input to 10000 row(s) per chunk  (actual time=16.2..17.2 rows=10000 loops=1)
+        -> Stream results  (cost=1357 rows=9940) (actual time=0.0206..12 rows=10000 loops=1)
+            -> Nested loop inner join  (cost=1357 rows=9940) (actual time=0.016..7.57 rows=10000 loops=1)
+                -> Table scan on r  (cost=0.55 rows=3) (actual time=0.00504..0.00808 rows=3 loops=1)
+                -> Index lookup on u using fk_users_role (role_id=r.id)  (cost=231 rows=3313) (actual time=0.0149..2.38 rows=3333 loops=3)
+
+EXPLAIN
+-> Count rows in u  (actual time=0.67..0.67 rows=1 loops=1)
+
+
+-- V03 BQT: phương tiện của một hộ (households.existsById + VehicleStore.list active=false)
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.1..0.1 rows=1) (actual time=0.0015..0.00154 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=250e-6..292e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Sort: vehicles.id  (cost=3.2 rows=3) (actual time=0.0564..0.0568 rows=3 loops=1)
+    -> Index lookup on vehicles using idx_vehicle_household_status (household_id=(@household))  (cost=3.2 rows=3) (actual time=0.0477..0.049 rows=3 loops=1)
+
+
+-- V04 cư dân: phương tiện đang hoạt động của hộ mình (households.existsById + VehicleStore.list active=true)
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.1..0.1 rows=1) (actual time=0.00163..0.00167 rows=1 loops=1)
+    -> Rows fetched before execution  (cost=0..0 rows=1) (actual time=459e-6..459e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Index lookup on vehicles using idx_vehicle_household_status (household_id=(@mine), status='ACTIVE')  (cost=2.13 rows=2) (actual time=0.0313..0.033 rows=2 loops=1)
+
+
+-- V05 kế toán: biên lai của một hóa đơn (BillingReadStore.invoice + PaymentService.receipts đếm và trang đầu)
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=250e-6..292e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=0.45 rows=1) (actual time=0.00862..0.00867 rows=1 loops=1)
+    -> Covering index lookup on payment_receipts using idx_receipt_invoice (invoice_id=(@paid_invoice))  (cost=0.35 rows=1) (actual time=0.00604..0.00742 rows=1 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=0.35 rows=1) (actual time=0.0128..0.0185 rows=1 loops=1)
+    -> Index lookup on r using idx_receipt_invoice (invoice_id=(@paid_invoice)) (reverse)  (cost=0.35 rows=1) (actual time=0.00892..0.0146 rows=1 loops=1)
+-> Select #2 (subquery in projection; dependent)
+    -> Aggregate: count(0)  (cost=0.8 rows=1) (actual time=0.0125..0.0127 rows=1 loops=1)
+        -> Nested loop inner join  (cost=0.7 rows=1) (actual time=0.0115..0.0115 rows=0 loops=1)
+            -> Covering index lookup on s using idx_allocation_source_receipt (receipt_id=r.id)  (cost=0.35 rows=1) (actual time=0.0109..0.0109 rows=0 loops=1)
+            -> Filter: (a.`status` = 'ACTIVE')  (cost=0.35 rows=1) (never executed)
+                -> Single-row index lookup on a using PRIMARY (id=s.allocation_id)  (cost=0.35 rows=1) (never executed)
+
+
+-- V06 cư dân: danh sách biên lai của hộ mình (HouseholdLookup.findStatus + ResidentInvoiceReadStore.receipts đếm và trang đầu)
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=292e-6..333e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Aggregate: count(0)  (cost=4.13 rows=1) (actual time=0.0807..0.0807 rows=1 loops=1)
+    -> Nested loop inner join  (cost=4.12 rows=0.12) (actual time=0.0308..0.0792 rows=9 loops=1)
+        -> Nested loop inner join  (cost=4.08 rows=0.12) (actual time=0.0278..0.071 rows=9 loops=1)
+            -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=3.24 rows=2.4) (actual time=0.0217..0.0302 rows=12 loops=1)
+                -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=3.24 rows=12) (actual time=0.0208..0.0277 rows=12 loops=1)
+            -> Filter: (r.household_id = <cache>((@mine)))  (cost=0.252 rows=0.05) (actual time=0.00308..0.00326 rows=0.75 loops=12)
+                -> Index lookup on r using idx_receipt_invoice (invoice_id=i.id)  (cost=0.252 rows=1) (actual time=0.00293..0.00307 rows=0.75 loops=12)
+        -> Single-row covering index lookup on p using PRIMARY (id=i.period_id)  (cost=1.08 rows=1) (actual time=750e-6..773e-6 rows=1 loops=9)
+
+EXPLAIN
+-> Limit: 20 row(s)  (actual time=0.0943..0.0955 rows=9 loops=1)
+    -> Sort: r.id DESC, limit input to 20 row(s) per chunk  (actual time=0.094..0.0948 rows=9 loops=1)
+        -> Stream results  (cost=4.12 rows=0.12) (actual time=0.0329..0.0836 rows=9 loops=1)
+            -> Nested loop inner join  (cost=4.12 rows=0.12) (actual time=0.028..0.0758 rows=9 loops=1)
+                -> Nested loop inner join  (cost=4.08 rows=0.12) (actual time=0.0251..0.0627 rows=9 loops=1)
+                    -> Filter: (i.`status` in ('ISSUED','CANCELLED'))  (cost=3.24 rows=2.4) (actual time=0.019..0.0262 rows=12 loops=1)
+                        -> Index lookup on i using fk_invoice_household (household_id=(@mine))  (cost=3.24 rows=12) (actual time=0.0182..0.0237 rows=12 loops=1)
+                    -> Filter: (r.household_id = <cache>((@mine)))  (cost=0.252 rows=0.05) (actual time=0.00272..0.00291 rows=0.75 loops=12)
+                        -> Index lookup on r using idx_receipt_invoice (invoice_id=i.id)  (cost=0.252 rows=1) (actual time=0.00256..0.00273 rows=0.75 loops=12)
+                -> Single-row index lookup on p using PRIMARY (id=i.period_id)  (cost=1.08 rows=1) (actual time=0.00128..0.0013 rows=1 loops=9)
+
+
+-- V07..V09 tiền đề chung trong NotificationService.resident: HouseholdLookup.findStatus và BillingReadStore.paymentDebts
+EXPLAIN
+-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=375e-6..417e-6 rows=1 loops=1)
+
+EXPLAIN
+-> Sort: p.period, i.id  (actual time=104..104 rows=5 loops=1)
+    -> Stream results  (cost=203 rows=1001) (actual time=104..104 rows=5 loops=1)
+        -> Filter: (i.total > (coalesce(r.paid,0) + coalesce(a.paid,0)))  (cost=203 rows=1001) (actual time=104..104 rows=5 loops=1)
+            -> Nested loop left join  (cost=203 rows=1001) (actual time=103..104 rows=12 loops=1)
+                -> Nested loop left join  (cost=102 rows=1001) (actual time=103..104 rows=12 loops=1)
+                    -> Nested loop inner join  (cost=1.87 rows=0.12) (actual time=0.0198..0.0737 rows=12 loops=1)
+                        -> Filter: (p.`status` = 'ISSUED')  (cost=1.45 rows=1.2) (actual time=0.00779..0.0152 rows=12 loops=1)
+                            -> Covering index scan on p using idx_billing_period_month_status  (cost=1.45 rows=12) (actual time=0.00683..0.0127 rows=12 loops=1)
+                        -> Filter: (i.`status` = 'ISSUED')  (cost=0.258 rows=0.1) (actual time=0.00464..0.00472 rows=1 loops=12)
+                            -> Single-row index lookup on i using uq_invoice_period_household (period_id=p.id, household_id=(@mine))  (cost=0.258 rows=1) (actual time=0.0045..0.00455 rows=1 loops=12)
+                    -> Index lookup on r using <auto_key0> (invoice_id=i.id)  (cost=10182..10192 rows=10) (actual time=8.62..8.62 rows=0.75 loops=12)
+                        -> Materialize  (cost=10181..10181 rows=8344) (actual time=103..103 rows=84000 loops=1)
+                            -> Group aggregate: sum(payment_receipts.applied_amount)  (cost=9347 rows=8344) (actual time=0.0777..63.8 rows=84000 loops=1)
+                                -> Filter: (payment_receipts.`status` = 'POSTED')  (cost=8512 rows=8344) (actual time=0.074..52.7 rows=84000 loops=1)
+                                    -> Index scan on payment_receipts using idx_receipt_invoice  (cost=8512 rows=83439) (actual time=0.0738..45.6 rows=84000 loops=1)
+                -> Index lookup on a using <auto_key0> (invoice_id=i.id)  (cost=0.883..1.22 rows=2) (actual time=0.00254..0.00254 rows=0 loops=12)
+                    -> Materialize  (cost=0.55..0.55 rows=1) (actual time=0.0282..0.0282 rows=0 loops=1)
+                        -> Group aggregate: sum(payment_credit_allocations.amount)  (cost=0.45 rows=1) (actual time=0.00754..0.00754 rows=0 loops=1)
+                            -> Filter: (payment_credit_allocations.`status` = 'ACTIVE')  (cost=0.35 rows=1) (actual time=0.00713..0.00713 rows=0 loops=1)
+                                -> Index scan on payment_credit_allocations using idx_allocation_invoice  (cost=0.35 rows=1) (actual time=0.00688..0.00688 rows=0 loops=1)
+
+
+-- V07 cư dân: thông báo OR không lọc lưu trữ (archiveFilter = -1): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=5.36..5.37 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=5.36..5.37 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)))  (cost=1264 rows=12076) (actual time=0.0173..4.98 rows=2075 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0157..3.91 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1277 rows=1) (actual time=3.46..3.46 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)))  (cost=1264 rows=134) (actual time=0.0155..3.39 rows=2075 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0137..2.34 rows=12000 loops=1)
+
+
+-- V08 cư dân: thông báo OR đang hiệu lực (archived=false, archiveFilter = 0): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=5.25..5.26 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=5.25..5.26 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and ((n.reminder_date is null) or ((n.reminder_date is not null) and (n.reminder_archived_at is null))))  (cost=1264 rows=12076) (actual time=0.0196..4.91 rows=2050 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0175..3.85 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1266 rows=1) (actual time=3.4..3.4 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and ((n.reminder_date is null) or ((n.reminder_date is not null) and (n.reminder_archived_at is null))))  (cost=1264 rows=24.3) (actual time=0.0158..3.34 rows=2050 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0141..2.27 rows=12000 loops=1)
+
+
+-- V09 cư dân: thông báo OR nhắc nợ đã lưu trữ (archived=true, archiveFilter = 1): trang đầu và đếm
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1264 rows=20) (actual time=4.93..4.94 rows=20 loops=1)
+    -> Sort: n.created_at DESC, n.id DESC, limit input to 20 row(s) per chunk  (cost=1264 rows=12076) (actual time=4.93..4.94 rows=20 loops=1)
+        -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is not null) and (n.reminder_archived_at is not null))  (cost=1264 rows=12076) (actual time=2.45..4.91 rows=25 loops=1)
+            -> Table scan on n  (cost=1264 rows=12076) (actual time=0.0135..3.88 rows=12000 loops=1)
+
+EXPLAIN
+-> Aggregate: count(n.id)  (cost=1275 rows=1) (actual time=3.44..3.44 rows=1 loops=1)
+    -> Filter: ((n.revoked_at is null) and (n.created_at >= TIMESTAMP'2025-12-19 05:55:11.935136') and ((n.target_type = 'ALL') or (n.target_household_id = 1) or (n.target_user_id = 3)) and (n.reminder_date is not null) and (n.reminder_archived_at is not null))  (cost=1264 rows=109) (actual time=1.68..3.44 rows=25 loops=1)
+        -> Table scan on n  (cost=1264 rows=12076) (actual time=0.00958..2.38 rows=12000 loops=1)
+
