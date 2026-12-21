@@ -79,7 +79,7 @@ Các bộ ca và báo cáo kiểm thử bổ sung đã hợp nhất vào `main` 
 | `V2-40` (Khách thăm hộ & UI) | 22 | 21 | 0 | 1 | `#144`, `#145` | [v2-40-visitors.md](v2-40-visitors.md) |
 | `V2-41` (Mượn dụng cụ & UI) | 21 | 20 | 0 | 1 | `#146`, `#147` | [v2-41-equipment-bookings.md](v2-41-equipment-bookings.md) |
 | `V2-R5` (Chạy lại lỗi mở & S06/S09/S10 UI) | 12 | 10 | 2 | 0 | `#148`, `#149` | [v2-r5-bug-recheck-and-ui.md](v2-r5-bug-recheck-and-ui.md) |
-| `V2-71` (E2E, hồi quy & điện thoại thật) | 13 | 10 | 2 | 1 | `#150`, `#151` | [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md) |
+| `V2-71` (E2E, hồi quy & điện thoại thật) | 13 | 13 | 0 | 0 | `#150`, `#151`, `#160`, `#161` | [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md), [v2-70-performance.md](v2-70-performance.md), [ACCEPTANCE.md](../../docs/sprint-2/ACCEPTANCE.md) |
 
-Ghi chú: Hai ca kiểm trên điện thoại thật của `V2-40` (`VIS-05.6`) và `V2-41` (`EQP-06.6`) trong các báo cáo riêng ở thời điểm lập giữ trạng thái Chưa thực thi, sau đó đã được kiểm thực tế trên điện thoại thật qua Wi-Fi LAN trong lượt `V2-71` (`E2E2-05.1`); chi tiết xem [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md) và [docs/VALIDATION.md](../../docs/VALIDATION.md).
+Ghi chú: Hai ca kiểm trên điện thoại thật của `V2-40` (`VIS-05.6`) và `V2-41` (`EQP-06.6`) trong các báo cáo riêng ở thời điểm lập giữ trạng thái Chưa thực thi, sau đó đã được kiểm thực tế trên điện thoại thật qua Wi-Fi LAN trong lượt `V2-71` (`E2E2-05.1`); chi tiết xem [v2-71-e2e-acceptance.md](v2-71-e2e-acceptance.md) và [docs/VALIDATION.md](../../docs/VALIDATION.md). Cập nhật ngày `21/12/2026` trên `main@d7258fb`: `V2-71` đã hoàn tất đối chiếu Linux CI (`#50472826757`, `#50441225159`), hiệu năng `V2-70` (PR `#160`) và biên bản nghiệm thu [docs/sprint-2/ACCEPTANCE.md](../../docs/sprint-2/ACCEPTANCE.md) (**13/13 Đạt**).
 
