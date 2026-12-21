@@ -21,6 +21,7 @@ Các write có audit phải lưu thay đổi và audit thành công trong cùng 
 `identity` (account/role/session), `residency` (hộ/nhân khẩu/khai báo), `billing` (đơn giá/kỳ thu/hóa đơn), `payment` (thu tiền/công nợ), `reporting` (Excel và gói chia sẻ đã duyệt).
 Mỗi module chỉ tạo `api`, `application`, `persistence` và `domain` nếu có quy tắc domain riêng; không sinh hàng loạt interface rỗng.
 `config` cho cấu hình, `common/error`, `common/web` và `common/audit` cho cơ chế chung thật sự dùng chung; không đưa nghiệp vụ vào common.
+Giao tiếp `feedback` → `notification` áp dụng mẫu **Observer** của Spring (`ApplicationEventPublisher` phát `FeedbackProgressedEvent` → `@EventListener` trong `FeedbackNotificationListener`, chạy đồng bộ trong cùng `@Transactional` để bảo toàn rollback nguyên tử theo D48).
 
 ## Quy ước
 - Package lowercase; class PascalCase; method/field camelCase; SQL snake_case (trừ bảng hạ tầng SPRING_SESSION theo thư viện).
