@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +18,6 @@ import vn.edu.se10.bluemoon.feedback.api.FeedbackController.FeedbackResponse;
 import vn.edu.se10.bluemoon.feedback.api.FeedbackController.PurgeResponse;
 import vn.edu.se10.bluemoon.feedback.persistence.FeedbackStore;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
-import vn.edu.se10.bluemoon.notification.application.NotificationService;
 
 @Service
 public class FeedbackService {
@@ -25,11 +25,11 @@ public class FeedbackService {
     private final FeedbackStore store;
     private final FeedbackImageSanitizer sanitizer;
     private final AuditService audit;
-    private final NotificationService notifications;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
     private final TransactionTemplate transaction;
-    public FeedbackService(FeedbackStore store, FeedbackImageSanitizer sanitizer, AuditService audit, NotificationService notifications, Clock clock, PlatformTransactionManager manager) {
-        this.store=store; this.sanitizer=sanitizer; this.audit=audit; this.notifications=notifications; this.clock=clock; this.transaction=new TransactionTemplate(manager);
+    public FeedbackService(FeedbackStore store, FeedbackImageSanitizer sanitizer, AuditService audit, ApplicationEventPublisher events, Clock clock, PlatformTransactionManager manager) {
+        this.store=store; this.sanitizer=sanitizer; this.audit=audit; this.events=events; this.clock=clock; this.transaction=new TransactionTemplate(manager);
     }
     public FeedbackResponse submit(AuthenticatedUser user, String description, List<MultipartFile> files, boolean invalidParts) {
         long household=household(user);
@@ -93,7 +93,7 @@ public class FeedbackService {
         return current;
     }
     private FeedbackResponse progressed(long actor, long id, long sender, String from, String to) {
-        notifications.feedbackStatus(id,sender,to,clock.instant());
+        events.publishEvent(new FeedbackProgressedEvent(id,sender,from,to,clock.instant()));
         audit.record(actor,"IN_PROGRESS".equals(to) ? "FEEDBACK_STARTED" : "FEEDBACK_COMPLETED","Feedback",Long.toString(id),Map.of("fromStatus",from,"toStatus",to));
         return store.find(id);
     }
