@@ -54,6 +54,10 @@ export function ApiBillingPage() {
   const [reason, setReason] = useState(() => saved?.reason ?? '');
   const currentMonth = thisMonth();
   const maxMonth = `${Number(currentMonth.slice(0, 4)) + 1}${currentMonth.slice(4)}`;
+  // Hạn nộp phải nằm trong tháng của kỳ. Ngày 0 của tháng sau là ngày cuối tháng này.
+  const dueRange = /^\d{4}-(0[1-9]|1[0-2])$/.test(period)
+    ? { min: `${period}-01`, max: `${period}-${new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5)), 0)).getUTCDate()}` }
+    : {};
   const top = useRef<HTMLDivElement>(null);
   const failureRef = useRef<(error: unknown) => void>(() => {});
   failureRef.current = failure;
@@ -100,7 +104,10 @@ export function ApiBillingPage() {
     missingRates(period).then((rates) => {
       if (live) { setMissingRateNames(rates.map((rate) => rate.name)); setRateCheck('ready'); }
     }).catch((e: unknown) => {
-      if (live) { setRateCheckError(handleCallFailure(e)); setRateCheck('error'); }
+      if (!live) return;
+      // 401 đi qua failure() để giữ lại form đang nhập.
+      if (e instanceof ApiHttpError && e.problem.status === 401) { failureRef.current(e); return; }
+      setRateCheckError(handleCallFailure(e)); setRateCheck('error');
     });
     return () => { live = false; };
   }, [dialog, period, user?.role]);
@@ -325,7 +332,7 @@ export function ApiBillingPage() {
       description="Kỳ thu gồm toàn bộ hộ đang hoạt động. Kế toán trình, Ban quản trị duyệt phát hành."
       onCancel={() => { savedDraft = null; setDialog(null); setError(''); }} onSubmit={(e) => void save(e)}>
       <label className="form-field">Tháng thu<input className="input" type="month" min={currentMonth} max={maxMonth} value={period} disabled={dialog === 'due'} onChange={(e) => { setPeriod(e.target.value); setRateCheck('loading'); setMissingRateNames([]); setRateCheckError(''); }} required /></label>
-      <label className="form-field">Hạn nộp<input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></label>
+      <label className="form-field">Hạn nộp<input className="input" type="date" {...dueRange} value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></label>
       {dialog === 'create' && rateCheck === 'loading' && <p className="field-hint" role="status">Đang kiểm tra đơn giá áp dụng…</p>}
       {dialog === 'create' && rateCheck === 'ready' && missingRateNames.length > 0 && <div className="notice-box notice-warning" role="alert">
         <strong>Chưa thể tạo kỳ thu. Thiếu đơn giá áp dụng cho:</strong>

@@ -164,6 +164,33 @@ it.each(['ACCOUNTANT', 'ADMIN'])('qa07 hides cancellation when the server omits 
   expect(screen.queryByRole('button', { name: /^Hủy (nháp|kỳ)$/ })).not.toBeInTheDocument();
 });
 
+it('qa07 keeps the cancellation reason when the session expires', async () => {
+  futureDraft();
+  const view = render(<ApiBillingPage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Mở kỳ thu 01/2027' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy nháp' }));
+  fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: 'Lập lại sau' } });
+  fetchMock.mockImplementationOnce(async () => json({ headerName: 'X-CSRF-TOKEN', token: 't1' }))
+    .mockImplementationOnce(async () => json({}, 401));
+  fireEvent.click(footer()[1]);
+  await waitFor(() => expect(calls('POST', `${BASE}/1/cancel`)).toHaveLength(1));
+  await flush();
+  view.unmount();
+  render(<ApiBillingPage />);
+  expect(screen.getByLabelText('Lý do')).toHaveValue('Lập lại sau');
+  fireEvent.click(footer()[0]);
+});
+
+it('qa07 gives the administrator no draft editing controls on a future draft', async () => {
+  state.role = 'ADMIN';
+  futureDraft(['PREVIEW']);
+  await openPeriod('01/2027');
+  expect(screen.queryByRole('button', { name: 'Sửa hạn nộp' })).not.toBeInTheDocument();
+  await openCard('Phí vệ sinh');
+  expect(await screen.findAllByText(/HD-001/)).not.toHaveLength(0);
+  expect(screen.queryByRole('button', { name: 'Lưu danh sách' })).not.toBeInTheDocument();
+});
+
 it('qa07 explains billing month errors in Vietnamese', () => {
   expect(messageForError(new ApiHttpError({ status: 409, code: 'BILLING_PERIOD_NOT_STARTED' })))
     .toBe('Chưa đến tháng của kỳ thu. Hãy mở lại kỳ và trình duyệt khi đến tháng.');
