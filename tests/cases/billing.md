@@ -147,6 +147,7 @@ Các ID số trong dữ liệu (`1`, `10`, `20`, `501`, `601`, `999999`) là ID 
 
 - **Vai trò:** ACCOUNTANT.
 - **Điểm vào:** `GET /api/v1/billing-periods/501/preview`, `POST /api/v1/billing-periods/501/submit`.
+- **Lưu ý (D55, 23/12/2026):** kỳ mới không tạo được khi thiếu đơn giá (409 `FEE_RATE_UNAVAILABLE`); trường hợp B áp dụng cho kỳ DRAFT có sẵn hoặc thiếu sau khi tạo (ví dụ đăng ký thêm ô tô). Ca tự động: `BillingRateWarnIT`.
 - **Dữ liệu vào:** Kỳ `501` ở `DRAFT` (`version=0`) đã được tạo thành công; trường hợp A: toàn bộ hộ trong DB đang `INACTIVE`; trường hợp B: có hộ `ACTIVE` nhưng thiếu đơn giá `WASTE_FEE` (hoặc `MANAGEMENT_FEE`) có `effective_from <= <THANG_NAY>-01`; header `X-CSRF-TOKEN: <CSRF_TOKEN>`.
 - **Các bước:**
   1. Ở trường hợp A, gọi `GET /api/v1/billing-periods/501/preview` và `POST /api/v1/billing-periods/501/submit` với `{"version":0}`.
