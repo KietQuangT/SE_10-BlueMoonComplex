@@ -61,6 +61,7 @@ public class BillingPeriodService {
         if (periods.existsByPeriodAndStatusNot(period, "CANCELLED")) {
             throw new ConflictException("BILLING_PERIOD_EXISTS");
         }
+        requireAvailableRates(YearMonth.parse(period).atDay(1), households.listVehicleCountsForBilling());
         Long previous = periods.findFirstByPeriodAndStatusOrderByIdDesc(period, "CANCELLED")
                 .map(BillingPeriod::getId).orElse(null);
         BillingPeriod created;
@@ -73,6 +74,22 @@ public class BillingPeriodService {
         audit.record(actor, "BILLING_PERIOD_CREATED", "BillingPeriod", created.getId().toString(),
                 Map.of("period", period, "status", "DRAFT", "dueDate", dueDate.toString()));
         return created;
+    }
+
+    @Transactional(readOnly = true)
+    public List<BillingSnapshotStore.MissingRate> missingRates(String period) {
+        YearMonth month;
+        try {
+            if (period == null || !period.matches("[0-9]{4}-(0[1-9]|1[0-2])")) throw new IllegalArgumentException();
+            month = YearMonth.parse(period);
+        } catch (RuntimeException ex) {
+            throw new BadRequestException("INVALID_PERIOD");
+        }
+        return snapshots.missingRates(month.atDay(1), households.listVehicleCountsForBilling());
+    }
+
+    private void requireAvailableRates(LocalDate month, Map<String, Long> vehicleCounts) {
+        if (!snapshots.missingRates(month, vehicleCounts).isEmpty()) throw new ConflictException("FEE_RATE_UNAVAILABLE");
     }
 
     @Transactional
@@ -221,7 +238,7 @@ public class BillingPeriodService {
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
         var rates = snapshots.lockRates(YearMonth.parse(period.getPeriod()).atDay(1));
         var counts = households.lockVehicleCountsForBilling();
-        validateVehicleRates(counts, rates);
+        requireAvailableRates(YearMonth.parse(period.getPeriod()).atDay(1), counts);
         return source(period.getPeriod(), active, rates, counts);
     }
 
@@ -247,13 +264,6 @@ public class BillingPeriodService {
             }
         }
         return counts;
-    }
-
-    private void validateVehicleRates(Map<String,Long> counts, List<BillingSnapshotStore.Rate> rates) {
-        for (String key : counts.keySet()) {
-            String code = key.substring(key.indexOf(':') + 1);
-            if (rates.stream().noneMatch(rate -> rate.code().equals(code))) throw new ConflictException("FEE_RATE_UNAVAILABLE");
-        }
     }
 
     @Transactional(readOnly = true)
@@ -292,7 +302,7 @@ public class BillingPeriodService {
         if (active.isEmpty()) throw new ConflictException("NO_ACTIVE_HOUSEHOLDS");
         var rates = snapshots.readRates(YearMonth.parse(period.getPeriod()).atDay(1));
         var counts = households.listVehicleCountsForBilling();
-        validateVehicleRates(counts, rates);
+        requireAvailableRates(YearMonth.parse(period.getPeriod()).atDay(1), counts);
         var source = source(period.getPeriod(), active, rates, counts);
         var lines = snapshotLines(source);
         var items = lines.stream().map(line -> new BillingReadStore.Item(line.householdId(), line.householdCode(),

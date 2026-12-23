@@ -155,6 +155,7 @@ class FeeImportIT {
     @Test void collationEquivalentHouseholdRowsAreRejectedAsDuplicates() {
         long actor = actor();
         Household home = household("CASE");
+        rates(actor);
         var period = periods.create(PERIOD, DUE, actor);
         String csv = header() + home.code() + ",9000-08,ELECTRICITY,7\n" + home.code().toLowerCase(java.util.Locale.ROOT) + ",9000-08,ELECTRICITY,8";
         var error = assertThrows(FeeImportInvalidException.class, () -> imports.importCsv(period.getId(), "ELECTRICITY", csv.getBytes(java.nio.charset.StandardCharsets.UTF_8), actor));
@@ -167,6 +168,7 @@ class FeeImportIT {
         long actor = actor();
         Household active = household("VALID");
         Household inactive = household("INACTIVE", "INACTIVE");
+        rates(actor);
         var period = periods.create(PERIOD, DUE, actor);
         imports.importCsv(period.getId(), "ELECTRICITY", (header()+active.code()+",9000-08,ELECTRICITY,77").getBytes(java.nio.charset.StandardCharsets.UTF_8), actor);
         int auditCount = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED'", Integer.class, actor);
@@ -236,12 +238,13 @@ class FeeImportIT {
         long actor = actor();
         Household first = household("RACE1");
         Household second = household("RACE2");
-        var period = periods.create(PERIOD, DUE, actor);
-        String csv1 = header()+first.code()+",9000-08,ELECTRICITY,11\n"+second.code()+",9000-08,ELECTRICITY,12";
-        String csv2 = header()+first.code()+",9000-08,ELECTRICITY,21\n"+second.code()+",9000-08,ELECTRICITY,22";
-        var start = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(2);
         try {
+            rates(actor);
+            var period = periods.create(PERIOD, DUE, actor);
+            String csv1 = header()+first.code()+",9000-08,ELECTRICITY,11\n"+second.code()+",9000-08,ELECTRICITY,12";
+            String csv2 = header()+first.code()+",9000-08,ELECTRICITY,21\n"+second.code()+",9000-08,ELECTRICITY,22";
+            var start = new CountDownLatch(1);
             var one = pool.submit(() -> { start.await(); return imports.importCsv(period.getId(), "ELECTRICITY", csv1.getBytes(java.nio.charset.StandardCharsets.UTF_8), actor); });
             var two = pool.submit(() -> { start.await(); return imports.importCsv(period.getId(), "ELECTRICITY", csv2.getBytes(java.nio.charset.StandardCharsets.UTF_8), actor); });
             start.countDown();
@@ -258,6 +261,7 @@ class FeeImportIT {
             jdbc.update("DELETE FROM fee_import_services WHERE period=?", PERIOD);
             jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?", actor);
             jdbc.update("DELETE FROM billing_periods WHERE created_by=?", actor);
+            jdbc.update("DELETE FROM fee_rates WHERE created_by=?", actor);
             jdbc.update("DELETE FROM households WHERE id IN (?,?)", first.id(), second.id());
             jdbc.update("DELETE FROM users WHERE id=?", actor);
         }
@@ -287,28 +291,33 @@ class FeeImportIT {
     void importAuditContainsOnlyApprovedSummaryAndFailureRollsBackReplacement() {
         long actor = actor();
         Household home = household("AUDIT");
-        var period = periods.create(PERIOD, DUE, actor);
-        imports.importCsv(period.getId(), "ELECTRICITY", (header()+home.code()+",9000-08,ELECTRICITY,77").getBytes(java.nio.charset.StandardCharsets.UTF_8), actor);
-        String changes = jdbc.queryForObject("SELECT changes FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED' ORDER BY id DESC LIMIT 1", String.class, actor);
-        assertTrue(changes.contains("period") && changes.contains(PERIOD));
-        assertTrue(changes.contains("service") && changes.contains("ELECTRICITY"));
-        assertTrue(changes.contains("rowCount") && changes.contains("1"));
-        assertFalse(changes.contains(home.code()));
-        assertFalse(changes.contains("77"));
-        int audits = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED'", Integer.class, actor);
-        AuditService target = AopTestUtils.getUltimateTargetObject(audit);
-        doThrow(new IllegalStateException("simulated audit failure")).when(target)
-                .record(eq(actor), eq("FEE_IMPORT_REPLACED"), anyString(), anyString(), anyMap());
-        assertThrows(IllegalStateException.class, () -> imports.importCsv(period.getId(), "ELECTRICITY",
-                (header()+home.code()+",9000-08,ELECTRICITY,88").getBytes(java.nio.charset.StandardCharsets.UTF_8), actor));
-        assertEquals(77, jdbc.queryForObject("SELECT amount FROM fee_import_amounts WHERE period=? AND household_id=?", Integer.class, PERIOD, home.id()));
-        assertEquals(audits, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED'", Integer.class, actor));
-        jdbc.update("DELETE FROM fee_import_amounts WHERE period=?", PERIOD);
-        jdbc.update("DELETE FROM fee_import_services WHERE period=?", PERIOD);
-        jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?", actor);
-        jdbc.update("DELETE FROM billing_periods WHERE created_by=?", actor);
-        jdbc.update("DELETE FROM households WHERE id=?", home.id());
-        jdbc.update("DELETE FROM users WHERE id=?", actor);
+        try {
+            rates(actor);
+            var period = periods.create(PERIOD, DUE, actor);
+            imports.importCsv(period.getId(), "ELECTRICITY", (header()+home.code()+",9000-08,ELECTRICITY,77").getBytes(java.nio.charset.StandardCharsets.UTF_8), actor);
+            String changes = jdbc.queryForObject("SELECT changes FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED' ORDER BY id DESC LIMIT 1", String.class, actor);
+            assertTrue(changes.contains("period") && changes.contains(PERIOD));
+            assertTrue(changes.contains("service") && changes.contains("ELECTRICITY"));
+            assertTrue(changes.contains("rowCount") && changes.contains("1"));
+            assertFalse(changes.contains(home.code()));
+            assertFalse(changes.contains("77"));
+            int audits = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED'", Integer.class, actor);
+            AuditService target = AopTestUtils.getUltimateTargetObject(audit);
+            doThrow(new IllegalStateException("simulated audit failure")).when(target)
+                    .record(eq(actor), eq("FEE_IMPORT_REPLACED"), anyString(), anyString(), anyMap());
+            assertThrows(IllegalStateException.class, () -> imports.importCsv(period.getId(), "ELECTRICITY",
+                    (header()+home.code()+",9000-08,ELECTRICITY,88").getBytes(java.nio.charset.StandardCharsets.UTF_8), actor));
+            assertEquals(77, jdbc.queryForObject("SELECT amount FROM fee_import_amounts WHERE period=? AND household_id=?", Integer.class, PERIOD, home.id()));
+            assertEquals(audits, jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE actor_user_id=? AND action='FEE_IMPORT_REPLACED'", Integer.class, actor));
+        } finally {
+            jdbc.update("DELETE FROM fee_import_amounts WHERE period=?", PERIOD);
+            jdbc.update("DELETE FROM fee_import_services WHERE period=?", PERIOD);
+            jdbc.update("DELETE FROM audit_log WHERE actor_user_id=?", actor);
+            jdbc.update("DELETE FROM billing_periods WHERE created_by=?", actor);
+            jdbc.update("DELETE FROM fee_rates WHERE created_by=?", actor);
+            jdbc.update("DELETE FROM households WHERE id=?", home.id());
+            jdbc.update("DELETE FROM users WHERE id=?", actor);
+        }
     }
 
     private long actor() {

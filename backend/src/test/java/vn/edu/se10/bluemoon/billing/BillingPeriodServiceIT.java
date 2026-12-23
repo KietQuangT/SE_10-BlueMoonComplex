@@ -43,6 +43,7 @@ class BillingPeriodServiceIT {
         String marker = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO users (role_id, username, password_hash, full_name, status, created_at, updated_at) VALUES ((SELECT id FROM roles WHERE code='ACCOUNTANT'), ?, 'test', 'test', 'ACTIVE', NOW(6), NOW(6))", marker);
         long actor = jdbc.queryForObject("SELECT id FROM users WHERE username=?", Long.class, marker);
+        seedRates(actor);
         var created = service.create("9000-03", LocalDate.of(9000, 3, 31), actor);
         assertEquals("DRAFT", created.getStatus());
         assertEquals(0, created.getReceiptCount());

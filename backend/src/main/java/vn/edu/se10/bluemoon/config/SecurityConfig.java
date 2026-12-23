@@ -101,6 +101,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/fee-rates").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/fee-rates/*").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/fee-rates/*").hasRole("ACCOUNTANT")
+                .requestMatchers(HttpMethod.GET, "/api/v1/billing-periods/missing-rates").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/billing-periods", "/api/v1/billing-periods/*", "/api/v1/billing-periods/*/preview", "/api/v1/billing-periods/*/submissions", "/api/v1/billing-periods/*/invoices", "/api/v1/invoices/*").hasAnyRole("ADMIN", "ACCOUNTANT")
                 .requestMatchers(HttpMethod.POST, "/api/v1/billing-periods", "/api/v1/billing-periods/*/submit", "/api/v1/billing-periods/*/withdraw").hasRole("ACCOUNTANT")
                 .requestMatchers(HttpMethod.GET, "/api/v1/billing-periods/*/charges", "/api/v1/billing-periods/*/charges/*").hasAnyRole("ADMIN", "ACCOUNTANT")

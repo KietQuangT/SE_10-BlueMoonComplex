@@ -52,7 +52,9 @@ class BillingPeriodServiceTest {
         var waste = new BillingSnapshotStore.Rate(2,"WASTE_FEE","Waste",CalculationMethod.PER_HOUSEHOLD,12,new BigDecimal("30000"));
         var bike = new BillingSnapshotStore.Rate(3,"MOTORBIKE_FEE","Bike",CalculationMethod.PER_VEHICLE,13,new BigDecimal("70000"));
         when(snapshots.lockRates(any())).thenReturn(List.of(management,waste));
+        when(snapshots.missingRates(any(), any())).thenReturn(List.of(new BillingSnapshotStore.MissingRate("MOTORBIKE_FEE", "Bike")));
         assertEquals("FEE_RATE_UNAVAILABLE",assertThrows(ConflictException.class,()->service.submit(5,0,1)).code());
+        when(snapshots.missingRates(any(), any())).thenReturn(List.of());
         when(snapshots.lockRates(any())).thenReturn(List.of(management,waste,bike));
         when(snapshots.save(eq(5L),eq(1L),eq(1L),any(),anyList(),eq(1L),eq(new BigDecimal("670000"))))
                 .thenReturn(new BillingSnapshotStore.Submission(9,1,new BigDecimal("670000")));
@@ -68,14 +70,24 @@ class BillingPeriodServiceTest {
     @Test
     void createRejectsAnExistingActivePeriod() {
         when(periods.existsByPeriodAndStatusNot("2026-11", "CANCELLED")).thenReturn(true);
+        when(snapshots.missingRates(any(), any())).thenReturn(List.of(new BillingSnapshotStore.MissingRate("WASTE_FEE", "Waste")));
         assertEquals("BILLING_PERIOD_EXISTS", assertThrows(ConflictException.class,
                 () -> service.create("2026-11", LocalDate.of(2026, 11, 30), 1)).code());
+        verify(snapshots, never()).missingRates(any(), any());
     }
 
     @Test
     void createRejectsPastMonthBeforePersisting() {
         assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
                 () -> service.create("2026-10", LocalDate.of(2026, 10, 31), 1)).code());
+    }
+
+    @Test
+    void missingRatesRejectsInvalidPeriod() {
+        assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
+                () -> service.missingRates("2026-13")).code());
+        assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
+                () -> service.missingRates("10000-01")).code());
     }
     @Test
     void draftCanChangeDueDateAndRejectsStaleVersion() {

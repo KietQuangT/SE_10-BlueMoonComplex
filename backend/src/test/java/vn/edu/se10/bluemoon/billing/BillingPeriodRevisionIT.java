@@ -48,6 +48,8 @@ class BillingPeriodRevisionIT {
     void updatingDueDateIncrementsVersionOnTheDatabaseAndRejectsTheOldVersion() {
         long actor = actor();
         household(50);
+        rate("MANAGEMENT_FEE", 10000, actor);
+        rate("WASTE_FEE", 30000, actor);
         var period = service.create(MONTH, DUE, actor);
         long id = period.getId();
         assertEquals(0L, dbLong("SELECT version FROM billing_periods WHERE id=?", id));
@@ -71,8 +73,8 @@ class BillingPeriodRevisionIT {
         household(50);
         // Điều kiện đầu: không có đơn giá nào hiệu lực tới đầu tháng 9000-05.
         assertEquals(0L, dbLong("SELECT COUNT(*) FROM fee_rates WHERE effective_from <= '9000-05-01'"));
-        var period = service.create(MONTH, DUE, actor);
-        long id = period.getId();
+        jdbc.update("INSERT INTO billing_periods(period,due_date,status,version,revision,receipt_count,created_by,created_at) VALUES(?,?,'DRAFT',0,0,0,?,NOW(6))", MONTH, DUE, actor);
+        long id = jdbc.queryForObject("SELECT id FROM billing_periods WHERE period=? AND created_by=?", Long.class, MONTH, actor);
 
         assertEquals("FEE_RATE_UNAVAILABLE", assertThrows(ConflictException.class, () -> service.preview(id, 0, 20)).code());
         assertEquals("FEE_RATE_UNAVAILABLE", assertThrows(ConflictException.class, () -> service.submit(id, 0, actor)).code());

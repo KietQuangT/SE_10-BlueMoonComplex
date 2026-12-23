@@ -26,6 +26,7 @@ public class BillingSnapshotStore {
 
     public record Rate(long typeId, String code, String name, CalculationMethod method,
                        long rateId, BigDecimal unitPrice) { }
+    public record MissingRate(String code, String name) { }
     public record Line(long householdId, String householdCode, String apartmentCode, BigDecimal areaM2,
                        long typeId, String code, String name, CalculationMethod method, BigDecimal quantity,
                        BigDecimal unitPrice, Long rateId, BigDecimal amount) { }
@@ -42,6 +43,20 @@ public class BillingSnapshotStore {
     /** Caller locks the ACTIVE household range before calling this method, in REPEATABLE_READ. */
     public List<Rate> lockRates(LocalDate month) { return rates(month, true); }
     public List<Rate> readRates(LocalDate month) { return rates(month, false); }
+
+    public List<MissingRate> missingRates(LocalDate month, Map<String, Long> vehicleCounts) {
+        var required = new java.util.HashSet<>(List.of("MANAGEMENT_FEE", "WASTE_FEE"));
+        if (vehicleCounts.keySet().stream().anyMatch(key -> key.endsWith(":MOTORBIKE_FEE"))) required.add("MOTORBIKE_FEE");
+        if (vehicleCounts.keySet().stream().anyMatch(key -> key.endsWith(":CAR_FEE"))) required.add("CAR_FEE");
+        return jdbc.query("""
+                SELECT t.code, t.name FROM fee_types t
+                WHERE t.code IN (?, ?, ?, ?)
+                  AND (t.stopped_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM fee_rates r WHERE r.fee_type_id=t.id AND r.effective_from<=?))
+                ORDER BY t.code
+                """, (rs, row) -> new MissingRate(rs.getString("code"), rs.getString("name")),
+                required.contains("MANAGEMENT_FEE") ? "MANAGEMENT_FEE" : "", required.contains("WASTE_FEE") ? "WASTE_FEE" : "",
+                required.contains("MOTORBIKE_FEE") ? "MOTORBIKE_FEE" : "", required.contains("CAR_FEE") ? "CAR_FEE" : "", month);
+    }
 
     private List<Rate> rates(LocalDate month, boolean lock) {
         // ponytail: STRAIGHT_JOIN chỉ cố định bảng dẫn; khóa trên fee_types theo kế hoạch optimizer chọn (bảng nhỏ thì
@@ -60,7 +75,6 @@ public class BillingSnapshotStore {
                 rs.getBigDecimal("unit_price")), month);
         Map<String, Rate> latest = new LinkedHashMap<>();
         rows.forEach(rate -> latest.put(rate.code(), rate));
-        if (!latest.containsKey("MANAGEMENT_FEE") || !latest.containsKey("WASTE_FEE")) throw new ConflictException("FEE_RATE_UNAVAILABLE");
         return List.copyOf(latest.values());
     }
 
