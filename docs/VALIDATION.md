@@ -608,6 +608,6 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 ### V2-R3 — restore thật và timer Linux — 23/12/2026
 
 - VM Azure Ubuntu 24.04, MySQL 8.4, `origin/main@7748be3`, dữ liệu giả.
-- `restore-rehearsal.sh` đạt trên schema cô lập: 43 bảng, 77.042 dòng; đếm dòng và `CHECKSUM TABLE` cả 43 bảng khớp DB gốc; DB gốc không đổi.
+- `restore-rehearsal.sh` đạt trên schema cô lập: 43 bảng (42 bảng được tạo bởi V1–V25, gồm 2 bảng session, và `flyway_schema_history`), 77.042 dòng; đếm dòng và `CHECKSUM TABLE` cả 43 bảng khớp DB gốc; DB gốc không đổi.
 - Timer chạy lượt theo lịch 02:00 `Asia/Ho_Chi_Minh` ngày 23/12 (`scheduled=true`, `BACKUP_SUCCESS`, `sha256sum -c` OK).
 - Giới hạn: xem khối bằng chứng V2-R3 trong [TASKS](sprint-2/TASKS.md). Các dòng "chưa kiểm restore thật (V2-R3)" ở trên là trạng thái tại thời điểm ghi.
