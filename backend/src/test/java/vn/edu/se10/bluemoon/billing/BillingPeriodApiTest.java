@@ -110,7 +110,7 @@ class BillingPeriodApiTest {
                 new Route(HttpMethod.POST, "/api/v1/billing-periods/1/withdraw", "ADMIN"),
                 new Route(HttpMethod.POST, "/api/v1/billing-periods/1/return", "ACCOUNTANT"),
                 new Route(HttpMethod.POST, "/api/v1/billing-periods/1/issue", "ACCOUNTANT"),
-                new Route(HttpMethod.POST, "/api/v1/billing-periods/1/cancel", "ACCOUNTANT"));
+                new Route(HttpMethod.POST, "/api/v1/billing-periods/1/cancel", "RESIDENT"));
         for (var route : routes) {
             mvc.perform(request(route.method(), route.path()).with(csrf()).contentType("application/json").content("{}"))
                     .andExpect(status().isUnauthorized());

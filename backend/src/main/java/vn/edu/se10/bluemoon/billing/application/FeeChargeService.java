@@ -90,7 +90,7 @@ public class FeeChargeService {
     @Transactional
     public FeeChargeDetailResponse replace(long periodId, long feeTypeId, ReplaceFeeChargeRequest request, long actor) {
         BillingPeriod period = periods.lockById(periodId).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND"));
-        rules.requireCurrent(period.getPeriod());
+        rules.requireNotPast(period.getPeriod());
         if (!"DRAFT".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
         if (period.getVersion() != request.version()) throw new ConflictException("STALE_VERSION");
         FeeType type = type(feeTypeId);

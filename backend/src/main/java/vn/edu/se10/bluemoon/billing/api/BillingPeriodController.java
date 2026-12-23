@@ -92,7 +92,7 @@ public class BillingPeriodController {
 
     @PostMapping("/billing-periods/{id}/cancel")
     public BillingPeriodResponse cancel(@PathVariable long id, @RequestBody ReasonRequest request, @AuthenticationPrincipal AuthenticatedUser actor) {
-        periods.cancel(id, number(request.version()), request.reason(), actor.userId());
+        periods.cancel(id, number(request.version()), request.reason(), actor.userId(), actor.role());
         return periods.detail(id, actor.role());
     }
 

@@ -105,7 +105,7 @@ class BillingPeriodCancelAndAuditRollbackIT {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM invoices WHERE period_id=? AND status='ISSUED'", Integer.class, period));
         assertNull(jdbc.queryForObject("SELECT cancelled_at FROM invoices WHERE period_id=?", LocalDateTime.class, period));
 
-        var cancelled = billingService.cancel(period, issued.getVersion(), "Hủy kỳ để sửa diện tích", actor);
+        var cancelled = billingService.cancel(period, issued.getVersion(), "Hủy kỳ để sửa diện tích", actor, "ADMIN");
         assertEquals("CANCELLED", cancelled.getStatus());
         assertEquals("Hủy kỳ để sửa diện tích", cancelled.getCancelReason());
 
@@ -136,7 +136,7 @@ class BillingPeriodCancelAndAuditRollbackIT {
                 .record(anyLong(), eq("BILLING_PERIOD_CANCELLED"), anyString(), anyString(), anyMap());
 
         assertThrows(IllegalStateException.class,
-                () -> billingService.cancel(period, issued.getVersion(), "Hủy kỳ", actor));
+                () -> billingService.cancel(period, issued.getVersion(), "Hủy kỳ", actor, "ADMIN"));
 
         // Assert rollback: period stays ISSUED, invoices stay ISSUED, cancel_reason remains null
         assertEquals("ISSUED", jdbc.queryForObject("SELECT status FROM billing_periods WHERE id=?", String.class, period));

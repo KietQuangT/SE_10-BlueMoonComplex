@@ -100,7 +100,7 @@ class VehicleFeeBillingIT {
         assertEquals(linesBefore,jdbc.queryForList(snapshotSql,invoice));
         assertEquals(1870000,jdbc.queryForObject("SELECT total FROM invoices WHERE period_id=? AND household_id=?",Integer.class,period.getId(),home));
         assertEquals(0,new java.math.BigDecimal("2").compareTo(jdbc.queryForObject("SELECT l.quantity FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.period_id=? AND i.household_id=? AND l.fee_type_code='MOTORBIKE_FEE'",java.math.BigDecimal.class,period.getId(),home)));
-        periods.cancel(period.getId(),period.getVersion(),"Điều chỉnh",actor);
+        periods.cancel(period.getId(),period.getVersion(),"Điều chỉnh",actor, "ADMIN");
         assertEquals("CANCELLED",jdbc.queryForObject("SELECT status FROM invoices WHERE id=?",String.class,invoice));
         var next=periods.create("9001-08",LocalDate.of(9001,8,31),actor);
         var nextSubmitted=periods.submit(next.getId(),next.getVersion(),actor);
@@ -108,7 +108,7 @@ class VehicleFeeBillingIT {
         assertEquals(0,java.math.BigDecimal.ONE.compareTo(jdbc.queryForObject("SELECT l.quantity FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.period_id=? AND i.household_id=? AND l.fee_type_code='MOTORBIKE_FEE'",java.math.BigDecimal.class,next.getId(),home)));
         assertEquals(0,new java.math.BigDecimal("2").compareTo(jdbc.queryForObject("SELECT quantity FROM invoice_lines WHERE invoice_id=? AND fee_type_code='MOTORBIKE_FEE'",java.math.BigDecimal.class,invoice)));
         next.incrementReceiptCount(); entityManager.flush();
-        assertEquals("PERIOD_HAS_RECEIPTS",assertThrows(vn.edu.se10.bluemoon.common.error.ConflictException.class,()->periods.cancel(next.getId(),next.getVersion(),"test",actor)).code());
+        assertEquals("PERIOD_HAS_RECEIPTS",assertThrows(vn.edu.se10.bluemoon.common.error.ConflictException.class,()->periods.cancel(next.getId(),next.getVersion(),"test",actor, "ADMIN")).code());
     }
     @Test void changedVehicleCountsBlockIssue() {
         String marker=UUID.randomUUID().toString();
@@ -313,7 +313,7 @@ class VehicleFeeBillingIT {
                     periods.issue(period.getId(),again.getVersion(),again.getRevision(),actor);
                 }
                 long version=jdbc.queryForObject("SELECT version FROM billing_periods WHERE id=?",Long.class,period.getId());
-                periods.cancel(period.getId(),version,"test",actor);
+                periods.cancel(period.getId(),version,"test",actor, "ADMIN");
                 vehicles.stop(vehicle.id(),actor);
             }
         } finally {

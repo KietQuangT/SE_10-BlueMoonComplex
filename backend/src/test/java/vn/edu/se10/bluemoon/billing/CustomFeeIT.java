@@ -1126,7 +1126,7 @@ class CustomFeeIT {
 
     /** Hủy kỳ đã phát hành và lập lại cùng tháng. */
     private void reopen() throws Exception {
-        periodService.cancel(periodId, version(), "race", adminId);
+        periodService.cancel(periodId, version(), "race", adminId, "ADMIN");
         periodId = periodService.create(PERIOD, LocalDate.of(9002, 3, 31), accountantId).getId();
     }
 

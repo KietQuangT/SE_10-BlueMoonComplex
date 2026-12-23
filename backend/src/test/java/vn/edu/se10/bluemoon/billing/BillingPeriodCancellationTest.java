@@ -52,7 +52,7 @@ class BillingPeriodCancellationTest {
 
     @Test
     void cancelSuccessfullyTransitionsIssuedPeriodToCancelledAndCancelsInvoices() {
-        var cancelled = service.cancel(5L, 2L, "  Sai đơn giá quản lý  ", 99L);
+        var cancelled = service.cancel(5L, 2L, "  Sai đơn giá quản lý  ", 99L, "ADMIN");
 
         assertEquals("CANCELLED", cancelled.getStatus());
         assertEquals("Sai đơn giá quản lý", cancelled.getCancelReason());
@@ -75,9 +75,9 @@ class BillingPeriodCancellationTest {
     @Test
     void cancelRejectsBlankOrNullReason() {
         assertEquals("REASON_REQUIRED", assertThrows(BadRequestException.class,
-                () -> service.cancel(5L, 2L, null, 99L)).code());
+                () -> service.cancel(5L, 2L, null, 99L, "ADMIN")).code());
         assertEquals("REASON_REQUIRED", assertThrows(BadRequestException.class,
-                () -> service.cancel(5L, 2L, "   ", 99L)).code());
+                () -> service.cancel(5L, 2L, "   ", 99L, "ADMIN")).code());
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
 
@@ -85,7 +85,7 @@ class BillingPeriodCancellationTest {
     void cancelRejectsReasonExceeding255CodePoints() {
         String longReason = "A".repeat(256);
         assertEquals("REASON_REQUIRED", assertThrows(BadRequestException.class,
-                () -> service.cancel(5L, 2L, longReason, 99L)).code());
+                () -> service.cancel(5L, 2L, longReason, 99L, "ADMIN")).code());
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
 
@@ -93,15 +93,15 @@ class BillingPeriodCancellationTest {
     void cancelRejectsNonIssuedStatus() {
         ReflectionTestUtils.setField(period, "status", "DRAFT");
         assertEquals("INVALID_STATE", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 2L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 2L, "Valid reason", 99L, "ADMIN")).code());
 
         ReflectionTestUtils.setField(period, "status", "PENDING_APPROVAL");
         assertEquals("INVALID_STATE", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 2L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 2L, "Valid reason", 99L, "ADMIN")).code());
 
         ReflectionTestUtils.setField(period, "status", "CANCELLED");
         assertEquals("INVALID_STATE", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 2L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 2L, "Valid reason", 99L, "ADMIN")).code());
 
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
@@ -109,7 +109,7 @@ class BillingPeriodCancellationTest {
     @Test
     void cancelRejectsStaleVersion() {
         assertEquals("STALE_VERSION", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 1L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 1L, "Valid reason", 99L, "ADMIN")).code());
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
 
@@ -117,7 +117,7 @@ class BillingPeriodCancellationTest {
     void cancelRejectsWhenReceiptCountIsPositive() {
         ReflectionTestUtils.setField(period, "receiptCount", 1L);
         assertEquals("PERIOD_HAS_RECEIPTS", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 2L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 2L, "Valid reason", 99L, "ADMIN")).code());
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
 
@@ -125,7 +125,7 @@ class BillingPeriodCancellationTest {
     void cancelRejectsExpiredMonthPeriod() {
         ReflectionTestUtils.setField(period, "period", "2026-10");
         assertEquals("BILLING_PERIOD_EXPIRED", assertThrows(ConflictException.class,
-                () -> service.cancel(5L, 2L, "Valid reason", 99L)).code());
+                () -> service.cancel(5L, 2L, "Valid reason", 99L, "ADMIN")).code());
         verify(snapshots, never()).cancelInvoices(anyLong(), any());
     }
 }

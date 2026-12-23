@@ -44,9 +44,9 @@ class BillingCaseGapTest {
             mock(HouseholdLookup.class), snapshots, mock(BillingReadStore.class));
 
     @Test
-    void creationRejectsNextMonthAndMalformedPeriodsWithInvalidPeriod() {
+    void creationRejectsOutOfRangeAndMalformedPeriodsWithInvalidPeriod() {
         var rules = new BillingPeriodRules(clock);
-        for (String period : new String[] {"2026-12", "2026-10", "2026-13", "2026-00", "2026-1", "26-11", "abc", ""}) {
+        for (String period : new String[] {"2027-12", "2026-10", "2026-13", "2026-00", "2026-1", "26-11", "abc", ""}) {
             assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
                     () -> rules.validateCreation(period, LocalDate.of(2026, 11, 30)), period).code(), period);
         }
@@ -54,6 +54,8 @@ class BillingCaseGapTest {
                 () -> rules.validateCreation(null, LocalDate.of(2026, 11, 30))).code());
         assertDoesNotThrow(() -> rules.validateCreation("2026-11", LocalDate.of(2026, 11, 1)));
         assertDoesNotThrow(() -> rules.validateCreation("2026-11", LocalDate.of(2026, 11, 30)));
+        assertDoesNotThrow(() -> rules.validateCreation("2026-12", LocalDate.of(2026, 12, 31)));
+        assertDoesNotThrow(() -> rules.validateCreation("2027-11", LocalDate.of(2027, 11, 30)));
     }
 
     @Test
@@ -70,7 +72,7 @@ class BillingCaseGapTest {
     @Test
     void invalidPeriodIsRejectedBeforeAnythingIsPersisted() {
         assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
-                () -> service.create("2026-12", LocalDate.of(2026, 12, 31), 1)).code());
+                () -> service.create("2027-12", LocalDate.of(2027, 12, 31), 1)).code());
         verify(periods, never()).saveAndFlush(any());
     }
 
@@ -114,7 +116,7 @@ class BillingCaseGapTest {
                 new Action("withdraw", "PENDING_APPROVAL", s -> s.withdraw(5, 0, 1)),
                 new Action("return", "PENDING_APPROVAL", s -> s.returnToDraft(5, 0, "reason", 1)),
                 new Action("issue", "PENDING_APPROVAL", s -> s.issue(5, 0, 0, 1)),
-                new Action("cancel", "ISSUED", s -> s.cancel(5, 0, "reason", 1)));
+                new Action("cancel", "ISSUED", s -> s.cancel(5, 0, "reason", 1, "ADMIN")));
         for (Action action : actions) {
             var period = period("2026-10", action.status());
             assertEquals("BILLING_PERIOD_EXPIRED", assertThrows(ConflictException.class,

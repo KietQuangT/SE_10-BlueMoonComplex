@@ -77,7 +77,7 @@ class BillingReceiptRaceIT {
             var cancellation = pool.submit(() -> {
                 cancelStarted.countDown();
                 try {
-                    periods.cancel(period, 1, "test", actor);
+                    periods.cancel(period, 1, "test", actor, "ADMIN");
                     return "cancelled";
                 } catch (ConflictException ex) {
                     return ex.code();
@@ -105,7 +105,7 @@ class BillingReceiptRaceIT {
         var pool = Executors.newFixedThreadPool(2);
         try {
             var cancellation = pool.submit(() -> tx.executeWithoutResult(status -> {
-                periods.cancel(period, 0, "test", actor);
+                periods.cancel(period, 0, "test", actor, "ADMIN");
                 locked.countDown();
                 await(release);
             }));

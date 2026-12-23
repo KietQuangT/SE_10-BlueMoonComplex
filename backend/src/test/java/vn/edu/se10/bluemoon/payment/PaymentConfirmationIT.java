@@ -970,7 +970,7 @@ class PaymentConfirmationIT {
 
     private void cancelCurrentPeriod(Fixture x, long periodId) {
         long version = jdbc.queryForObject("SELECT version FROM billing_periods WHERE id=?", Long.class, periodId);
-        billing.cancel(periodId, version, "QA cleanup", x.accountant());
+        billing.cancel(periodId, version, "QA cleanup", x.admin(), "ADMIN");
         deleteCurrentPeriodData(periodId);
     }
 

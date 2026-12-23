@@ -135,7 +135,7 @@ class PaymentConcurrencyIT {
         String receiptKey = key(); var start = new CountDownLatch(1); var pool = Executors.newFixedThreadPool(2);
         try {
             var receipt = pool.submit(() -> { start.await(); try { payments.receipt(currentInvoice, BigDecimal.TEN, today, null, receiptKey, actor); return true; } catch (ConflictException ex) { return false; } });
-            var cancel = pool.submit(() -> { start.await(); try { billingPeriods.cancel(period4, 0, "reason", actor); return true; } catch (ConflictException ex) { return false; } });
+            var cancel = pool.submit(() -> { start.await(); try { billingPeriods.cancel(period4, 0, "reason", actor, "ADMIN"); return true; } catch (ConflictException ex) { return false; } });
             start.countDown(); boolean receiptWon = receipt.get(10, TimeUnit.SECONDS); boolean cancelWon = cancel.get(10, TimeUnit.SECONDS);
             assertNotEquals(receiptWon, cancelWon);
             assertEquals(receiptWon ? "ISSUED" : "CANCELLED", jdbc.queryForObject("SELECT status FROM billing_periods WHERE id=?", String.class, period4));
