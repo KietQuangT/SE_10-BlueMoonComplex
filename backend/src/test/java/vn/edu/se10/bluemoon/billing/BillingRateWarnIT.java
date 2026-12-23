@@ -108,6 +108,40 @@ class BillingRateWarnIT {
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FEE_RATE_UNAVAILABLE"));
     }
 
+    @Test
+    void createBlocksMissingCarRateWhenActiveCarExists() throws Exception {
+        long actor = actor();
+        String marker = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'ACTIVE',NOW(6),NOW(6))", marker, marker);
+        long household = jdbc.queryForObject("SELECT id FROM households WHERE household_code=?", Long.class, marker);
+        jdbc.update("INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?,'CAR',?,'ACTIVE',?,NOW(6))", household, "29A" + marker.substring(0, 5), actor);
+        rate("MANAGEMENT_FEE", PERIOD + "-01", actor);
+        rate("WASTE_FEE", PERIOD + "-01", actor);
+
+        mvc.perform(get("/api/v1/billing-periods/missing-rates").param("period", PERIOD).with(authentication(auth(actor))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].code").value("CAR_FEE"));
+        mvc.perform(post("/api/v1/billing-periods").with(authentication(auth(actor))).with(csrf()).contentType("application/json")
+                        .content("{\"period\":\"" + PERIOD + "\",\"dueDate\":\"9003-05-31\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FEE_RATE_UNAVAILABLE"));
+    }
+
+    @Test
+    void activeVehicleOfInactiveHouseholdDoesNotRequireVehicleRate() throws Exception {
+        long actor = actor();
+        String marker = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO households(household_code,apartment_code,area_m2,status,created_at,updated_at) VALUES(?,?,50,'INACTIVE',NOW(6),NOW(6))", marker, marker);
+        long household = jdbc.queryForObject("SELECT id FROM households WHERE household_code=?", Long.class, marker);
+        jdbc.update("INSERT INTO vehicles(household_id,vehicle_type,plate,status,created_by,created_at) VALUES(?,'CAR',?,'ACTIVE',?,NOW(6))", household, "29A" + marker.substring(0, 5), actor);
+        rate("MANAGEMENT_FEE", PERIOD + "-01", actor);
+        rate("WASTE_FEE", PERIOD + "-01", actor);
+
+        mvc.perform(get("/api/v1/billing-periods/missing-rates").param("period", PERIOD).with(authentication(auth(actor))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$").value(org.hamcrest.Matchers.empty()));
+        mvc.perform(post("/api/v1/billing-periods").with(authentication(auth(actor))).with(csrf()).contentType("application/json")
+                        .content("{\"period\":\"" + PERIOD + "\",\"dueDate\":\"9003-05-31\"}"))
+                .andExpect(status().isCreated());
+    }
+
     private UsernamePasswordAuthenticationToken auth(long actor) {
         return UsernamePasswordAuthenticationToken.authenticated(new AuthenticatedUser(actor, "test", "Test", "ACCOUNTANT", null, false),
                 null, List.of(new SimpleGrantedAuthority("ROLE_ACCOUNTANT")));

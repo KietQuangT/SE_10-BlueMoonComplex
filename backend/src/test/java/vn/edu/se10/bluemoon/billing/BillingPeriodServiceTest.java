@@ -70,8 +70,10 @@ class BillingPeriodServiceTest {
     @Test
     void createRejectsAnExistingActivePeriod() {
         when(periods.existsByPeriodAndStatusNot("2026-11", "CANCELLED")).thenReturn(true);
+        when(snapshots.missingRates(any(), any())).thenReturn(List.of(new BillingSnapshotStore.MissingRate("WASTE_FEE", "Waste")));
         assertEquals("BILLING_PERIOD_EXISTS", assertThrows(ConflictException.class,
                 () -> service.create("2026-11", LocalDate.of(2026, 11, 30), 1)).code());
+        verify(snapshots, never()).missingRates(any(), any());
     }
 
     @Test
@@ -84,6 +86,8 @@ class BillingPeriodServiceTest {
     void missingRatesRejectsInvalidPeriod() {
         assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
                 () -> service.missingRates("2026-13")).code());
+        assertEquals("INVALID_PERIOD", assertThrows(BadRequestException.class,
+                () -> service.missingRates("10000-01")).code());
     }
     @Test
     void draftCanChangeDueDateAndRejectsStaleVersion() {

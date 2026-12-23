@@ -61,8 +61,7 @@ public class BillingPeriodService {
         if (periods.existsByPeriodAndStatusNot(period, "CANCELLED")) {
             throw new ConflictException("BILLING_PERIOD_EXISTS");
         }
-        households.lockActiveForBilling();
-        requireAvailableRates(YearMonth.parse(period).atDay(1), households.lockVehicleCountsForBilling());
+        requireAvailableRates(YearMonth.parse(period).atDay(1), households.listVehicleCountsForBilling());
         Long previous = periods.findFirstByPeriodAndStatusOrderByIdDesc(period, "CANCELLED")
                 .map(BillingPeriod::getId).orElse(null);
         BillingPeriod created;
@@ -81,8 +80,8 @@ public class BillingPeriodService {
     public List<BillingSnapshotStore.MissingRate> missingRates(String period) {
         YearMonth month;
         try {
+            if (period == null || !period.matches("[0-9]{4}-(0[1-9]|1[0-2])")) throw new IllegalArgumentException();
             month = YearMonth.parse(period);
-            if (!month.toString().equals(period)) throw new IllegalArgumentException();
         } catch (RuntimeException ex) {
             throw new BadRequestException("INVALID_PERIOD");
         }

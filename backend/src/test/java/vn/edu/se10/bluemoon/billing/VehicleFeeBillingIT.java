@@ -381,8 +381,8 @@ class VehicleFeeBillingIT {
         long home=jdbc.queryForObject("SELECT id FROM households WHERE household_code=?",Long.class,marker);
         for (String[] rate : new String[][]{{"MANAGEMENT_FEE","10000"},{"WASTE_FEE","30000"}})
             jdbc.update("INSERT INTO fee_rates(fee_type_id,unit_price,effective_from,created_by,created_at) SELECT id,?,'9001-08-01',?,NOW(6) FROM fee_types WHERE code=?",rate[1],actor,rate[0]);
-        vehicles.create(home,new CreateVehicleRequest("CAR","29A12345"),actor);
         var period=periods.create("9001-08",LocalDate.of(9001,8,31),actor);
+        vehicles.create(home,new CreateVehicleRequest("CAR","29A12345"),actor);
         for (String name : new String[]{"ELECTRICITY","WATER","INTERNET"}) imports.notCollected(period.getId(),name,actor);
         assertEquals("FEE_RATE_UNAVAILABLE",assertThrows(vn.edu.se10.bluemoon.common.error.ConflictException.class,()->periods.preview(period.getId(),0,20)).code());
         assertEquals("FEE_RATE_UNAVAILABLE",assertThrows(vn.edu.se10.bluemoon.common.error.ConflictException.class,()->periods.submit(period.getId(),period.getVersion(),actor)).code());
