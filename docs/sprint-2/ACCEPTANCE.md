@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | Product Backlog (`PBI`) | **22/22** PBI chính thức (`15` PBI v1 + `7` PBI v2: `PBI-009, 014, 016–020`) và `8/8` gói WBS `3.x` (mở rộng thêm `V2-12` loại phí tùy chỉnh & `V2-52` sổ thu chi quỹ theo `D46`/`D52`) | Đạt *(một số mục đạt một phần/mô phỏng theo `D31`–`D54`)* |
 | Sprint 1 (`docs/sprint-1/TASKS.md`) | **19/19** task đã tick (`F00`–`F02`, `S01`–`S15`, `S11-UI`; đóng `S15` tại `V2-R1`) | Đạt |
-| Sprint 2 (`docs/sprint-2/TASKS.md`) | **26/27** task đã tick (đã hoàn tất `V2-70` PR `#160`, `V2-71` PR `#150`–`#151`; còn `V2-R3` diễn tập restore/timer trên host Linux vận hành) | Hoàn tất mã nguồn & kiểm thử; còn nợ vận hành `V2-R3` |
+| Sprint 2 (`docs/sprint-2/TASKS.md`) | **27/27** task đã tick (đã hoàn tất `V2-70` PR `#160`, `V2-71` PR `#150`–`#151`; `V2-R3` tick ngày 23/12/2026) | Hoàn tất; giới hạn vận hành ghi ở `TASKS.md` |
 | Backend API | **147** endpoints REST trên **27** `@RestController` (`10` module nghiệp vụ, `Java 21`, `Spring Boot 4.0.9`) | Đạt |
 | Frontend UI | **75** màn hình `.tsx` / **52** route (`React 19`, `TypeScript 5.7`, `Vite 6`, đã dọn nhãn thừa tại PR `#156`) | Đạt |
 | Cơ sở dữ liệu | **42** bảng MySQL `8.4` qua **25** migration Flyway (`V1`–`V25`) | Đạt |
@@ -63,7 +63,7 @@ Nguồn chi tiết: [`tests/report/v2-71-e2e-acceptance.md`](../../tests/report/
 
 | Mã / Mục | Mức độ | Mô tả & Trạng thái hiện tại | Hướng xử lý / Quyết định |
 | --- | --- | --- | --- |
-| `V2-R3` (Backup/Restore Linux) | Vận hành | Script `backup.sh` và `backup-dispatch.sh` đã vá tương thích Linux ở PR `#161` (`bc7f870`), `Backend` CI xanh | Chưa thực hiện diễn tập restore định kỳ + bật `systemd` timer trên host Linux vận hành thật |
+| `V2-R3` (Backup/Restore Linux) | Vận hành | Đã diễn tập restore và timer 02:00 trên VM thử ngày 23/12/2026 | Chưa triển khai trên host vận hành thật; ổ LUKS mở tay sau reboot; dispatcher có thể lỡ phút 02:00 |
 | `BUG-001` | Minor | Một số request `200`/`401` có header `X-Request-Id` nhưng chưa ghi dòng log ứng dụng (`tests/report/v2-r5-bug-recheck-and-ui.md`) | Theo dõi và bổ sung filter logging ở bản sau |
 | `BUG-002` | Minor (Tài liệu) | `tests/cases/routes.md` mục `ROUTE-20.ADMIN` vẫn kỳ vọng `403`, trong khi runtime trả `200` chế độ chỉ đọc khớp `D25` | Đồng bộ lại tài liệu ca kiểm thử cũ |
 | `V2-70` (môi trường đo) | Ghi chú | Docker VM đo `V2-70` là `8 CPU / ~7,75 GiB` (khác `V2-R2` `6 CPU / 3,8 GB`), `bluemoon-public` chạy song song, DB trên `tmpfs`, chưa đo đồng thời/TLS/Vercel | Đã được Sơn (PO) chấp nhận ngày `19/12/2026` theo `docs/VALIDATION.md` |
