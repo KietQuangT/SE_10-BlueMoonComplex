@@ -16,7 +16,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 | ☑ | V2-00 | S | Sơn + nhóm | Xác nhận phạm vi và Q2-01 đến Q2-17 | Không | [CONFIRM.md](CONFIRM.md) có trả lời bằng văn bản của nhóm và PO/giảng viên; D31–D34 cập nhật trạng thái; `AGENTS.md:10` cập nhật |
 | ☑ | V2-R1 | S | Cả nhóm; Kiệt | Đóng S15 | S14 ☑ | `-Pintegration` trên MySQL 8.4 cô lập đạt; cài từ máy sạch; lỗi còn lại có PO chấp nhận |
 | ☑ | V2-R2 | M | Tuấn | Baseline NFR-004 trước khi thêm schema v2 | Q2-16 | 10.000 hồ sơ giả; tra cứu cư dân và danh sách khoản thu; ghi máy, cấu hình, query, EXPLAIN, p95, max |
-| ☐ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
+| ☑ | V2-R3 | M | Tuấn; Sơn | Bằng chứng S13 còn thiếu | Host Linux | Restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi |
 | ☑ | V2-R4 | S | Sơn | Sửa hồ sơ trạng thái v1 (chỉ tài liệu) | Không | S04 và S11-UI đã tick 07/12; còn rà các dòng trạng thái v1 khác và ghi bằng chứng |
 | ☑ | V2-R5 | M | Tuấn | Chạy lại lỗi mở và UI chưa kiểm | V2-R1 | Chạy lại ca của BUG-001 đến 003 trên `main` hiện tại; kiểm S06 UI, S09 UI→API, S10 UI 360px; ghi VALIDATION |
 | ☑ | V2-R6 | M | Sơn | Đóng race đổi mật khẩu và đăng nhập đồng thời | Q2-17 | Phiên bản mật khẩu: session lệch phiên bản bị từ chối; test đua với đăng nhập đồng thời; migration |
@@ -61,7 +61,7 @@ Ngày lập: 07/12/2026. Trạng thái: **đã duyệt phạm vi (V2-00).** Ch�
 - [x] V2-00 — Phạm vi và quyết định
 - [x] V2-R1 — Đóng S15
 - [x] V2-R2 — Baseline 10.000 hồ sơ
-- [ ] V2-R3 — Restore thật và timer
+- [x] V2-R3 — Restore thật và timer
 - [x] V2-R4 — Hồ sơ trạng thái v1
 - [x] V2-R5 — Lỗi mở và UI chưa kiểm
 - [x] V2-R6 — Race đổi mật khẩu
@@ -482,5 +482,22 @@ Review rủi ro: Claude review rủi ro: trước commit tài liệu này, diff 
 Người nhận đầu ra: Tuấn (đồng ý nhận ngày 19/12/2026 theo Sơn báo lại; chưa xác nhận máy đo là máy demo)
 Xác nhận quyết định: G1 Sơn duyệt 19/12/2026; Sơn chấp nhận lệch cấu hình so với V2-R2 ngày 19/12/2026; ngưỡng theo Q2-16/D34
 Chưa kiểm, lỗi còn lại: Docker VM khác cấu hình V2-R2 (8 CPU / ~7,75 GiB vs 6 CPU / 3,8 GB) và bluemoon-public chạy song song nên không phải cấu hình giống hệt V2-R2; máy đo là máy của Sơn, Tuấn chưa xác nhận là máy demo Q2-16; DB trên tmpfs (không có I/O đĩa); chưa đo đồng thời, trình duyệt/TLS/Vercel/Funnel, XLSX, file import 50.000 dòng; payment_credit_allocations rỗng; V08 (archived=false) không đo tin nhắc nợ nào đang hiệu lực vì cả 25 tin nhắc nợ của hộ HO00001 đều đã lưu trữ; các endpoint danh sách v2 khác chưa có ca đo (notifications BQT, feedback, visitors, equipment, equipment-bookings, funds, payment-requests, imports/charges, agency-data-packages)
+Kết luận: tick
+```
+
+### V2-R3 — Restore thật và timer — 23/12/2026
+
+```text
+Task: V2-R3 (phụ trách: Tuấn; Sơn) — bằng chứng S13 còn thiếu
+Commit/PR: mã sửa script ở PR #161 (bc7f870, merge d7258fb); lượt kiểm chạy trên origin/main 7748be3
+Máy: VM Azure Ubuntu 24.04 (B2als_v2), MySQL 8.4 qua compose, schema V1..V25, ổ backup LUKS + ext4; chỉ dữ liệu giả
+Lệnh và kết quả:
+  - Restore: scripts/restore-rehearsal.sh vào schema bluemoon_restore_s13_r3_03 bằng user riêng: REHEARSAL_SUCCESS 22/12 14:55:41Z -> 14:56:22Z, sha256 39a8f494d74c85e3ea502fdd935e0eb781c9b0155b223e6654f3be3009ed3865, 43 bảng / 77.042 dòng trước và sau cleanup
+  - DB gốc: đếm dòng + CHECKSUM TABLE cả 43 bảng, trước = sau (không đổi) và gốc = bản restore
+  - Timer: bluemoon-backup.timer tự chạy lúc 19:00:27Z (02:00 Asia/Ho_Chi_Minh 23/12), dispatcher ghi scheduled=true, catchup=false; BACKUP_SUCCESS 19:00:29Z sha256 5d9d1fd920d64c88fb752d2232a0ba463427bf21e4212229b7d426954969dce0; sha256sum -c dump.sql OK; last_scheduled_slot=2026-12-23
+AC: restore vào schema cô lập trên MySQL 8.4 đạt; timer chạy đúng lịch; DB gốc không đổi
+QA: Claude chạy lệnh trên VM qua az run-command; Sơn mở ổ LUKS. Không có verifier độc lập
+Người nhận đầu ra: Sơn; Tuấn chưa được báo
+Chưa kiểm, lỗi còn lại: VM thử, không phải host vận hành thật; mới quan sát một lượt theo lịch; chỉ restore bundle tạo tay, chưa restore bundle của lượt 02:00; ổ LUKS phải mở tay sau mỗi lần reboot, chưa mở thì không có backup; dispatcher chỉ kích hoạt khi lượt quét rơi đúng phút 02:00 (chu kỳ quét khoảng 61 giây, có thể lỡ); file trạng thái mẫu nằm ở /var/run nên mất khi reboot (trên VM đã đổi sang /var/lib/bluemoon); manifest ghi rows=17 vì đếm câu INSERT, không phải số dòng
 Kết luận: tick
 ```

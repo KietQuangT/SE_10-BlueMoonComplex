@@ -604,3 +604,10 @@ Sơn chấp nhận và yêu cầu tick S13, S14 dựa trên các file S13, QA tr
 - `E2E2-01.1`–`01.3` đối chiếu trên stack chuẩn Linux/MySQL `8.4`: GitHub Actions `Backend` run `#50472826757` (`main@d7258fb`, `ubuntu-latest`, JDK `21`, `mysql:8.4`, gồm `BackupCliSafetyTest` trên Linux) **SUCCESS**, `Backend` run `#50441225154` (`edbe40a`) **SUCCESS**, `Frontend` run `#50441225159` (`edbe40a`, Node `22`, deploy Vercel) **SUCCESS**; `V2-70` đạt `537/537` unit tests PASS (`edbe40a`); `V2-R6` đạt `11/11` ca IT cần `CREATE DATABASE` trên MySQL `8.4` (`94b1cb4`).
 - `E2E2-05.2` hoàn tất: `V2-70` đã hoàn thành & tick ngày `19/12/2026` (PR `#160` `97a6799`, max `96,0 ms` mức A / `652,5 ms` mức B << `3.000 ms`), PR `#159` (`b7bad1a`) sửa `13` lỗi E2E, PR `#161` (`bc7f870`) vá script backup Linux, và đã lập biên bản nghiệm thu tổng thể tại [docs/sprint-2/ACCEPTANCE.md](sprint-2/ACCEPTANCE.md).
 - Giới hạn còn lại đã ghi minh bạch trong biên bản: `V2-R3` (diễn tập restore thật + `systemd` timer trên host Linux vận hành), `BUG-001`/`BUG-002` (Minor), 11 ca IT cần `CREATE DATABASE` bị skip trên user CI không phải root (đã chạy độc lập ở `V2-R6`), khác biệt cấu hình VM `V2-70`, chưa ghi model/trình duyệt điện thoại & chưa đo upload qua Vercel/Funnel, và chờ chữ ký văn bản chính thức của PO/giảng viên khi bảo vệ.
+
+### V2-R3 — restore thật và timer Linux — 23/12/2026
+
+- VM Azure Ubuntu 24.04, MySQL 8.4, `origin/main@7748be3`, dữ liệu giả.
+- `restore-rehearsal.sh` đạt trên schema cô lập: 43 bảng (42 bảng được tạo bởi V1–V25, gồm 2 bảng session, và `flyway_schema_history`), 77.042 dòng; đếm dòng và `CHECKSUM TABLE` cả 43 bảng khớp DB gốc; DB gốc không đổi.
+- Timer chạy lượt theo lịch 02:00 `Asia/Ho_Chi_Minh` ngày 23/12 (`scheduled=true`, `BACKUP_SUCCESS`, `sha256sum -c` OK).
+- Giới hạn: xem khối bằng chứng V2-R3 trong [TASKS](sprint-2/TASKS.md). Các dòng "chưa kiểm restore thật (V2-R3)" ở trên là trạng thái tại thời điểm ghi.
