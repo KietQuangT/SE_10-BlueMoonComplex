@@ -24,13 +24,11 @@
   color: #142432;
 }
 
-[data-theme="light"] .login-brand small,
-[data-theme="light"] .login-exhibition-title span {
+[data-theme="light"] .login-brand small {
   color: #284e76;
 }
 
-.login-exhibition-header,
-.login-exhibition-copy {
+.login-exhibition-header {
   position: relative;
 }
 
@@ -69,23 +67,6 @@
   color: #adbdcc;
   font-size: 10px;
   letter-spacing: .13em;
-}
-
-.login-exhibition-copy {
-  max-width: 590px;
-  margin-top: auto;
-}
-
-.login-exhibition-title {
-  margin: 0;
-  font: normal clamp(35px, 4.1vw, 63px)/1.07 Georgia, 'Times New Roman', serif;
-  letter-spacing: -1.9px;
-  text-wrap: balance;
-}
-
-.login-exhibition-title span {
-  display: block;
-  color: #9ebed7;
 }
 
 .login-main {
@@ -213,10 +194,6 @@
     padding: max(27px, env(safe-area-inset-top)) 25px 23px max(25px, env(safe-area-inset-left));
   }
 
-  .login-exhibition-title {
-    font-size: clamp(32px, 4.5vw, 49px);
-  }
-
   .login-main {
     --login-form-gutter: 24px;
   }
@@ -245,19 +222,6 @@
 
   .login-brand small {
     font-size: 9px;
-  }
-
-  .login-exhibition-copy {
-    max-width: 330px;
-    margin-bottom: 0;
-  }
-
-  .login-exhibition-title {
-    max-width: 300px;
-    margin: 0;
-    font-size: 36px;
-    line-height: 1.06;
-    letter-spacing: -1px;
   }
 
   .login-main {
@@ -294,10 +258,6 @@
   .login-exhibition {
     --login-scene-gutter: 17px;
     min-height: 315px;
-  }
-
-  .login-exhibition-title {
-    font-size: 31px;
   }
 
   .login-main {

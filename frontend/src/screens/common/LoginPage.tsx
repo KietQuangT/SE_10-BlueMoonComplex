@@ -127,12 +127,6 @@ export function LoginPage(): React.ReactElement {
           </div>
         </header>
 
-        <div className="login-exhibition-copy">
-          <p className="login-exhibition-title">
-            Không gian sống.<span>Quản lý an tâm.</span>
-          </p>
-        </div>
-
       </section>
 
       <main id="login-main" className="login-main" tabIndex={-1}>
