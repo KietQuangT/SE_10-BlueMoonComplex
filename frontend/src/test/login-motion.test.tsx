@@ -30,8 +30,7 @@ it('lets the visitor pause and resume the decorative login background', () => {
 it('renders the Midnight Print exhibition with a stable canvas and the existing form controls', () => {
   const { container } = render(<MemoryRouter><LoginPage /></MemoryRouter>);
   expect(screen.queryByText(/MIDNIGHT PRINT/)).not.toBeInTheDocument();
-  expect(screen.getByText('Không gian sống.')).toBeInTheDocument();
-  expect(screen.getByText('Quản lý an tâm.')).toBeInTheDocument();
+  expect(screen.queryByText(/Không gian sống|Quản lý an tâm/)).not.toBeInTheDocument();
   expect(screen.queryByText('Hệ thống quản lý cư trú và tài chính của chung cư BlueMoon.')).not.toBeInTheDocument();
   expect(screen.queryByText(/Sử dụng tài khoản do Ban quản lý cung cấp/)).not.toBeInTheDocument();
   expect(screen.queryByText(/BLUEMOON \/ 2026/)).not.toBeInTheDocument();
