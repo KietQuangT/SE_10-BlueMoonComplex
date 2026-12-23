@@ -30,19 +30,19 @@ Các ID số trong dữ liệu (`1`, `10`, `20`, `501`, `601`, `999999`) là ID 
 - **Trạng thái:** Not run.
 - **Nguồn:** `docs/DECISIONS.md` D26 (P1); `_agents_workspace/S08/01_contract.md:90,105,142`; `backend/src/main/java/vn/edu/se10/bluemoon/billing/application/BillingPeriodService.java:60,69`.
 
-### BIL-01.3 — Từ chối tạo kỳ thu cho tháng trước hoặc tháng sau
+### BIL-01.3 — Từ chối tạo kỳ thu cho tháng trước hoặc quá 12 tháng tới
 
 - **Vai trò:** ACCOUNTANT.
 - **Điểm vào:** `POST /api/v1/billing-periods`.
-- **Dữ liệu vào:** Header `X-CSRF-TOKEN: <CSRF_TOKEN>`; lần 1 gửi `{"period":"<THANG_TRUOC>","dueDate":"<THANG_TRUOC>-25"}`, lần 2 gửi `{"period":"<THANG_SAU>","dueDate":"<THANG_SAU>-25"}`.
+- **Dữ liệu vào:** Header `X-CSRF-TOKEN: <CSRF_TOKEN>`; lần 1 gửi `{"period":"<THANG_TRUOC>","dueDate":"<THANG_TRUOC>-25"}`, lần 2 gửi `{"period":"<THANG_NAY+13>","dueDate":"<THANG_NAY+13>-25"}`.
 - **Các bước:**
   1. Gửi `POST /api/v1/billing-periods` với tháng trước.
-  2. Gửi `POST /api/v1/billing-periods` với tháng sau.
+  2. Gửi `POST /api/v1/billing-periods` với tháng này + 13.
   3. Đối chiếu kết quả của cả hai lần và thực hiện kiểm sau.
 - **Kỳ vọng:** Cả hai lần trả HTTP 400, `code=INVALID_PERIOD`.
-- **Kiểm sau:** Gọi `GET /api/v1/billing-periods` xác nhận không có kỳ thu mới cho `<THANG_TRUOC>` hoặc `<THANG_SAU>`.
+- **Kiểm sau:** Gọi `GET /api/v1/billing-periods` xác nhận không có kỳ thu mới cho `<THANG_TRUOC>` hoặc `<THANG_NAY+13>`.
 - **Trạng thái:** Not run.
-- **Nguồn:** `docs/DECISIONS.md` D26; `_agents_workspace/S08/01_contract.md:36,61,142`; `backend/src/main/java/vn/edu/se10/bluemoon/billing/application/BillingPeriodRules.java:19`.
+- **Nguồn:** `docs/DECISIONS.md` D26, D56; `_agents_workspace/S08/01_contract.md:36,61,142`; `backend/src/main/java/vn/edu/se10/bluemoon/billing/application/BillingPeriodRules.java:19`.
 
 ### BIL-01.4 — Từ chối tạo kỳ thu khi định dạng tháng sai hoặc hạn nộp ngoài tháng
 
@@ -142,6 +142,8 @@ Các ID số trong dữ liệu (`1`, `10`, `20`, `501`, `601`, `999999`) là ID 
 - **Kiểm sau:** Gọi `GET /api/v1/billing-periods/501` xác nhận `latestRevision=0`, `householdCount=null`, preview không ghi dữ liệu xuống DB.
 - **Trạng thái:** Not run.
 - **Nguồn:** `docs/DECISIONS.md` D25, D26; `_agents_workspace/S08/01_contract.md:37,108,119,205`; `backend/src/main/java/vn/edu/se10/bluemoon/billing/application/BillingPeriodService.java:178,227`; `backend/src/main/java/vn/edu/se10/bluemoon/billing/api/BillingLineResponse.java:6`.
+
+> **D56 (24/12/2026):** kỳ tạo được từ tháng này đến +12 tháng; nháp tương lai không trình được (409 `BILLING_PERIOD_NOT_STARTED`), ACCOUNTANT hủy được. Các ca cũ kỳ vọng từ chối tháng tương lai không còn đúng. Ca tự động: `BillingFutureIT`.
 
 ### BIL-04.2 — Lưu nháp được nhưng chặn xem trước và trình duyệt khi không có hộ ACTIVE hoặc thiếu đơn giá
 
