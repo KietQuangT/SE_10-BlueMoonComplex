@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ id: 3, name: 'Quỹ học tập', description: '', opensOn: campaignOpensOn, closesOn: campaignClosesOn, status: 'PUBLISHED', version: 1, totalCollected: '999999999999999999', postedCount: 1 }]));
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([]));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 it('shows the submitted amount exactly and asks for approval of the displayed revision', async () => {
   render(<ApiBillingPage />);
   await mo();
@@ -105,6 +105,25 @@ it('opens the period that was just created', async () => {
   fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2026-12-31' } });
   await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
   fireEvent.click(document.querySelector('dialog .dialog-footer button:last-child')!);
+  expect(await screen.findByRole('heading', { name: 'Kỳ thu tháng 12/2026' })).toBeInTheDocument();
+});
+
+it('qa07 pins the current month above a full page of future periods', async () => {
+  vi.setSystemTime(new Date('2026-12-14T03:00:00Z'));
+  const current = { ...(await billing.listBillingPeriods(0)).content[0], period: '2026-12', dueDate: '2026-12-31' };
+  const future = Array.from({ length: 10 }, (_, index) => ({
+    ...current, id: index + 2, status: 'DRAFT', period: `2027-${String(12 - index).padStart(2, '0')}`,
+  }));
+  vi.mocked(billing.listBillingPeriods).mockImplementation(async (_page, month) => month === '2026-12'
+    ? page([current]) : { ...page(future), totalElements: 11, totalPages: 2 });
+  render(<ApiBillingPage />);
+  const shortcut = await screen.findByRole('button', { name: 'Mở kỳ tháng này' });
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(10);
+  expect(rows[0]).toHaveTextContent('Tháng 12/2027');
+  expect(rows[9]).toHaveTextContent('Tháng 03/2027');
+  expect(billing.listBillingPeriods).toHaveBeenCalledWith(0, '2026-12');
+  fireEvent.click(shortcut);
   expect(await screen.findByRole('heading', { name: 'Kỳ thu tháng 12/2026' })).toBeInTheDocument();
 });
 

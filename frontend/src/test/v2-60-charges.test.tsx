@@ -23,6 +23,7 @@ let homes: unknown[];
 let createError: string;
 let billed: unknown[];
 let putError: string;
+let missingImports: unknown[];
 
 const charge = (feeTypeId: number, code: string, name: string, excludable: boolean) => ({ feeTypeId, code, name, calculationMethod: excludable ? 'PER_HOUSEHOLD' : 'AREA', excludable, excludedCount: 0, importMode: null });
 const home = (householdId: number, householdCode: string, apartmentCode: string) => ({ householdId, householdCode, apartmentCode, selected: true, reason: null, amount: null });
@@ -39,15 +40,18 @@ const fetchMock = vi.fn(async (url: string, init: RequestInit = {}) => {
   if (url === '/api/v1/fee-types') return createError ? json({ code: createError }, 409) : json({ id: 9 }, 201);
   if (url.startsWith('/api/v1/fee-rates')) return json(page([]));
   if (url.endsWith('/stop')) return json({ id: 9 });
+  if (url.startsWith(`${BASE}/missing-rates?`)) return json([]);
   if (url.startsWith(`${BASE}?`)) return json(page([period]));
+  if (url === `${BASE}/1` && method === 'PATCH') return json({ ...period, dueDate: '2027-01-25', version: 3 });
   if (url === `${BASE}/1`) return json({ ...period, version: 3 });
-  if (url.startsWith(`${BASE}/1/preview`)) return json({ revision: null, householdCount: 3, total: '530000', version: fetchMock.mock.calls.some(([, i]) => i?.method === 'PUT') ? 3 : 2, households: page(billed), missingImports: [], exclusions });
+  if (url.startsWith(`${BASE}/1/preview`)) return json({ revision: null, householdCount: 3, total: '530000', version: fetchMock.mock.calls.some(([, i]) => i?.method === 'PUT') ? 3 : 2, households: page(billed), missingImports, exclusions });
   if (url.startsWith(`${BASE}/1/submissions`)) return json({ revision: 1, householdCount: 3, total: '530000', version: 2, households: page([]), exclusions });
-  if (url === `${BASE}/1/imports`) return json([]);
+  if (url === `${BASE}/1/imports`) return json([{ service: 'ELECTRICITY', mode: null, rowCount: 0, updatedAt: null }]);
   if (url === `${BASE}/1/charges`) return json(CHARGES);
   if (method === 'PUT' && putError) return json({ code: putError }, 409);
   if (url.startsWith(`${BASE}/1/charges/`)) return json({ version: method === 'PUT' ? 3 : 2, households: homes });
   if (url.endsWith('/submit')) return json(period);
+  if (url === `${BASE}/1/cancel` && method === 'POST') return json({ ...period, status: 'CANCELLED', version: 3 });
   return json({}, 404);
 });
 
@@ -57,9 +61,9 @@ const box = (code: string) => screen.getByRole('checkbox', { name: new RegExp(co
 const saveList = () => fireEvent.click(screen.getByRole('button', { name: 'Lưu danh sách' }));
 const putBody = () => JSON.parse(String(calls('PUT', '/charges/')[0][1]?.body));
 
-async function openPeriod() {
+async function openPeriod(month = '12/2026') {
   render(<ApiBillingPage />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Mở kỳ thu 12/2026' }));
+  fireEvent.click(await screen.findByRole('button', { name: `Mở kỳ thu ${month}` }));
 }
 const openCard = async (name: string) => fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${name}:`) }));
 async function openCharge(name: string) {
@@ -70,6 +74,7 @@ async function openCharge(name: string) {
 const search = () => screen.getByLabelText('Tìm mã hộ hoặc mã căn');
 
 beforeEach(() => {
+  vi.setSystemTime(new Date('2026-11-30T17:00:00Z'));
   clearCsrfMemory();
   vi.stubGlobal('fetch', fetchMock);
   state.role = 'ACCOUNTANT';
@@ -79,8 +84,92 @@ beforeEach(() => {
   createError = '';
   billed = BILLED;
   putError = '';
+  missingImports = [];
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+function futureDraft(allowedActions = ['PREVIEW', 'UPDATE', 'CANCEL']) {
+  period = { ...period, period: '2027-01', dueDate: '2027-01-31', editable: allowedActions.includes('UPDATE'), allowedActions };
+}
+
+it('qa07 bounds new billing months at the Vietnam month boundary', async () => {
+  render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  const month = screen.getByLabelText<HTMLInputElement>('Tháng thu');
+  expect(month).toHaveValue('2026-12');
+  expect(month).toHaveAttribute('min', '2026-12');
+  expect(month).toHaveAttribute('max', '2027-12');
+  fireEvent.change(month, { target: { value: '2026-11' } });
+  expect(month.validity.rangeUnderflow).toBe(true);
+  fireEvent.change(month, { target: { value: '2028-01' } });
+  expect(month.validity.rangeOverflow).toBe(true);
+  fireEvent.change(month, { target: { value: '2027-12' } });
+  expect(month).toBeValid();
+  await waitFor(() => expect(footer()[1]).toBeEnabled());
+});
+
+it('qa07 allows editing, CSV and preview for the future draft without submission', async () => {
+  futureDraft();
+  missingImports = [{ service: 'ELECTRICITY', householdCodes: ['HD-001'] }];
+  await openPeriod('01/2027');
+  expect(screen.getByText('Trình được từ 01/01/2027')).toBeInTheDocument();
+  expect(await screen.findByText(/Còn thiếu dữ liệu import/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sửa hạn nộp' }));
+  fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2027-01-25' } });
+  fireEvent.click(footer()[1]);
+  expect(await screen.findByText(/Hạn nộp 25\/01\/2027/)).toBeInTheDocument();
+  expect(JSON.parse(String(calls('PATCH', `${BASE}/1`)[0][1]?.body))).toEqual({ version: 2, dueDate: '2027-01-25' });
+  fireEvent.click(screen.getByRole('button', { name: 'Xem bản trình' }));
+  expect(await screen.findByRole('heading', { name: 'Hóa đơn dự kiến' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Trình duyệt' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Hủy nháp' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+  await openCard('Phí vệ sinh');
+  expect(await screen.findByRole('checkbox', { name: /HD-001/ })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Lưu danh sách' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Các khoản phí của kỳ' }));
+  await openCard('Tiền điện');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Tải CSV' })).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Không thu kỳ này' })).toBeEnabled();
+});
+
+it('qa07 cancels the future draft with its version, reason and CSRF', async () => {
+  futureDraft();
+  await openPeriod('01/2027');
+  fireEvent.click(screen.getByRole('button', { name: 'Hủy nháp' }));
+  expect(screen.getByText(/CSV, lựa chọn “Không thu” và danh sách loại trừ hộ/)).toBeInTheDocument();
+  const reason = screen.getByLabelText('Lý do');
+  const confirm = footer()[1];
+  expect(reason).toBeRequired();
+  expect(confirm).toBeDisabled();
+  fireEvent.change(reason, { target: { value: '   ' } });
+  expect(confirm).toBeDisabled();
+  expect(calls('POST', '/cancel')).toHaveLength(0);
+  fireEvent.change(reason, { target: { value: '  Lập lại sau  ' } });
+  fireEvent.click(confirm);
+  expect(await screen.findByText('Đã hủy nháp kỳ 01/2027.')).toBeInTheDocument();
+  const writes = calls('POST', `${BASE}/1/cancel`);
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0][1]?.body))).toEqual({ version: 2, reason: 'Lập lại sau' });
+  expect(new Headers(writes[0][1]?.headers).get('X-CSRF-TOKEN')).toBe('t1');
+});
+
+it.each(['ACCOUNTANT', 'ADMIN'])('qa07 hides cancellation when the server omits CANCEL for %s', async (role) => {
+  state.role = role;
+  if (role === 'ADMIN') futureDraft(['PREVIEW']);
+  await openPeriod(role === 'ADMIN' ? '01/2027' : '12/2026');
+  expect(screen.queryByRole('button', { name: 'Hủy nháp' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Xem bản trình' }));
+  await screen.findByRole('heading', { name: 'Hóa đơn dự kiến' });
+  expect(screen.queryByRole('button', { name: /^Hủy (nháp|kỳ)$/ })).not.toBeInTheDocument();
+});
+
+it('qa07 explains billing month errors in Vietnamese', () => {
+  expect(messageForError(new ApiHttpError({ status: 409, code: 'BILLING_PERIOD_NOT_STARTED' })))
+    .toBe('Chưa đến tháng của kỳ thu. Hãy mở lại kỳ và trình duyệt khi đến tháng.');
+  expect(messageForError(new ApiHttpError({ status: 400, code: 'INVALID_PERIOD' })))
+    .toContain('Chọn từ tháng hiện tại đến 12 tháng sau.');
+});
 
 const TYPES = [
   { id: 1, code: 'MANAGEMENT_FEE', name: 'Phí quản lý', calculationMethod: 'AREA' as const, unit: 'm²/tháng', custom: false, stoppedAt: null },
@@ -93,6 +182,7 @@ it('qa41 creates a fee type only after confirmation', async () => {
   render(<FeeTypesSection types={TYPES} canWrite version={0} onChanged={changed} onSetPrice={() => {}} />);
   const create = () => fireEvent.click(screen.getByRole('button', { name: 'Tạo loại phí' }));
   create();
+  expect(screen.getByText('Loại phí mới có hiệu lực từ tháng này, kể cả kỳ tháng này chưa phát hành. Không muốn thu tháng này thì loại trừ hộ trong kỳ.')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Tên loại phí'), { target: { value: 'Phí bơm nước' } });
   fireEvent.change(screen.getByLabelText('Cách tính'), { target: { value: 'PER_MEMBER' } });
   fireEvent.change(screen.getByLabelText('Đơn giá mỗi tháng'), { target: { value: '10000,5' } });
