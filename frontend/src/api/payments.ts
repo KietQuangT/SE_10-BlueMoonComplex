@@ -41,12 +41,12 @@ export function sendPending(command: PendingPayment, actor: string): Promise<unk
     if (current.username !== actor) throw new PaymentActorChangedError('Tài khoản đã thay đổi.');
   });
 }
-export function listPaymentInvoices(filter: { q: string; period: string; paymentStatus: string; page: number }): Promise<Page<PaymentInvoice>> {
+export function listPaymentInvoices(filter: { q: string; period: string; paymentStatus: string; page: number; size?: number }): Promise<Page<PaymentInvoice>> {
   const params = new URLSearchParams();
   if (filter.q.trim()) params.set('q', filter.q.trim());
   if (filter.period) params.set('period', filter.period);
   if (filter.paymentStatus) params.set('paymentStatus', filter.paymentStatus);
-  params.set('page', String(filter.page)); params.set('size', '20');
+  params.set('page', String(filter.page)); params.set('size', String(filter.size ?? 20));
   return getAuthenticated(`/api/v1/payment-invoices?${params}`);
 }
 export const invoiceDetail = (id: number) => getAuthenticated<InvoiceDetail>(`/api/v1/invoices/${id}`);
