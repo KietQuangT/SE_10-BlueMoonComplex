@@ -176,8 +176,17 @@ class BillingFutureIT {
         cancel(id, accountant, 1).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED")).andExpect(jsonPath("$.version").value(2))
                 .andExpect(jsonPath("$.cancelReason").value("Hủy bản nháp thử"));
+        var secondAccountant = auth(user("ACCOUNTANT", null), "ACCOUNTANT", null);
+        cancel(id, accountant, 1).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        cancel(id, secondAccountant, 1).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STALE_VERSION"));
+        cancel(id, secondAccountant, 2).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         assertEquals(1L, auditCount(id, "BILLING_PERIOD_CANCELLED"));
         assertEquals(0L, count("SELECT COUNT(*) FROM invoices WHERE period_id=?", id));
+        mvc.perform(put(path(id) + "/imports/WATER").with(accountant).with(csrf()).contentType("text/csv")
+                        .content("household_code,period,service,amount\n" + householdCode + "," + NEXT + ",WATER,12000\n"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        write(post(path(id) + "/imports/INTERNET/not-collected"), accountant, null)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
         long replacement = body(create(NEXT).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.replacesPeriodId").value(id))).get("id").asLong();
         assertNotEquals(id, replacement);
@@ -190,7 +199,13 @@ class BillingFutureIT {
         rate("WASTE_FEE", CURRENT + "-01");
         long future = draft(NEXT);
         long current = draft(CURRENT);
-        cancel(future, admin, 0).andExpect(status().isConflict());
+        cancel(future, admin, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        write(post(path(future) + "/withdraw"), accountant, Map.of("version", 0))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        write(post(path(future) + "/return"), admin, Map.of("version", 0, "reason", "Trả bản nháp thử"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        write(post(path(future) + "/issue"), admin, Map.of("version", 0, "revision", 0))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
         cancel(current, admin, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVALID_STATE"));
         cancel(current, accountant, 0).andExpect(status().isForbidden());
         cancel(future, resident, 0).andExpect(status().isForbidden());
@@ -208,6 +223,11 @@ class BillingFutureIT {
         cancel(current, accountant, 2).andExpect(status().isForbidden());
         assertEquals(0L, auditCount(current, "BILLING_PERIOD_CANCELLED"));
         cancel(current, admin, 2).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        now = Instant.parse("9004-06-30T17:00:00Z");
+        cancel(future, accountant, 0).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        cancel(future, admin, 0).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("BILLING_PERIOD_EXPIRED"));
+        assertEquals(0L, auditCount(future, "BILLING_PERIOD_CANCELLED"));
     }
 
     @Test

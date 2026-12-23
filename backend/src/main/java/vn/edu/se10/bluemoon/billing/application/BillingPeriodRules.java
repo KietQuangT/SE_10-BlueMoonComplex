@@ -33,8 +33,12 @@ public final class BillingPeriodRules {
     }
 
     public void requireCurrent(String period) {
-        if (monthOffset(period) != 0) {
+        long offset = monthOffset(period);
+        if (offset < 0) {
             throw new ConflictException("BILLING_PERIOD_EXPIRED");
+        }
+        if (offset > 0) {
+            throw new ConflictException("INVALID_STATE");
         }
     }
 

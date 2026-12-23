@@ -140,7 +140,7 @@ class BillingCaseGapTest {
         // 16:59 UTC cùng ngày vẫn là 23:59 ngày 31/10 tại Việt Nam.
         var before = new BillingPeriodRules(Clock.fixed(Instant.parse("2026-10-31T16:59:59Z"), ZoneOffset.UTC));
         assertDoesNotThrow(() -> before.requireCurrent("2026-10"));
-        assertEquals("BILLING_PERIOD_EXPIRED", assertThrows(ConflictException.class,
+        assertEquals("INVALID_STATE", assertThrows(ConflictException.class,
                 () -> before.requireCurrent("2026-11")).code());
     }
 

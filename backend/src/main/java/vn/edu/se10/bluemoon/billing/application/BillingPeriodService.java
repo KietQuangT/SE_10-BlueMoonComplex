@@ -182,11 +182,11 @@ public class BillingPeriodService {
             if (period.getReceiptCount() != 0) throw new ConflictException("PERIOD_HAS_RECEIPTS");
         } else if ("ACCOUNTANT".equals(role)) {
             period = lockPeriod(id);
+            requireVersion(period, version);
             if (!"DRAFT".equals(period.getStatus()) || rules.monthOffset(period.getPeriod()) <= 0) {
                 throw new ForbiddenException("FORBIDDEN");
             }
             normalizedReason = requiredReason(reason);
-            requireVersion(period, version);
         } else {
             throw new ForbiddenException("FORBIDDEN");
         }
