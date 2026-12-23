@@ -6,7 +6,7 @@ import { formatResidentQuantity } from '../resident/ResidentBillingHistory';
 import type { Bill, Bills } from './billingData';
 import { Pagination } from './Pagination';
 
-const quantity = (line: Line, bill: Bill) => (line.calculationMethod === 'IMPORTED' ? '—' : formatResidentQuantity({ ...line, areaM2: bill.areaM2 }));
+export const quantity = (line: Line, bill: Pick<Bill, 'areaM2'>) => (line.calculationMethod === 'IMPORTED' ? '—' : formatResidentQuantity({ ...line, areaM2: bill.areaM2 }));
 
 function InvoiceDialog({ bill, title, onClose }: { bill: Bill | null; title: string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);

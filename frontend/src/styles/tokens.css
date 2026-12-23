@@ -17,6 +17,7 @@
   --status-paid-ink: #276747;
   --status-pending-ink: #865a20;
   --status-danger-ink: #a33d40;
+  --status-full-ink: #1b60ad;
   --shadow-overlay: 0 16px 52px #192c4226;
 
   --bg-subtle: var(--bg-row-hover);
@@ -164,6 +165,7 @@
   --status-paid-ink: #85c7a4;
   --status-pending-ink: #e1be83;
   --status-danger-ink: #efa6a5;
+  --status-full-ink: #6aaaf0;
   --shadow-overlay: 0 20px 65px #0007;
 }
 

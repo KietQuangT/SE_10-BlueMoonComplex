@@ -15,8 +15,10 @@ import { feeLines, feesFromBills, feeTotal, loadBills, METHOD_LABEL, monthLabel,
 import { SERVICE_LABEL } from './FeeImportPanel';
 import { FeeWorkspace } from './FeeWorkspace';
 import { InvoicePreview } from './InvoicePreview';
+import { LiveCollectionTab } from './LiveCollectionTab';
 import { Pager } from './Pager';
 
+const TABS = [['periods', 'Bản trình'], ['live', 'Thời gian thực']] as const;
 const actions: Record<string, string> = { SUBMIT: 'Trình duyệt', WITHDRAW: 'Rút trình', RETURN: 'Trả lại', ISSUE: 'Phát hành', CANCEL: 'Hủy kỳ' };
 const FOOTER: Record<string, string> = { DRAFT: 'Kiểm tra trước khi trình', PENDING_APPROVAL: 'Chờ ban quản trị phê duyệt', ISSUED: 'Đã phát hành', CANCELLED: 'Kỳ thu đã hủy' };
 function thisMonth() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit' }).format(new Date()); }
@@ -36,6 +38,7 @@ export function ApiBillingPage() {
   const [generation, setGeneration] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('periods');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Period | null>(() => saved?.selected ?? null);
@@ -216,7 +219,11 @@ export function ApiBillingPage() {
   return <div ref={top} className="wayfinding-page finance-page bill-page">
     {!selected && <>
       <ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
-        actions={accountant ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(currentMonth); setDueDate(''); setRateCheck('loading'); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
+        actions={accountant && tab === 'periods' ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(currentMonth); setDueDate(''); setRateCheck('loading'); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
+      <div className="tab-strip page-tabs" role="tablist" aria-label="Kiểu xem kỳ thu">
+        {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>{label}</button>)}
+      </div>
+      {tab === 'live' ? <LiveCollectionTab /> : <>
       {banners}
       {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
         ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
@@ -241,6 +248,7 @@ export function ApiBillingPage() {
           </div>
           <Pager page={page} totalPages={data.totalPages} onPageChange={setPage} label="Phân trang kỳ thu" disabled={busy} />
         </section>}
+      </>}
     </>}
 
     {selected && view === 'fee' && fee && <>

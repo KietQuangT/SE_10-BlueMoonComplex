@@ -31,7 +31,7 @@ export const feeTotal = (bills: Bills, code: string) => sumAmounts(feeLines(bill
 
 // ponytail: tải mọi trang (100 hộ/trang) để tìm hộ và cộng theo khoản phí mà không đổi backend;
 // đủ cho một chung cư vài trăm hộ, lớn hơn thì cần API tìm và tổng theo khoản.
-async function allPages<R>(load: (page: number) => Promise<R>, totalPages: (r: R) => number): Promise<R[]> {
+export async function allPages<R>(load: (page: number) => Promise<R>, totalPages: (r: R) => number): Promise<R[]> {
   const first = await load(0);
   const rest: R[] = [];
   for (let page = 1; page < totalPages(first); page++) rest.push(await load(page));
