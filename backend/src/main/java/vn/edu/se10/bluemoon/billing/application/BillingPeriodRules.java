@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import vn.edu.se10.bluemoon.common.error.BadRequestException;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
 
@@ -18,7 +19,8 @@ public final class BillingPeriodRules {
 
     public void validateCreation(String period, LocalDate dueDate) {
         YearMonth month = parse(period);
-        if (!month.equals(currentMonth())) {
+        long offset = ChronoUnit.MONTHS.between(currentMonth(), month);
+        if (offset < 0 || offset > 12) {
             throw new BadRequestException("INVALID_PERIOD");
         }
         requireDueDateInMonth(month, dueDate);
@@ -31,9 +33,23 @@ public final class BillingPeriodRules {
     }
 
     public void requireCurrent(String period) {
-        if (!parse(period).equals(currentMonth())) {
+        long offset = monthOffset(period);
+        if (offset < 0) {
             throw new ConflictException("BILLING_PERIOD_EXPIRED");
         }
+        if (offset > 0) {
+            throw new ConflictException("INVALID_STATE");
+        }
+    }
+
+    public void requireNotPast(String period) {
+        if (monthOffset(period) < 0) {
+            throw new ConflictException("BILLING_PERIOD_EXPIRED");
+        }
+    }
+
+    long monthOffset(String period) {
+        return ChronoUnit.MONTHS.between(currentMonth(), parse(period));
     }
 
     public void requireDueDateNotPast(LocalDate dueDate) {

@@ -7,7 +7,6 @@ import java.util.List;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.Map;
@@ -33,6 +32,7 @@ import vn.edu.se10.bluemoon.residency.application.HouseholdLookup;
 import vn.edu.se10.bluemoon.common.audit.AuditService;
 import vn.edu.se10.bluemoon.common.error.ConflictException;
 import vn.edu.se10.bluemoon.common.error.BadRequestException;
+import vn.edu.se10.bluemoon.common.error.ForbiddenException;
 import vn.edu.se10.bluemoon.common.error.NotFoundException;
 
 @Service
@@ -94,7 +94,10 @@ public class BillingPeriodService {
 
     @Transactional
     public BillingPeriod updateDueDate(long id, LocalDate dueDate, long version, long actor) {
-        BillingPeriod period = editablePeriod(id, version, "DRAFT");
+        BillingPeriod period = lockPeriod(id);
+        requireVersion(period, version);
+        rules.requireNotPast(period.getPeriod());
+        requireStatus(period, "DRAFT");
         rules.requireDueDateInMonth(YearMonth.parse(period.getPeriod()), dueDate);
         period.setDueDate(dueDate);
         periods.flush();
@@ -105,7 +108,11 @@ public class BillingPeriodService {
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public BillingPeriod submit(long id, long version, long actor) {
-        BillingPeriod period = editablePeriod(id, version, "DRAFT");
+        BillingPeriod period = lockPeriod(id);
+        if (rules.monthOffset(period.getPeriod()) > 0) throw new ConflictException("BILLING_PERIOD_NOT_STARTED");
+        requireVersion(period, version);
+        rules.requireCurrent(period.getPeriod());
+        requireStatus(period, "DRAFT");
         var source = lockSource(period);
         if (!source.missingImports().isEmpty()) throw new ConflictException("IMPORT_INCOMPLETE");
         var now = clock.instant();
@@ -166,12 +173,25 @@ public class BillingPeriodService {
     }
 
     @Transactional
-    public BillingPeriod cancel(long id, long version, String reason, long actor) {
-        String normalizedReason = requiredReason(reason);
-        BillingPeriod period = editablePeriod(id, version, "ISSUED");
-        if (period.getReceiptCount() != 0) throw new ConflictException("PERIOD_HAS_RECEIPTS");
+    public BillingPeriod cancel(long id, long version, String reason, long actor, String role) {
+        BillingPeriod period;
+        String normalizedReason;
+        if ("ADMIN".equals(role)) {
+            normalizedReason = requiredReason(reason);
+            period = editablePeriod(id, version, "ISSUED");
+            if (period.getReceiptCount() != 0) throw new ConflictException("PERIOD_HAS_RECEIPTS");
+        } else if ("ACCOUNTANT".equals(role)) {
+            period = lockPeriod(id);
+            requireVersion(period, version);
+            if (!"DRAFT".equals(period.getStatus()) || rules.monthOffset(period.getPeriod()) <= 0) {
+                throw new ForbiddenException("FORBIDDEN");
+            }
+            normalizedReason = requiredReason(reason);
+        } else {
+            throw new ForbiddenException("FORBIDDEN");
+        }
         var now = clock.instant();
-        snapshots.cancelInvoices(id, now);
+        if ("ISSUED".equals(period.getStatus())) snapshots.cancelInvoices(id, now);
         period.markCancelled(actor, now, normalizedReason);
         periods.flush();
         audit.record(actor, "BILLING_PERIOD_CANCELLED", "BillingPeriod", Long.toString(id),
@@ -387,13 +407,14 @@ public class BillingPeriodService {
     }
 
     private BillingPeriodResponse response(BillingPeriod p, String role, BillingReadStore.Summary summary) {
-        boolean old = YearMonth.parse(p.getPeriod()).isBefore(YearMonth.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))));
+        long offset = rules.monthOffset(p.getPeriod());
+        boolean old = offset < 0;
         boolean expired = old && ("DRAFT".equals(p.getStatus()) || "PENDING_APPROVAL".equals(p.getStatus()));
-        boolean current = p.getPeriod().equals(YearMonth.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh"))).toString());
-        boolean editable = current && "DRAFT".equals(p.getStatus()) && "ACCOUNTANT".equals(role);
+        boolean current = offset == 0;
+        boolean editable = !old && "DRAFT".equals(p.getStatus()) && "ACCOUNTANT".equals(role);
         List<String> actions = new ArrayList<>();
         if ("DRAFT".equals(p.getStatus()) || "PENDING_APPROVAL".equals(p.getStatus())) actions.add("PREVIEW");
-        if (editable) actions.addAll(List.of("UPDATE", "SUBMIT"));
+        if (editable) actions.addAll(List.of("UPDATE", current ? "SUBMIT" : "CANCEL"));
         if (current && "PENDING_APPROVAL".equals(p.getStatus())) {
             if ("ACCOUNTANT".equals(role)) actions.add("WITHDRAW");
             if ("ADMIN".equals(role)) actions.addAll(List.of("RETURN", "ISSUE"));
@@ -416,12 +437,23 @@ public class BillingPeriodService {
     private static int pages(long count, int size) { return (int) Math.min(Integer.MAX_VALUE, (count + size - 1) / size); }
 
     private BillingPeriod editablePeriod(long id, long version, String expectedStatus) {
-        BillingPeriod period = periods.lockById(id)
-                .orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND"));
-        if (period.getVersion() != version) throw new ConflictException("STALE_VERSION");
+        BillingPeriod period = lockPeriod(id);
+        requireVersion(period, version);
         rules.requireCurrent(period.getPeriod());
-        if (!expectedStatus.equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
+        requireStatus(period, expectedStatus);
         return period;
+    }
+
+    private BillingPeriod lockPeriod(long id) {
+        return periods.lockById(id).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND"));
+    }
+
+    private static void requireVersion(BillingPeriod period, long version) {
+        if (period.getVersion() != version) throw new ConflictException("STALE_VERSION");
+    }
+
+    private static void requireStatus(BillingPeriod period, String expectedStatus) {
+        if (!expectedStatus.equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
     }
 
     private boolean duplicateActiveMonth(Throwable failure) {

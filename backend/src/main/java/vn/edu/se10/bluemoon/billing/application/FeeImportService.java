@@ -4,8 +4,6 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.Clock;
-import java.time.YearMonth;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -31,9 +29,11 @@ public class FeeImportService {
     private final FeeImportCsv csv;
     private final AuditService audit;
     private final Clock clock;
+    private final BillingPeriodRules rules;
 
     public FeeImportService(BillingPeriodRepository periods, JdbcTemplate jdbc, FeeImportCsv csv, AuditService audit, Clock clock) {
         this.periods = periods; this.jdbc = jdbc; this.csv = csv; this.audit = audit; this.clock = clock;
+        this.rules = new BillingPeriodRules(clock);
     }
 
     @Transactional
@@ -127,9 +127,12 @@ public class FeeImportService {
 
     private BillingPeriod lockedPeriod(long id) { return periods.lockById(id).orElseThrow(() -> new NotFoundException("BILLING_PERIOD_NOT_FOUND")); }
     private void checkEditable(BillingPeriod period) {
-        if (!YearMonth.parse(period.getPeriod()).equals(YearMonth.now(clock.withZone(ZoneId.of("Asia/Ho_Chi_Minh")))))
-            throw new ConflictException("BILLING_PERIOD_EXPIRED");
-        if (!"DRAFT".equals(period.getStatus()) && !"PENDING_APPROVAL".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
+        if ("DRAFT".equals(period.getStatus())) {
+            rules.requireNotPast(period.getPeriod());
+        } else {
+            rules.requireCurrent(period.getPeriod());
+            if (!"PENDING_APPROVAL".equals(period.getStatus())) throw new ConflictException("INVALID_STATE");
+        }
     }
     private static String typeCode(String service) {
         String code = TYPES.stream().filter(entry -> entry.getKey().equals(service)).map(Map.Entry::getValue).findFirst().orElse(null);

@@ -67,8 +67,8 @@ class BillingErrorMappingApiTest {
     @Test
     void wrongPeriodIsHttp400InvalidPeriod() throws Exception {
         when(periods.create(eq("2026-13"), any(), anyLong())).thenThrow(new BadRequestException("INVALID_PERIOD"));
-        when(periods.create(eq("2026-12"), any(), anyLong())).thenThrow(new BadRequestException("INVALID_PERIOD"));
-        for (String period : List.of("2026-13", "2026-12")) {
+        when(periods.create(eq("2027-12"), any(), anyLong())).thenThrow(new BadRequestException("INVALID_PERIOD"));
+        for (String period : List.of("2026-13", "2027-12")) {
             mvc.perform(post("/api/v1/billing-periods").with(authentication(as("ACCOUNTANT"))).with(csrf())
                     .contentType("application/json").content("{\"period\":\"" + period + "\",\"dueDate\":\"2026-11-30\"}"))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
@@ -139,7 +139,7 @@ class BillingErrorMappingApiTest {
     @Test
     void cancelConflictsAreHttp409WithStableCodes() throws Exception {
         for (String code : List.of("PERIOD_HAS_RECEIPTS", "BILLING_PERIOD_EXPIRED", "INVALID_STATE")) {
-            doThrow(new ConflictException(code)).when(periods).cancel(anyLong(), anyLong(), any(), anyLong());
+            doThrow(new ConflictException(code)).when(periods).cancel(anyLong(), anyLong(), any(), anyLong(), eq("ADMIN"));
             mvc.perform(post("/api/v1/billing-periods/5/cancel").with(authentication(as("ADMIN"))).with(csrf())
                     .contentType("application/json").content("{\"version\":2,\"reason\":\"Sai don gia\"}"))
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(code));

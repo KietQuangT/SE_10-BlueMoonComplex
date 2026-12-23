@@ -135,7 +135,7 @@ class BillingPeriodServiceTest {
         ReflectionTestUtils.setField(period, "receiptCount", 1L);
         when(periods.lockById(5)).thenReturn(Optional.of(period));
         assertEquals("PERIOD_HAS_RECEIPTS", assertThrows(ConflictException.class,
-                () -> service.cancel(5, 0, "reason", 1)).code());
+                () -> service.cancel(5, 0, "reason", 1, "ADMIN")).code());
     }
 
     @Test
@@ -235,7 +235,7 @@ class BillingPeriodServiceTest {
                 invalidState(() -> service.returnToDraft(5, 0, "reason", 1));
                 invalidState(() -> service.issue(5, 0, 1, 1));
             }
-            if (!state.equals("ISSUED")) invalidState(() -> service.cancel(5, 0, "reason", 1));
+            if (!state.equals("ISSUED")) invalidState(() -> service.cancel(5, 0, "reason", 1, "ADMIN"));
         }
     }
 

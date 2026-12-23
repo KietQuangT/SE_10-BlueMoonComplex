@@ -78,7 +78,7 @@ class AuditWhitelistAndRollbackTest {
         // 2. Cancel with sensitive reason
         ReflectionTestUtils.setField(period, "status", "ISSUED");
         ReflectionTestUtils.setField(period, "version", 1L);
-        service.cancel(10L, 1L, "Hủy do nhân khẩu BĐT khiếu nại sai đơn giá 0912345678", 42L);
+        service.cancel(10L, 1L, "Hủy do nhân khẩu BĐT khiếu nại sai đơn giá 0912345678", 42L, "ADMIN");
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> cancelCaptor = ArgumentCaptor.forClass(Map.class);
@@ -202,7 +202,7 @@ class AuditWhitelistAndRollbackTest {
         doThrow(new RuntimeException("DB audit error")).when(audit)
                 .record(eq(42L), eq("BILLING_PERIOD_CANCELLED"), anyString(), anyString(), any());
 
-        assertThrows(RuntimeException.class, () -> service.cancel(10L, 1L, "Hủy kỳ", 42L));
+        assertThrows(RuntimeException.class, () -> service.cancel(10L, 1L, "Hủy kỳ", 42L, "ADMIN"));
     }
 
     private static void assertForbiddenKeysAbsent(Map<String, String> payload) {

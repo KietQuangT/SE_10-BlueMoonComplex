@@ -222,7 +222,7 @@ class BillingPeriodRoutesSuccessApiTest {
                 .andExpect(jsonPath("$.cancelReason").value("Sai đơn giá phí rác"))
                 .andExpect(jsonPath("$.cancelledAt").value("2026-11-08T04:00:00Z"));
 
-        verify(periods).cancel(eq(10L), eq(3L), eq("Sai đơn giá phí rác"), eq(42L));
+        verify(periods).cancel(eq(10L), eq(3L), eq("Sai đơn giá phí rác"), eq(42L), eq("ADMIN"));
     }
 
     @Test

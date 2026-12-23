@@ -277,7 +277,7 @@ class FeeImportIT {
         imports.notCollected(original.getId(), "INTERNET", actor);
         var submitted = periods.submit(original.getId(), original.getVersion(), actor);
         var issued = periods.issue(original.getId(), submitted.getVersion(), submitted.getRevision(), actor);
-        var cancelled = periods.cancel(original.getId(), issued.getVersion(), "Nhập lại kỳ kiểm thử", actor);
+        var cancelled = periods.cancel(original.getId(), issued.getVersion(), "Nhập lại kỳ kiểm thử", actor, "ADMIN");
         assertEquals("CANCELLED", cancelled.getStatus());
         assertEquals(88, jdbc.queryForObject("SELECT amount FROM fee_import_amounts WHERE period=? AND household_id=?", Integer.class, PERIOD, home.id()));
         var replacement = periods.create(PERIOD, DUE, actor);
