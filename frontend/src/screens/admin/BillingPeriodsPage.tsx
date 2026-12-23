@@ -19,7 +19,7 @@ export function BillingPeriodsPage() {
     {SHOW_DEV_TOOLS && (
       <div className="notice-box notice-info mb-6">
         <strong>Kế toán lập nháp và trình duyệt; Ban quản trị duyệt phát hành.</strong>
-        <p>Chỉ lập kỳ của tháng hiện tại, mỗi tháng tối đa một kỳ chưa hủy. Kỳ thu gồm toàn bộ hộ hoạt động, với phí quản lý và phí rác.</p>
+        <p>Lập được kỳ từ tháng hiện tại đến 12 tháng sau, chỉ trình duyệt khi đến tháng; mỗi tháng tối đa một kỳ chưa hủy. Kỳ thu gồm toàn bộ hộ hoạt động, với phí quản lý và phí rác.</p>
       </div>
     )}
     {forcedUiState === 'loading' ? <SkeletonRows /> : forcedUiState === 'error'

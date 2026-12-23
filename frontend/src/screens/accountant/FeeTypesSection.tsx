@@ -97,7 +97,7 @@ export function FeeTypesSection({ types, canWrite, version, onChanged, onSetPric
       </table>
     </div>}
     <p className="finance-table-note field-hint">Phí theo số thành viên tính cả người tạm vắng. Hộ không có thành viên không phát sinh dòng phí.</p>
-    <FormDialog open={creating} title="Tạo loại phí" submitLabel="Tiếp tục" busy={busy} description="Loại phí mới áp dụng từ tháng này cho mọi hộ." onCancel={() => { setCreating(false); setError(''); }} onSubmit={ask}>
+    <FormDialog open={creating} title="Tạo loại phí" submitLabel="Tiếp tục" busy={busy} description="Loại phí mới có hiệu lực từ tháng này, kể cả kỳ tháng này chưa phát hành. Không muốn thu tháng này thì loại trừ hộ trong kỳ." onCancel={() => { setCreating(false); setError(''); }} onSubmit={ask}>
       <label className="form-field">Tên loại phí<input className="input" maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
       <label className="form-field">Cách tính<select className="select" value={form.calculationMethod} onChange={(e) => setForm({ ...form, calculationMethod: e.target.value as CustomMethod })}>{Object.entries(METHOD).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="form-field">Đơn giá mỗi tháng<input className="input" inputMode="decimal" value={form.unitPrice} onChange={(e) => setForm({ ...form, unitPrice: e.target.value })} /></label>

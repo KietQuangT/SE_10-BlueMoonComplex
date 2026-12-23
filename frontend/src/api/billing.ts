@@ -5,7 +5,9 @@ export interface MissingRate { code: string; name: string }
 export interface Line { feeTypeCode: string; feeTypeName: string; quantity: string; unitPrice: string; amount: string; calculationMethod?: string; unit?: string; areaM2?: string | null }
 export interface Household { householdId: number; householdCode: string; apartmentCode: string; areaM2: string; lines: Line[]; total: string }
 export interface Submission { revision: number | null; householdCount: number; total: string; version: number; households: Page<Household>; missingImports?: { service: string; householdCodes: string[] }[]; exclusions?: { feeTypeCode: string; feeTypeName: string; householdId: number; householdCode: string; apartmentCode: string; reason: string }[] }
-export const listBillingPeriods = (page: number) => getAuthenticated<Page<Period>>(`/api/v1/billing-periods?page=${page}&size=10`);
+export const listBillingPeriods = (page: number, period?: string) =>
+  getAuthenticated<Page<Period>>(`/api/v1/billing-periods?page=${page}&size=10${period ? `&period=${encodeURIComponent(period)}` : ''}`);
+export const listIssuedPeriods = () => getAuthenticated<Page<Period>>('/api/v1/billing-periods?status=ISSUED&page=0&size=100');
 export const createPeriod = (period: string, dueDate: string) => sendAuthenticatedWrite<Period>('/api/v1/billing-periods', 'POST', { period, dueDate });
 export const missingRates = (period: string) => getAuthenticated<MissingRate[]>(`/api/v1/billing-periods/missing-rates?period=${encodeURIComponent(period)}`);
 export const updatePeriod = (id: number, dueDate: string, version: number) => sendAuthenticatedWrite<Period>(`/api/v1/billing-periods/${id}`, 'PATCH', { dueDate, version });

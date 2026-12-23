@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ id: 3, name: 'Quỹ học tập', description: '', opensOn: campaignOpensOn, closesOn: campaignClosesOn, status: 'PUBLISHED', version: 1, totalCollected: '999999999999999999', postedCount: 1 }]));
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([]));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers(); });
 it('shows the submitted amount exactly and asks for approval of the displayed revision', async () => {
   render(<ApiBillingPage />);
   await mo();
@@ -83,6 +83,7 @@ it('reports changed billing inputs and does not issue a new revision automatical
 });
 it('preserves an interrupted accountant period draft after session expiry', async () => {
   state.role = 'ACCOUNTANT';
+  vi.setSystemTime(new Date('2026-11-15T03:00:00Z'));
   vi.mocked(billing.createPeriod).mockRejectedValueOnce(new ApiHttpError({ status: 401 }));
   const view = render(<ApiBillingPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
@@ -98,6 +99,7 @@ it('preserves an interrupted accountant period draft after session expiry', asyn
 });
 it('opens the period that was just created', async () => {
   state.role = 'ACCOUNTANT';
+  vi.setSystemTime(new Date('2026-12-15T03:00:00Z'));
   vi.mocked(billing.createPeriod).mockResolvedValue({ id: 2, period: '2026-12', dueDate: '2026-12-31', status: 'DRAFT', version: 0, latestRevision: 0, expired: false, editable: true, allowedActions: ['PREVIEW', 'UPDATE', 'SUBMIT'], householdCount: null, total: null, returnReason: null, cancelReason: null });
   render(<ApiBillingPage />);
   await screen.findByRole('button', { name: 'Mở kỳ thu 11/2026' });
@@ -105,6 +107,25 @@ it('opens the period that was just created', async () => {
   fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2026-12-31' } });
   await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
   fireEvent.click(document.querySelector('dialog .dialog-footer button:last-child')!);
+  expect(await screen.findByRole('heading', { name: 'Kỳ thu tháng 12/2026' })).toBeInTheDocument();
+});
+
+it('qa07 pins the current month above a full page of future periods', async () => {
+  vi.setSystemTime(new Date('2026-12-14T03:00:00Z'));
+  const current = { ...(await billing.listBillingPeriods(0)).content[0], period: '2026-12', dueDate: '2026-12-31' };
+  const future = Array.from({ length: 10 }, (_, index) => ({
+    ...current, id: index + 2, status: 'DRAFT', period: `2027-${String(12 - index).padStart(2, '0')}`,
+  }));
+  vi.mocked(billing.listBillingPeriods).mockImplementation(async (_page, month) => month === '2026-12'
+    ? page([current]) : { ...page(future), totalElements: 11, totalPages: 2 });
+  render(<ApiBillingPage />);
+  const shortcut = await screen.findByRole('button', { name: 'Mở kỳ tháng này' });
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  expect(rows).toHaveLength(10);
+  expect(rows[0]).toHaveTextContent('Tháng 12/2027');
+  expect(rows[9]).toHaveTextContent('Tháng 03/2027');
+  expect(billing.listBillingPeriods).toHaveBeenCalledWith(0, '2026-12');
+  fireEvent.click(shortcut);
   expect(await screen.findByRole('heading', { name: 'Kỳ thu tháng 12/2026' })).toBeInTheDocument();
 });
 
@@ -250,6 +271,53 @@ it('confirms cancellation against the issued period total while inspecting an ol
   fireEvent.click(screen.getByRole('button', { name: 'Hủy kỳ' }));
   expect(document.querySelector('dialog .dialog-consequence')).toHaveTextContent('tổng 530.000 đ');
   expect(billing.periodAction).not.toHaveBeenCalled();
+});
+
+it('qa07 sends the version and reason when the administrator cancels an issued period', async () => {
+  const p = (await billing.listBillingPeriods(0)).content[0];
+  vi.mocked(billing.listBillingPeriods).mockResolvedValue(page([{ ...p, status: 'ISSUED', allowedActions: ['CANCEL'] }]));
+  vi.mocked(billing.periodInvoices).mockResolvedValue(page([]));
+  vi.mocked(billing.periodSubmission).mockResolvedValue({ revision: 1, householdCount: 1, total: '500000', version: 2, households: page([]) });
+  render(<ApiBillingPage />);
+  await mo();
+  banTrinh();
+  fireEvent.click(await screen.findByRole('button', { name: 'Hủy kỳ' }));
+  fireEvent.change(screen.getByLabelText('Lý do'), { target: { value: ' Nhập sai ' } });
+  fireEvent.click(document.querySelector('dialog .dialog-footer button:last-child')!);
+  await waitFor(() => expect(billing.periodAction).toHaveBeenCalledWith(1, 'cancel', { version: 2, reason: 'Nhập sai' }));
+});
+
+it('keeps the create form when the rate check finds the session expired', async () => {
+  state.role = 'ACCOUNTANT';
+  vi.setSystemTime(new Date('2026-11-15T03:00:00Z'));
+  vi.mocked(billing.missingRates).mockResolvedValueOnce([]).mockRejectedValueOnce(new ApiHttpError({ status: 401 }));
+  const view = render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2026-12-20' } });
+  fireEvent.change(screen.getByLabelText('Tháng thu'), { target: { value: '2026-12' } });
+  await waitFor(() => expect(document.querySelector('dialog [role="alert"]')).not.toBeNull());
+  view.unmount();
+  render(<ApiBillingPage />);
+  expect(screen.getByLabelText('Tháng thu')).toHaveValue('2026-12');
+  expect(screen.getByLabelText('Hạn nộp')).toHaveValue('2026-12-20');
+  await screen.findByRole('button', { name: 'Mở kỳ thu 11/2026' });
+  fireEvent.click(document.querySelector('dialog .dialog-footer button')!);
+});
+
+it('limits the due date to the chosen billing month', async () => {
+  state.role = 'ACCOUNTANT';
+  vi.setSystemTime(new Date('2026-12-15T03:00:00Z'));
+  render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  const due = screen.getByLabelText<HTMLInputElement>('Hạn nộp');
+  expect(due).toHaveAttribute('min', '2026-12-01');
+  expect(due).toHaveAttribute('max', '2026-12-31');
+  fireEvent.change(screen.getByLabelText('Tháng thu'), { target: { value: '2027-02' } });
+  expect(due).toHaveAttribute('min', '2027-02-01');
+  expect(due).toHaveAttribute('max', '2027-02-28');
+  fireEvent.change(due, { target: { value: '2027-03-01' } });
+  expect(due.validity.rangeOverflow).toBe(true);
+  await screen.findByRole('button', { name: 'Mở kỳ thu 11/2026' });
 });
 
 it('requires the current preview before submitting a draft instead of an old revision', async () => {
