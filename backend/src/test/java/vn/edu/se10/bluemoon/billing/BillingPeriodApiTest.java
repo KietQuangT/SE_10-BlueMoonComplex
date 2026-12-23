@@ -126,4 +126,17 @@ class BillingPeriodApiTest {
                 .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void qa05MissingRateAndCreateEndpointsRequireCreatePermission() throws Exception {
+        String missingRates = "/api/v1/billing-periods/missing-rates?period=2026-11";
+        String create = "{\"period\":\"2026-11\",\"dueDate\":\"2026-11-30\"}";
+        mvc.perform(get(missingRates)).andExpect(status().isUnauthorized());
+        mvc.perform(get(missingRates).with(authentication(principal("RESIDENT", false)))).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/billing-periods").with(csrf()).contentType("application/json").content(create))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/billing-periods").with(authentication(principal("ADMIN", false))).with(csrf())
+                        .contentType("application/json").content(create))
+                .andExpect(status().isForbidden());
+    }
+
 }

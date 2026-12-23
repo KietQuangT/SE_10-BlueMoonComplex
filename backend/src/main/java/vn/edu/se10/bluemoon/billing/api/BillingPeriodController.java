@@ -2,6 +2,7 @@ package vn.edu.se10.bluemoon.billing.api;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.se10.bluemoon.billing.application.BillingPeriodService;
+import vn.edu.se10.bluemoon.billing.persistence.BillingSnapshotStore.MissingRate;
 import vn.edu.se10.bluemoon.common.error.BadRequestException;
 import vn.edu.se10.bluemoon.identity.application.AuthenticatedUser;
 
@@ -34,6 +36,11 @@ public class BillingPeriodController {
                                                     @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
                                                     @AuthenticationPrincipal AuthenticatedUser actor) {
         return periods.list(period, status, page, size, actor.role());
+    }
+
+    @GetMapping("/billing-periods/missing-rates")
+    public List<MissingRate> missingRates(@RequestParam String period) {
+        return periods.missingRates(period);
     }
 
     @PostMapping("/billing-periods")
