@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPeriod, listBillingPeriods, periodAction, updatePeriod, type Page, type Period } from '../../api/billing';
+import { Link } from 'react-router-dom';
+import { createPeriod, listBillingPeriods, missingRates, periodAction, updatePeriod, type Page, type Period } from '../../api/billing';
 import { getPeriodDetail, listCharges, type Charge } from '../../api/charges';
 import { ApiHttpError } from '../../api/client';
 import { StatusBadge } from '../../components/Badge';
@@ -43,6 +44,9 @@ export function ApiBillingPage() {
   const [charges, setCharges] = useState<Charge[] | null>(null);
   const [bills, setBills] = useState<Bills | null>(null);
   const [period, setPeriod] = useState(() => saved?.period ?? thisMonth());
+  const [rateCheck, setRateCheck] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [missingRateNames, setMissingRateNames] = useState<string[]>([]);
+  const [rateCheckError, setRateCheckError] = useState('');
   const [dueDate, setDueDate] = useState(() => saved?.dueDate ?? '');
   const [dialog, setDialog] = useState<'create' | 'due' | null>(() => saved?.dialog ?? null);
   const [action, setAction] = useState(() => saved?.action ?? '');
@@ -74,6 +78,18 @@ export function ApiBillingPage() {
   }, [selected?.id, selected?.status, generation]);
 
   useEffect(() => { top.current?.scrollIntoView?.({ block: 'start' }); }, [view, selected?.id]);
+
+  useEffect(() => {
+    if (dialog !== 'create' || user?.role !== 'ACCOUNTANT' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return;
+    let live = true;
+    setRateCheck('loading'); setMissingRateNames([]); setRateCheckError('');
+    missingRates(period).then((rates) => {
+      if (live) { setMissingRateNames(rates.map((rate) => rate.name)); setRateCheck('ready'); }
+    }).catch((e: unknown) => {
+      if (live) { setRateCheckError(handleCallFailure(e)); setRateCheck('error'); }
+    });
+    return () => { live = false; };
+  }, [dialog, period, user?.role]);
 
   function failure(e: unknown) {
     if (e instanceof ApiHttpError && e.problem.code === 'STALE_VERSION') setSelected(null);
@@ -166,7 +182,7 @@ export function ApiBillingPage() {
   return <div ref={top} className="wayfinding-page finance-page bill-page">
     {!selected && <>
       <ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
-        actions={accountant ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(thisMonth()); setDueDate(''); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
+        actions={accountant ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(thisMonth()); setDueDate(''); setRateCheck('loading'); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
       {banners}
       {loading ? <SkeletonRows /> : !data ? <ErrorRetryPanel message={error} onRetry={() => setGeneration((n) => n + 1)} /> : data.content.length === 0
         ? <EmptyStatePanel title="Chưa có kỳ thu" description="Kỳ thu được lập sẽ hiển thị tại đây." />
@@ -270,10 +286,18 @@ export function ApiBillingPage() {
     </section>}
 
     <FormDialog open={!!dialog} title={dialog === 'due' ? 'Sửa hạn nộp' : 'Tạo kỳ thu mới'} submitLabel={dialog === 'due' ? 'Lưu hạn nộp' : 'Xác nhận tạo'} busy={busy}
+      confirmDisabled={dialog === 'create' && rateCheck === 'loading' || dialog === 'create' && rateCheck === 'ready' && missingRateNames.length > 0}
       description="Kỳ thu gồm toàn bộ hộ đang hoạt động. Kế toán trình, Ban quản trị duyệt phát hành."
       onCancel={() => { savedDraft = null; setDialog(null); setError(''); }} onSubmit={(e) => void save(e)}>
-      <label className="form-field">Tháng thu<input className="input" type="month" value={period} disabled={dialog === 'due'} onChange={(e) => setPeriod(e.target.value)} required /></label>
+      <label className="form-field">Tháng thu<input className="input" type="month" value={period} disabled={dialog === 'due'} onChange={(e) => { setPeriod(e.target.value); setRateCheck('loading'); setMissingRateNames([]); setRateCheckError(''); }} required /></label>
       <label className="form-field">Hạn nộp<input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required /></label>
+      {dialog === 'create' && rateCheck === 'loading' && <p className="field-hint" role="status">Đang kiểm tra đơn giá áp dụng…</p>}
+      {dialog === 'create' && rateCheck === 'ready' && missingRateNames.length > 0 && <div className="notice-box notice-warning" role="alert">
+        <strong>Chưa thể tạo kỳ thu. Thiếu đơn giá áp dụng cho:</strong>
+        <ul>{missingRateNames.map((name) => <li key={name}>{name}</li>)}</ul>
+        {' '}<Link to="/accountant/fee-rates">Mở màn Đơn giá phí</Link>
+      </div>}
+      {dialog === 'create' && rateCheck === 'error' && <p className="field-error" role="alert">{rateCheckError} Kỳ thu vẫn có thể gửi; máy chủ sẽ kiểm tra lại đơn giá.</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </FormDialog>
     <ConfirmDialog open={!!action} title={`${actions[action] ?? ''} kỳ ${selected ? monthLabel(selected.period) : ''}`} consequence={`${(action === 'SUBMIT' ? bills?.householdCount : selected?.householdCount) ?? 0} hộ, tổng ${formatVndDecimal((action === 'SUBMIT' ? bills?.total : selected?.total) ?? '0')}, bản trình số ${selected?.latestRevision ?? 0}.`} confirmLabel={actions[action] ?? 'Xác nhận'} busy={busy} onConfirm={() => void execute()} onCancel={() => { savedDraft = null; setAction(''); }}>
