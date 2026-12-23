@@ -64,16 +64,17 @@ it('asks for every page with paymentStatus=ALL', async () => {
 it('filters cards and totals but never the status counts, and search leaves totals alone', async () => {
   await mount();
   expect(counts()).toEqual(['1', '1', '1']);
-  const expected: [string, string[], string, string][] = [
-    ['ALL', ['A-01', 'A-02', 'A-03'], '3', '1.400 đ'],
-    ['UNPAID', ['A-01'], '1', '0 đ'],
-    ['PARTIALLY_PAID', ['A-02'], '1', '400 đ'],
-    ['PAID', ['A-03'], '1', '1.000 đ'],
+  const expected: [string, string[], string[]][] = [
+    // Số hộ, Phải thu, Đã nộp, Còn lại
+    ['ALL', ['A-01', 'A-02', 'A-03'], ['3', '3.000 đ', '1.400 đ', '1.600 đ']],
+    ['UNPAID', ['A-01'], ['1', '1.000 đ', '0 đ', '1.000 đ']],
+    ['PARTIALLY_PAID', ['A-02'], ['1', '1.000 đ', '400 đ', '600 đ']],
+    ['PAID', ['A-03'], ['1', '1.000 đ', '1.000 đ', '0 đ']],
   ];
-  for (const [value, apartments, households, settled] of expected) {
+  for (const [value, apartments, tiles] of expected) {
     choose('Lọc theo tình trạng nộp', value);
     expect(cards()).toEqual(apartments);
-    expect([tile('Số hộ'), tile('Đã nộp')]).toEqual([households, settled]);
+    expect(['Số hộ', 'Phải thu', 'Đã nộp', 'Còn lại'].map(tile)).toEqual(tiles);
     expect(counts()).toEqual(['1', '1', '1']);
   }
   choose('Lọc theo tình trạng nộp', 'ALL');
