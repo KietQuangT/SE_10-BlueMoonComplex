@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiBillingPage } from '../screens/s08/ApiBillingPage';
 import { ApiVoluntaryPage } from '../screens/s08/ApiVoluntaryPage';
@@ -8,7 +9,7 @@ import * as billing from '../api/billing';
 import * as voluntary from '../api/voluntary';
 const state = vi.hoisted(() => ({ role: 'ADMIN', username: 'user' }));
 vi.mock('../state/AppStateContext', () => ({ useAppState: () => ({ user: { role: state.role, username: state.username }, handleCallFailure: messageForError }) }));
-vi.mock('../api/billing', () => ({ listBillingPeriods: vi.fn(), periodPreview: vi.fn(), periodInvoices: vi.fn(), periodSubmission: vi.fn(), createPeriod: vi.fn(), updatePeriod: vi.fn(), periodAction: vi.fn() }));
+vi.mock('../api/billing', () => ({ listBillingPeriods: vi.fn(), periodPreview: vi.fn(), periodInvoices: vi.fn(), periodSubmission: vi.fn(), createPeriod: vi.fn(), missingRates: vi.fn(), updatePeriod: vi.fn(), periodAction: vi.fn() }));
 vi.mock('../api/feeImports', () => ({ listFeeImports: vi.fn(async () => []), uploadFeeImport: vi.fn(), markNotCollected: vi.fn() }));
 vi.mock('../api/charges', () => ({ listCharges: vi.fn(async () => []), getCharge: vi.fn(), saveCharge: vi.fn(), getPeriodDetail: vi.fn() }));
 vi.mock('../api/voluntary', () => ({ listCampaigns: vi.fn(), listContributions: vi.fn(), listDonors: vi.fn(), recordContribution: vi.fn(), saveCampaign: vi.fn(), campaignAction: vi.fn(), voidContribution: vi.fn() }));
@@ -21,6 +22,7 @@ const campaignClosesOn = '2099-12-31';
 beforeEach(() => {
   state.role = 'ADMIN'; state.username = 'user';
   vi.mocked(billing.listBillingPeriods).mockResolvedValue(page([{ id: 1, period: '2026-11', dueDate: '2026-11-30', status: 'PENDING_APPROVAL', version: 2, latestRevision: 1, expired: false, editable: false, allowedActions: ['ISSUE', 'RETURN'], householdCount: 1, total: '999999999999999999', returnReason: null, cancelReason: null }]));
+  vi.mocked(billing.missingRates).mockResolvedValue([]);
   vi.mocked(billing.periodPreview).mockResolvedValue({ revision: 1, householdCount: 1, total: '999999999999999999', version: 2, households: page([]) });
   vi.mocked(voluntary.listCampaigns).mockResolvedValue(page([{ id: 3, name: 'Quỹ học tập', description: '', opensOn: campaignOpensOn, closesOn: campaignClosesOn, status: 'PUBLISHED', version: 1, totalCollected: '999999999999999999', postedCount: 1 }]));
   vi.mocked(voluntary.listContributions).mockResolvedValue(page([]));
@@ -85,6 +87,7 @@ it('preserves an interrupted accountant period draft after session expiry', asyn
   const view = render(<ApiBillingPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
   fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2026-11-30' } });
+  await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
   fireEvent.click(document.querySelector('dialog .dialog-footer button:last-child')!);
   await waitFor(() => expect(document.querySelector('dialog [role="alert"]')).not.toBeNull());
   view.unmount();
@@ -100,8 +103,59 @@ it('opens the period that was just created', async () => {
   await screen.findByRole('button', { name: 'Mở kỳ thu 11/2026' });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
   fireEvent.change(screen.getByLabelText('Hạn nộp'), { target: { value: '2026-12-31' } });
+  await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
   fireEvent.click(document.querySelector('dialog .dialog-footer button:last-child')!);
   expect(await screen.findByRole('heading', { name: 'Kỳ thu tháng 12/2026' })).toBeInTheDocument();
+});
+
+it('blocks period creation and lists missing fee rates', async () => {
+  state.role = 'ACCOUNTANT';
+  vi.mocked(billing.missingRates).mockResolvedValue([{ code: 'WASTE_FEE', name: 'Phí vệ sinh' }]);
+  render(<MemoryRouter><ApiBillingPage /></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  await waitFor(() => expect(document.querySelector('dialog [role="alert"]')).toHaveTextContent('Phí vệ sinh'));
+  expect(document.querySelector('dialog a')).toHaveAttribute('href', '/accountant/fee-rates');
+  expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeDisabled();
+});
+
+it('unlocks period creation when all fee rates are available', async () => {
+  state.role = 'ACCOUNTANT';
+  render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
+  expect(screen.queryByText(/Thiếu đơn giá áp dụng/)).not.toBeInTheDocument();
+});
+
+it('checks each changed month and ignores a response for the previous month', async () => {
+  state.role = 'ACCOUNTANT';
+  let resolveOld!: (rates: { code: string; name: string }[]) => void;
+  const oldMonth = new Promise<{ code: string; name: string }[]>((resolve) => { resolveOld = resolve; });
+  vi.mocked(billing.missingRates).mockImplementation((month) => month === '2026-10' ? oldMonth : Promise.resolve([]));
+  render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  const month = screen.getByLabelText('Tháng thu');
+  fireEvent.change(month, { target: { value: '2026-10' } });
+  fireEvent.change(month, { target: { value: '2026-11' } });
+  await waitFor(() => expect(billing.missingRates).toHaveBeenCalledWith('2026-11'));
+  await waitFor(() => expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled());
+  act(() => resolveOld([{ code: 'WASTE_FEE', name: 'Phí vệ sinh' }]));
+  expect(screen.queryByText('Phí vệ sinh')).not.toBeInTheDocument();
+  expect(vi.mocked(billing.missingRates).mock.calls.map(([month]) => month)).toContain('2026-10');
+});
+
+it('leaves creation available when the rate check fails', async () => {
+  state.role = 'ACCOUNTANT';
+  vi.mocked(billing.missingRates).mockRejectedValue(new Error('network'));
+  render(<ApiBillingPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Tạo kỳ thu' }));
+  await waitFor(() => expect(document.querySelector('dialog [role="alert"]')).toHaveTextContent('Kỳ thu vẫn có thể gửi'));
+  expect(document.querySelector('dialog .dialog-footer button:last-child')).toBeEnabled();
+});
+
+it('does not call the missing-rates endpoint for administrators', async () => {
+  state.role = 'ADMIN';
+  render(<ApiBillingPage />);
+  expect(billing.missingRates).not.toHaveBeenCalled();
 });
 it('reads every preview page before showing the invoices', async () => {
   vi.mocked(billing.periodPreview).mockImplementation(async (_id, n) => ({ revision: 1, householdCount: 2, total: '300', version: 2, households: { content: [{ householdId: n + 1, householdCode: `H${n + 1}`, apartmentCode: `A${n + 1}`, areaM2: '50', total: '150', lines: [] }], page: n, size: 100, totalElements: 2, totalPages: 2 } }));
