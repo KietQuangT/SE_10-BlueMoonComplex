@@ -238,7 +238,10 @@ it('keeps Bản trình as the default tab and hides the tabs inside a period', a
   await tick();
   expect(screen.getByText('Tình trạng thu theo hộ')).toBeInTheDocument();
   expect(screen.queryByText('Danh sách kỳ thu')).not.toBeInTheDocument();
+  const loads = vi.mocked(billing.listBillingPeriods).mock.calls.length;
   fireEvent.click(screen.getByRole('tab', { name: 'Bản trình' }));
+  await tick();
+  expect(billing.listBillingPeriods).toHaveBeenCalledTimes(loads + 1); // trạng thái kỳ có thể đã đổi trong lúc xem tab kia
   fireEvent.click(screen.getByRole('button', { name: 'Mở kỳ thu 11/2026' }));
   await tick();
   expect(screen.queryByRole('tablist')).not.toBeInTheDocument();

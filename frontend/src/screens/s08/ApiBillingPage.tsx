@@ -221,7 +221,7 @@ export function ApiBillingPage() {
       <ScreenHeader screenCode="M-24" contract="api-live" title="Kỳ thu bắt buộc" description="Theo dõi, trình duyệt và phát hành kỳ thu theo tháng."
         actions={accountant && tab === 'periods' ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setError(''); setPeriod(currentMonth); setDueDate(''); setRateCheck('loading'); setDialog('create'); }}><Icon name="plus" size={16} /> Tạo kỳ thu</button> : undefined} />
       <div className="tab-strip page-tabs" role="tablist" aria-label="Kiểu xem kỳ thu">
-        {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>{label}</button>)}
+        {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={`tab-btn${tab === key ? ' active' : ''}`} onClick={() => { if (key === 'periods' && tab !== key) setGeneration((n) => n + 1); setTab(key); }}>{label}</button>)}
       </div>
       {tab === 'live' ? <LiveCollectionTab /> : <>
       {banners}
